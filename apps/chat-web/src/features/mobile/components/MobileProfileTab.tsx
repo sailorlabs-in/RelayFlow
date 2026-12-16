@@ -179,7 +179,7 @@ export const MobileProfileTab = ({
 
   if (profileSubPage !== 'root') {
     return (
-      <div className="h-full flex flex-col overflow-hidden px-3 pt-2 pb-3">
+      <div className="h-full flex flex-col overflow-hidden px-3 pt-2 pb-(--tabbar-space)">
         <ProfileSettingsContent
           isModal={false}
           isMobileView={true}
@@ -193,7 +193,7 @@ export const MobileProfileTab = ({
   }
 
   return (
-    <div className="native-scroll h-full px-4 pb-8">
+    <div className="native-scroll h-full px-4 pb-(--tabbar-space)">
       {/* Identity */}
       <div className="flex flex-col items-center text-center pt-2 pb-6">
         <div className="hero-avatar">
@@ -215,7 +215,7 @@ export const MobileProfileTab = ({
         <button
           type="button"
           onClick={() => setProfileSubPage('account')}
-          className="mt-3 h-8 px-4 rounded-full border-0 bg-(--theme-btn-hover) text-(--accent-primary) text-[13.5px] font-semibold active:scale-95 transition-transform duration-100"
+          className="liquid-glass mt-3 h-9 px-5 rounded-full text-(--accent-primary) text-[13.5px] font-semibold active:scale-95 transition-transform duration-100"
         >
           Edit profile
         </button>
@@ -225,7 +225,7 @@ export const MobileProfileTab = ({
       <h3 className="px-4 pb-1.5 text-[12.5px] uppercase tracking-wide text-theme-muted">
         Presence
       </h3>
-      <div className="rounded-2xl overflow-hidden bg-theme-sidebar mb-6">
+      <div className="liquid-glass rounded-[24px] overflow-hidden mb-6">
         {PRESENCE_STATUS_DETAILS.map((status, i) => {
           const isCurrent = ownStatus === status.id;
           return (
@@ -233,7 +233,7 @@ export const MobileProfileTab = ({
               key={status.id}
               type="button"
               onClick={() => handleUpdateStatus(status.id)}
-              className="w-full flex items-center gap-3 pl-4 bg-transparent border-0 text-left active:bg-theme-input transition-colors duration-100"
+              className="w-full flex items-center gap-3 pl-4 bg-transparent border-0 text-left active:bg-white/8 transition-colors duration-100"
             >
               <span
                 className="w-3 h-3 rounded-full shrink-0"
@@ -270,13 +270,13 @@ export const MobileProfileTab = ({
       <h3 className="px-4 pb-1.5 text-[12.5px] uppercase tracking-wide text-theme-muted">
         Settings
       </h3>
-      <div className="rounded-2xl overflow-hidden bg-theme-sidebar mb-6">
+      <div className="liquid-glass rounded-[24px] overflow-hidden mb-6">
         {SETTINGS_ROWS.map((item, i) => (
           <button
             key={item.id}
             type="button"
             onClick={() => setProfileSubPage(item.id)}
-            className="w-full flex items-center gap-3 pl-4 bg-transparent border-0 text-left active:bg-theme-input transition-colors duration-100"
+            className="w-full flex items-center gap-3 pl-4 bg-transparent border-0 text-left active:bg-white/8 transition-colors duration-100"
           >
             <span
               className="w-7.5 h-7.5 rounded-lg flex items-center justify-center text-white shrink-0 [&_svg]:w-4.5 [&_svg]:h-4.5"
@@ -301,11 +301,11 @@ export const MobileProfileTab = ({
       </div>
 
       {/* Sign out */}
-      <div className="rounded-2xl overflow-hidden bg-theme-sidebar">
+      <div className="liquid-glass rounded-[24px] overflow-hidden">
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full h-12 flex items-center justify-center gap-2 bg-transparent border-0 text-[16px] text-(--danger) active:bg-theme-input transition-colors duration-100"
+          className="w-full h-12 flex items-center justify-center gap-2 bg-transparent border-0 text-[16px] text-(--danger) active:bg-white/8 transition-colors duration-100"
         >
           <IconLogout />
           <span>Sign out</span>

@@ -26,6 +26,7 @@ import { MobileProfileTab } from './MobileProfileTab';
 import { MobileVoiceOverlay } from './MobileVoiceOverlay';
 import { MobileChatAreaWrapper } from './MobileChatAreaWrapper';
 import { MobileActionSheet } from './MobileActionSheet';
+import { MobileAmbient } from './MobileAmbient';
 import type { SheetAction } from './MobileActionSheet';
 import { useMobileBackHandler } from '@/features/mobile/hooks/useMobileBackHandler';
 import type { MobileTab, ProfileSubPage } from '@/features/mobile/types';
@@ -486,7 +487,17 @@ export const MobileDashboard = ({
   }
 
   return (
-    <div className="flex flex-col h-dvh w-full bg-theme-primary overflow-hidden text-theme-primary select-none">
+    <div
+      className="relative isolate flex flex-col h-dvh w-full bg-theme-primary overflow-hidden text-theme-primary select-none"
+      style={
+        {
+          // Room the floating tab bar takes at the bottom of each tab, set
+          // here so screens never lose it to a stale or missing stylesheet.
+          '--tabbar-space': 'calc(96px + env(safe-area-inset-bottom, 0px))',
+        } as React.CSSProperties
+      }
+    >
+      <MobileAmbient />
       <MobileHeader
         activeTab={activeTab}
         profileSubPage={profileSubPage}
@@ -527,7 +538,7 @@ export const MobileDashboard = ({
           )}
 
           {activeTab === 'friends' && (
-            <div className="native-scroll h-full flex flex-col px-3 pt-1 pb-4">
+            <div className="native-scroll h-full flex flex-col px-3 pt-1 pb-(--tabbar-space)">
               <div className="flex-1 min-h-0">
                 <FriendsDashboard
                   onNavigateToChat={() => {
@@ -549,15 +560,16 @@ export const MobileDashboard = ({
         </div>
       </main>
 
-      {/* Floating voice controls above the tab bar */}
-      <MobileVoiceOverlay />
-
-      <MobileFooter
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        setSelectedGroupId={setSelectedGroupId}
-        ownStatus={ownStatus}
-      />
+      {/* Glass voice bar and tab bar float over the content */}
+      <div className="absolute inset-x-0 bottom-0 z-40 flex flex-col pointer-events-none *:pointer-events-auto">
+        <MobileVoiceOverlay />
+        <MobileFooter
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          setSelectedGroupId={setSelectedGroupId}
+          ownStatus={ownStatus}
+        />
+      </div>
 
       {/* Long-press actions */}
       {contextMenu && sheetActions.length > 0 && (

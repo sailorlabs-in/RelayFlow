@@ -131,10 +131,10 @@ export const MobileChatsTab = ({
     : sortedConversations;
 
   return (
-    <div ref={listRef} className="native-scroll h-full pb-3">
+    <div ref={listRef} className="native-scroll h-full pb-(--tabbar-space)">
       {/* Search */}
-      <div className="px-4 pt-1 pb-2">
-        <label className="flex items-center gap-2 h-10 px-3 rounded-xl bg-theme-input text-theme-muted">
+      <div className="px-3 pt-1 pb-3">
+        <label className="liquid-glass flex items-center gap-2 h-11 px-4 rounded-full text-theme-muted shadow-none!">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -161,7 +161,7 @@ export const MobileChatsTab = ({
 
       {sortedConversations.length === 0 ? (
         <div className="flex flex-col items-center justify-center px-10 pt-20 text-center">
-          <div className="w-16 h-16 rounded-full bg-(--theme-btn-hover) text-(--accent-primary) flex items-center justify-center mb-4">
+          <div className="liquid-glass w-18 h-18 rounded-full text-(--accent-primary) flex items-center justify-center mb-4">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -193,8 +193,8 @@ export const MobileChatsTab = ({
           No chats match “{query.trim()}”.
         </p>
       ) : (
-        <ul className="flex flex-col">
-          {visibleConversations.map((convo) => {
+        <ul className="liquid-glass mx-3 rounded-[26px] overflow-hidden flex flex-col">
+          {visibleConversations.map((convo, index) => {
             const details = getConversationDetails(convo);
             const recipientStatus = details.id
               ? onlineUsers[details.id] || 'offline'
@@ -231,7 +231,7 @@ export const MobileChatsTab = ({
                   onTouchMove={handleTouchMove}
                   onTouchEnd={handleTouchEnd}
                   onContextMenu={(e) => e.preventDefault()}
-                  className="w-full flex items-center gap-3 pl-4 bg-transparent border-0 text-left active:bg-theme-input transition-colors duration-100"
+                  className="w-full flex items-center gap-3 pl-3 bg-transparent border-0 text-left active:bg-white/8 transition-colors duration-100"
                 >
                   <span className="list-avatar py-2.5">
                     <Avatar
@@ -242,7 +242,13 @@ export const MobileChatsTab = ({
                     />
                   </span>
 
-                  <span className="flex-1 min-w-0 self-stretch flex flex-col justify-center pr-4 border-b border-(--border-muted)">
+                  <span
+                    className={`flex-1 min-w-0 self-stretch flex flex-col justify-center pr-4 ${
+                      index < visibleConversations.length - 1
+                        ? 'border-b border-(--border-muted)'
+                        : ''
+                    }`}
+                  >
                     <span className="flex items-baseline justify-between gap-2">
                       <span
                         className={`text-[16px] truncate text-theme-primary ${

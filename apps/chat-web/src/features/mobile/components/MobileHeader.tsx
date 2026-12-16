@@ -101,14 +101,14 @@ export const MobileHeader = ({
 
   return (
     <header
-      className={`mobile-navbar relative z-30 shrink-0 pt-[env(safe-area-inset-top)] transition-[border-color,background-color] duration-200 border-b ${
+      className={`mobile-navbar relative z-30 shrink-0 pt-[env(safe-area-inset-top)] ${
         isScrolled || isSubPage
-          ? 'border-(--border-muted) bg-theme-primary/80 backdrop-blur-xl'
-          : 'border-transparent bg-theme-primary'
+          ? 'liquid-glass border-x-0 border-t-0 shadow-none!'
+          : 'bg-transparent border-b border-transparent'
       }`}
     >
       {/* Compact bar: back button, small title, actions */}
-      <div className="relative h-11 px-2 flex items-center justify-between">
+      <div className="relative h-13 px-2 flex items-center justify-between">
         <div className="min-w-11 flex items-center">
           {isSubPage && (
             <button

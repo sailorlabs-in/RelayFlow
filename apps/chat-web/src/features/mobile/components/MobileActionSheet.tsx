@@ -89,7 +89,7 @@ export function MobileActionSheet({
     <div className="fixed inset-0 z-9999">
       <div
         ref={backdropRef}
-        className="absolute inset-0 bg-black/45 animate-fade-in"
+        className="absolute inset-0 bg-black/35 backdrop-blur-[2px] animate-fade-in"
         onClick={close}
       />
       <div
@@ -99,7 +99,7 @@ export function MobileActionSheet({
         aria-label={title || 'Actions'}
         className="mobile-sheet animate-slide-up absolute inset-x-0 bottom-0 flex flex-col gap-2 px-2 pt-2 pb-[max(env(safe-area-inset-bottom),8px)]"
       >
-        <div className="rounded-[18px] overflow-hidden bg-(--dropdown-bg) shadow-2xl">
+        <div className="liquid-glass-strong rounded-[26px] overflow-hidden">
           {/* Grabber + title: the drag handle */}
           <div
             className="touch-none select-none pt-2 pb-3 px-4 flex flex-col items-center cursor-grab"
@@ -128,7 +128,7 @@ export function MobileActionSheet({
                 action.onSelect();
                 onClose();
               }}
-              className={`w-full flex items-center justify-center gap-2.5 h-14 border-0 border-t border-(--border-muted) bg-transparent text-[17px] active:bg-theme-input transition-colors duration-100 ${
+              className={`w-full flex items-center justify-center gap-2.5 h-14 border-0 border-t border-(--border-muted) bg-transparent text-[17px] active:bg-white/8 transition-colors duration-100 ${
                 action.destructive
                   ? 'text-(--danger)'
                   : 'text-(--accent-primary)'
@@ -142,7 +142,7 @@ export function MobileActionSheet({
         <button
           type="button"
           onClick={close}
-          className="w-full h-14 rounded-[18px] border-0 bg-(--dropdown-bg) text-[17px] font-semibold text-(--accent-primary) active:bg-theme-input transition-colors duration-100 shadow-2xl"
+          className="w-full h-14 liquid-glass-strong rounded-[26px] text-[17px] font-semibold text-(--accent-primary) active:bg-white/8 transition-colors duration-100"
         >
           Cancel
         </button>

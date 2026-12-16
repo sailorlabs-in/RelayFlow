@@ -41,7 +41,7 @@ export const MobileVoiceOverlay = (): React.JSX.Element | null => {
   const isSelfMuted = voiceStates[user.id]?.isMuted || false;
 
   return (
-    <div className="mx-3 mb-2 pl-3.5 pr-1.5 py-1.5 rounded-2xl flex items-center justify-between gap-3 shrink-0 z-50 bg-(--dropdown-bg)/90 backdrop-blur-xl border border-glass shadow-[0_8px_24px_rgba(0,0,0,0.25)] animate-slide-up">
+    <div className="liquid-glass-strong mx-4 mb-2 pl-4 pr-1.5 py-1.5 rounded-[26px] flex items-center justify-between gap-3 shrink-0 z-50 animate-slide-up">
       <div className="flex items-center gap-2.5 min-w-0">
         <span className="relative flex w-2.5 h-2.5 shrink-0">
           <span className="absolute inset-0 rounded-full bg-emerald-500 animate-ping opacity-60" />

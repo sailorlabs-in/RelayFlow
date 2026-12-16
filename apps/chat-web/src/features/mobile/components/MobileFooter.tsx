@@ -1,6 +1,7 @@
+import type { PresenceStatus } from '@chat-app/shared-constants';
+import { PRESENCE_DOT_COLORS } from '@chat-app/shared-constants';
 import React, { useRef } from 'react';
 
-import { Avatar } from '@/components/Avatar';
 import { gsap, useMotion } from '@/components/motion/gsap';
 import type { MobileTab } from '@/features/mobile/types';
 import { MOBILE_TABS } from '@/features/mobile/types';
@@ -50,6 +51,51 @@ const TAB_ICONS: Record<Exclude<MobileTab, 'profile'>, React.ReactNode> = {
     </>
   ),
 };
+
+/**
+ * The "You" tab's avatar. Sized here rather than through .avatar-base so the
+ * photo always fills a 26px circle; the active ring is an outline that hugs
+ * that circle with a small gap, and the presence dot sits on its edge.
+ */
+const TabAvatar = ({
+  letter,
+  url,
+  status,
+  active,
+}: {
+  letter: string;
+  url?: string;
+  status: string;
+  active: boolean;
+}): React.JSX.Element => (
+  <span className="relative block size-6.5 shrink-0">
+    <span
+      className={`block size-full overflow-hidden rounded-full bg-linear-135 from-(--accent-primary) to-(--accent-secondary) text-white text-[11px] font-bold leading-6.5 text-center outline-2 outline-offset-2 transition-[outline-color] duration-200 ${
+        active ? 'outline-(--accent-primary)' : 'outline-transparent'
+      }`}
+    >
+      {url ? (
+        <img
+          src={url}
+          alt=""
+          draggable={false}
+          className="block size-full object-cover"
+        />
+      ) : (
+        letter
+      )}
+    </span>
+    <span
+      aria-hidden
+      className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-(--bg-primary)"
+      style={{
+        background:
+          PRESENCE_DOT_COLORS[status as PresenceStatus] ??
+          PRESENCE_DOT_COLORS.offline,
+      }}
+    />
+  </span>
+);
 
 const TAB_LABELS: Record<MobileTab, string> = {
   chats: 'Chats',
@@ -123,13 +169,14 @@ export const MobileFooter = ({
       ref={barRef}
       role="tablist"
       aria-label="Main"
-      className="mobile-tabbar relative z-40 shrink-0 flex items-stretch border-t border-(--border-muted) bg-theme-primary/80 backdrop-blur-xl pb-[max(env(safe-area-inset-bottom),6px)]"
+      className="mobile-tabbar liquid-glass-strong relative z-40 shrink-0 mx-4 mb-[max(env(safe-area-inset-bottom),14px)] h-16 flex items-stretch rounded-[32px] p-1"
     >
-      {/* Active pill slides between tabs with a slight overshoot */}
+      {/* Glass lens slides between tabs with a slight overshoot. Tabs share
+          the bar's content box: its width minus the 4px padding each side. */}
       <span
         aria-hidden
-        className="absolute top-1.5 w-16 h-8 rounded-full bg-(--theme-btn-active) pointer-events-none transition-[left] duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
-        style={{ left: `calc(${activeIndex} * 25% + 12.5% - 2rem)` }}
+        className="absolute top-1 bottom-1 w-[calc(25%-6px)] rounded-[28px] pointer-events-none bg-(--theme-btn-active) shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_4px_14px_rgba(0,0,0,0.18)] transition-[left] duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+        style={{ left: `calc(${activeIndex} * (25% - 2px) + 6px)` }}
       />
       {MOBILE_TABS.map((tab) => {
         const isActive = tab === activeTab;
@@ -141,31 +188,25 @@ export const MobileFooter = ({
             role="tab"
             aria-selected={isActive}
             onClick={() => select(tab)}
-            className={`relative flex-1 flex flex-col items-center gap-0.5 pt-1.5 pb-1 bg-transparent border-none active:opacity-60 transition-colors duration-150 ${
+            className={`relative z-10 flex-1 flex flex-col items-center justify-center gap-0.5 bg-transparent border-none rounded-[28px] active:scale-95 transition-[color,transform] duration-150 ${
               isActive ? 'text-(--accent-primary)' : 'text-theme-muted'
             }`}
           >
-            <span className="tabbar-icon relative w-16 h-8 flex items-center justify-center">
+            <span className="tabbar-icon relative w-12 h-7 flex items-center justify-center">
               {tab === 'profile' ? (
-                <span
-                  className={`tabbar-avatar rounded-full ring-2 ${
-                    isActive ? 'ring-(--accent-primary)' : 'ring-transparent'
-                  }`}
-                >
-                  <Avatar
-                    letter={(user.username ||
-                      user.displayName ||
-                      user.email)[0].toUpperCase()}
-                    url={user.avatarThumbnailUrl || user.avatarUrl}
-                    status={ownStatus}
-                    size="xs"
-                  />
-                </span>
+                <TabAvatar
+                  letter={(user.username ||
+                    user.displayName ||
+                    user.email)[0].toUpperCase()}
+                  url={user.avatarThumbnailUrl || user.avatarUrl}
+                  status={ownStatus}
+                  active={isActive}
+                />
               ) : (
                 glyph(TAB_ICONS[tab], isActive)
               )}
               {badge > 0 && (
-                <span className="absolute top-0 right-2.5 min-w-4.5 h-4.5 px-1 rounded-full bg-(--danger) text-white text-[10.5px] font-bold leading-4.5 text-center shadow-sm">
+                <span className="absolute -top-1 right-0 min-w-4.5 h-4.5 px-1 rounded-full bg-(--danger) text-white text-[10.5px] font-bold leading-4.5 text-center shadow-sm">
                   {badge > 99 ? '99+' : badge}
                 </span>
               )}
