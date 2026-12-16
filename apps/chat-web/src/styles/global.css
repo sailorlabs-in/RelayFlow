@@ -535,6 +535,43 @@ body {
   animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* ============================================================
+   Native-feel platform baseline (phones and the installed PWA)
+   ============================================================ */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  overscroll-behavior: none;
+}
+
+/* Fire click immediately: these never double-tap-zoom */
+button,
+a,
+[role='button'],
+label {
+  touch-action: manipulation;
+}
+
+/* Controls are not content: no text selection or callout on long-press */
+button,
+[role='button'],
+[role='tab'] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Inner scrollers keep their own bounce without dragging the page */
+.native-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 /* MotionDirector animates these surfaces with GSAP while it is active */
 html[data-gsap] .animate-slide-up {
   animation: none;
@@ -3492,8 +3529,8 @@ div:has(> em-emoji-picker) {
     border-radius: 20px;
   }
 
-  /* Special items that should be rounder */
-  .glass-panel {
+  /* Special items that should be rounder (full-screen panels opt out) */
+  .glass-panel:not(.rounded-none) {
     border-radius: 28px;
   }
 
