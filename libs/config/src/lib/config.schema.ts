@@ -33,7 +33,10 @@ export const environmentSchema = z.object({
   // Auth JWT Configurations
   JWT_SECRET: z.string().default('relayflow-super-secret-key-12345'),
   JWT_ACCESS_EXPIRATION: z.string().default('15m'),
+  // Session length with "Keep me signed in" checked
   JWT_REFRESH_EXPIRATION: z.string().default('7d'),
+  // Session length without it (short-term session)
+  JWT_REFRESH_EXPIRATION_SHORT_TERM: z.string().default('12h'),
   JWT_REFRESH_SECRET: z.string().optional(),
 
   // Cookie-based session (signed httpOnly cookies)
@@ -44,6 +47,10 @@ export const environmentSchema = z.object({
       z.boolean(),
     )
     .optional(),
+  // SameSite policy for both auth cookies; 'none' needs COOKIE_SECURE=true
+  COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+  // Set only when the web app and API share a parent domain (e.g. .example.com)
+  COOKIE_DOMAIN: z.string().optional(),
   // Comma-separated browser origins allowed to call the API with credentials
   CORS_ORIGINS: z.string().optional(),
 
