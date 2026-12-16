@@ -856,7 +856,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
                     isMdMode
                       ? 'Markdown Mode...'
                       : canSendMessages
-                        ? isMobileScreen
+                        ? isMobile || isMobileScreen
                           ? 'Type a message…'
                           : 'Type a message… (Enter to send, Shift+Enter for new line)'
                         : isChannelMode &&
