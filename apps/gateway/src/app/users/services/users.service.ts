@@ -110,8 +110,9 @@ export class UsersService {
       const keys = uniqueIds.map((id) => `user:profile:${id}`);
       const cached = await redis.mget(keys);
       for (let i = 0; i < uniqueIds.length; i++) {
-        if (cached[i]) {
-          result.push(JSON.parse(cached[i]));
+        const raw = cached[i];
+        if (raw) {
+          result.push(JSON.parse(raw));
         } else {
           missingIds.push(uniqueIds[i]);
         }

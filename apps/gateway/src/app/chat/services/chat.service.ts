@@ -464,20 +464,15 @@ export class ChatService {
     });
 
     const ghostAdmins = await this.getGhostAdminUserIds(message.conversationId);
-    message.readBy = receipts
-      .map((r) => {
-        if (!r.user) {
-          return null;
-        }
-        const name = r.user.username
-          ? `@${r.user.username}`
-          : `@${r.user.email.split('@')[0]}`;
-        return { userId: r.userId, name, readAt: r.readAt };
-      })
-      .filter(
-        (x): x is { userId: string; name: string; readAt?: Date } => x !== null,
-      )
-      .filter((r) => !ghostAdmins.has(r.userId));
+    message.readBy = receipts.flatMap((r) => {
+      if (!r.user || ghostAdmins.has(r.userId)) {
+        return [];
+      }
+      const name = r.user.username
+        ? `@${r.user.username}`
+        : `@${r.user.email.split('@')[0]}`;
+      return [{ userId: r.userId, name, readAt: r.readAt }];
+    });
 
     return message;
   }
