@@ -44,7 +44,8 @@ import { useNotificationClient } from '@/features/notifications/hooks/useNotific
 import { MobileDashboard } from '@/features/mobile/components/MobileDashboard';
 import { CallOverlay } from '@/features/voice/components/CallOverlay';
 import { UpdateNoteModal } from './UpdateNoteModal';
-import ApiRequest from '@/utils/ApiRequest';
+import { useDashboardMotion } from '@/features/dashboard/hooks/useDashboardMotion';
+import { cachedGet } from '@/utils/ApiRequest';
 
 function ChatDashboardContent() {
   const dispatch = useAppDispatch();
@@ -207,7 +208,7 @@ function ChatDashboardContent() {
       // Check for unseen update notes
       (async () => {
         try {
-          const res = await ApiRequest('/users/update-notes/unseen', 'get');
+          const res = await cachedGet('/users/update-notes/unseen');
           const data = res?.data || res || [];
           if (Array.isArray(data) && data.length > 0) {
             setShowUpdateNoteModal(true);
@@ -395,6 +396,12 @@ function ChatDashboardContent() {
       }
     }
   }, [isAuthenticated, user]);
+
+  const shellRef = useRef<HTMLDivElement>(null);
+  useDashboardMotion(
+    shellRef,
+    isHydrated && isAuthenticated && !!user && !isMobile,
+  );
 
   // ── RENDER: Hydration & Auth Gate ──
   if (!isHydrated) {
@@ -607,7 +614,10 @@ function ChatDashboardContent() {
   }
 
   return (
-    <div className="flex h-screen w-screen p-0 md:p-3.5 gap-0 md:gap-3.5 bg-theme-primary">
+    <div
+      ref={shellRef}
+      className="flex h-screen w-screen p-0 md:p-3.5 gap-0 md:gap-3.5 bg-theme-primary"
+    >
       {/* Backdrop for mobile sidebar */}
       {isMobileSidebarOpen && (
         <div
@@ -618,6 +628,7 @@ function ChatDashboardContent() {
 
       {/* Responsive Navigation Container (GroupRail + Active Sidebar) */}
       <div
+        data-shell="nav"
         className={`flex h-full gap-3.5 shrink-0 transition-transform duration-300 z-50
           fixed inset-y-0 left-0 p-3.5 bg-theme-primary/95 backdrop-blur-md md:bg-transparent md:p-0 md:relative md:translate-x-0
           ${isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}

@@ -25,7 +25,13 @@ import { MobileGroupsTab } from './MobileGroupsTab';
 import { MobileProfileTab } from './MobileProfileTab';
 import { MobileVoiceOverlay } from './MobileVoiceOverlay';
 import { MobileChatAreaWrapper } from './MobileChatAreaWrapper';
+import { MobileActionSheet } from './MobileActionSheet';
+import { MobileAmbient } from './MobileAmbient';
+import type { SheetAction } from './MobileActionSheet';
 import { useMobileBackHandler } from '@/features/mobile/hooks/useMobileBackHandler';
+import type { MobileTab, ProfileSubPage } from '@/features/mobile/types';
+import { MOBILE_TABS } from '@/features/mobile/types';
+import { gsap, useMotion } from '@/components/motion/gsap';
 
 interface MobileDashboardProps {
   ownStatus: string;
@@ -97,24 +103,19 @@ export const MobileDashboard = ({
   );
   const groups = Array.isArray(rawGroups) ? rawGroups : [];
 
-  // Tab State: 'chats' | 'groups' | 'friends' | 'profile'
-  const [activeTab, setActiveTab] = useState<
-    'chats' | 'groups' | 'friends' | 'profile'
-  >('chats');
+  const [activeTab, setActiveTab] = useState<MobileTab>('chats');
 
   // Selected Group State (used to track local selections in tab footer)
   const [, setSelectedGroupId] = useState<string | null>(null);
 
   // Mobile Settings Navigation
-  const [profileSubPage, setProfileSubPage] = useState<
-    | 'root'
-    | 'account'
-    | 'theme'
-    | 'status'
-    | 'notifications'
-    | 'retention'
-    | 'update-notes'
-  >('root');
+  const [profileSubPage, setProfileSubPage] = useState<ProfileSubPage>('root');
+
+  // The nav bar's large title folds once the current screen scrolls.
+  const [isScrolled, setIsScrolled] = useState(false);
+  useEffect(() => {
+    setIsScrolled(false);
+  }, [activeTab, profileSubPage]);
 
   // Mobile Context Menu for hold gesture
   const [contextMenu, setContextMenu] = useState<{
@@ -179,6 +180,20 @@ export const MobileDashboard = ({
   // Hold gesture refs & handlers
   const touchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isLongPressRef = useRef(false);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const start = touchStartRef.current;
+    const touch = e.touches[0];
+    if (!start || !touch || !touchTimeoutRef.current) {
+      return;
+    }
+    // A scroll is not a long-press.
+    if (Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 10) {
+      clearTimeout(touchTimeoutRef.current);
+      touchTimeoutRef.current = null;
+    }
+  };
 
   const handleTouchStart = (
     type: 'chat' | 'group',
@@ -193,6 +208,7 @@ export const MobileDashboard = ({
     const clientX = touch.clientX;
     const clientY = touch.clientY;
     isLongPressRef.current = false;
+    touchStartRef.current = { x: clientX, y: clientY };
 
     if (touchTimeoutRef.current) {
       clearTimeout(touchTimeoutRef.current);
@@ -209,7 +225,7 @@ export const MobileDashboard = ({
       if (typeof navigator !== 'undefined' && navigator.vibrate) {
         navigator.vibrate(50);
       }
-    }, 600);
+    }, 450);
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
@@ -222,19 +238,6 @@ export const MobileDashboard = ({
       e.stopPropagation();
     }
   };
-
-  // Close context menu on outside click or scroll
-  useEffect(() => {
-    const handleClose = () => setContextMenu(null);
-    window.addEventListener('click', handleClose);
-    window.addEventListener('touchstart', handleClose);
-    window.addEventListener('scroll', handleClose, true);
-    return () => {
-      window.removeEventListener('click', handleClose);
-      window.removeEventListener('touchstart', handleClose);
-      window.removeEventListener('scroll', handleClose, true);
-    };
-  }, []);
 
   // Sync isDMMode based on tab changes or active items
   useEffect(() => {
@@ -302,8 +305,159 @@ export const MobileDashboard = ({
     setShowUpdateNoteModal,
   });
 
+  // Screen transitions: tabs slide toward the side they sit on, and coming
+  // back from a chat the list eases in from the left like a navigation pop.
+  const tabPaneRef = useRef<HTMLDivElement>(null);
+  const shownScreen = useRef<{ tab: MobileTab; inChat: boolean } | null>(null);
+  useMotion(
+    (pane) => {
+      const previous = shownScreen.current;
+      shownScreen.current = { tab: activeTab, inChat: showChatArea };
+      if (!previous || showChatArea) {
+        return;
+      }
+      if (previous.inChat) {
+        gsap.from(pane, {
+          xPercent: -22,
+          opacity: 0.4,
+          duration: 0.42,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+        });
+        return;
+      }
+      if (previous.tab === activeTab) {
+        return;
+      }
+      const dir =
+        MOBILE_TABS.indexOf(activeTab) > MOBILE_TABS.indexOf(previous.tab)
+          ? 1
+          : -1;
+      gsap.from(pane, {
+        x: dir * 36,
+        opacity: 0,
+        duration: 0.38,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+      });
+    },
+    { scope: tabPaneRef, dependencies: [activeTab, showChatArea] },
+  );
+
   if (!user) {
-    return <div className="h-screen w-screen bg-theme-primary" />;
+    return <div className="h-dvh w-full bg-theme-primary" />;
+  }
+
+  const sheetActions: SheetAction[] = [];
+  let sheetTitle = '';
+  if (contextMenu?.type === 'chat') {
+    const convoId = contextMenu.id;
+    sheetTitle = 'Chat options';
+    sheetActions.push(
+      {
+        label: mutedConversationIds.includes(convoId)
+          ? 'Unmute notifications'
+          : 'Mute notifications',
+        onSelect: () =>
+          dispatch(
+            toggleMuteConversation({
+              conversationId: convoId,
+              userId: user.id,
+            }),
+          ),
+      },
+      {
+        label: 'Delete conversation',
+        icon: <IconTrash />,
+        destructive: true,
+        onSelect: () =>
+          setLocalConfirmModal({
+            title: 'Delete Chat',
+            message:
+              'Are you sure you want to delete this conversation and all messages for both participants?',
+            onConfirm: async () => {
+              try {
+                await dispatch(deleteConversation(convoId)).unwrap();
+                showToast.success('Conversation deleted.');
+              } catch {
+                showToast.error('Failed to delete conversation.');
+              } finally {
+                setLocalConfirmModal(null);
+              }
+            },
+          }),
+      },
+    );
+  } else if (contextMenu?.type === 'group') {
+    const targetGroup = groups.find((g) => g.id === contextMenu.id);
+    if (targetGroup) {
+      const isTargetOwner = targetGroup.ownerId === user.id;
+      const targetPref =
+        targetGroup.members?.find((m) => m.userId === user.id)
+          ?.notificationPref || 'all';
+      sheetTitle = targetGroup.name;
+      sheetActions.push({
+        label: targetPref === 'none' ? 'Unmute group' : 'Mute group',
+        onSelect: () =>
+          dispatch(
+            updateGroupNotificationPref({
+              groupId: targetGroup.id,
+              userId: user.id,
+              notificationPref: targetPref === 'none' ? 'all' : 'none',
+            }),
+          ),
+      });
+      sheetActions.push(
+        isTargetOwner
+          ? {
+              label: 'Delete group',
+              icon: <IconTrash />,
+              destructive: true,
+              onSelect: () =>
+                setLocalConfirmModal({
+                  title: 'Delete Server',
+                  message: `Are you sure you want to delete "${targetGroup.name}"? This will delete all channels and messages permanently.`,
+                  onConfirm: async () => {
+                    try {
+                      await dispatch(deleteGroup(targetGroup.id)).unwrap();
+                      showToast.success(
+                        `Server "${targetGroup.name}" deleted.`,
+                      );
+                    } catch {
+                      showToast.error('Failed to delete server.');
+                    } finally {
+                      setLocalConfirmModal(null);
+                    }
+                  },
+                }),
+            }
+          : {
+              label: 'Leave group',
+              icon: <IconLogout />,
+              destructive: true,
+              onSelect: () =>
+                setLocalConfirmModal({
+                  title: 'Leave Server',
+                  message: `Are you sure you want to leave "${targetGroup.name}"?`,
+                  onConfirm: async () => {
+                    try {
+                      await dispatch(
+                        removeGroupMember({
+                          groupId: targetGroup.id,
+                          userId: user.id,
+                        }),
+                      ).unwrap();
+                      showToast.success(`You left "${targetGroup.name}".`);
+                    } catch {
+                      showToast.error('Failed to leave server.');
+                    } finally {
+                      setLocalConfirmModal(null);
+                    }
+                  },
+                }),
+            },
+      );
+    }
   }
 
   // Active Chat Screen overlay
@@ -333,269 +487,97 @@ export const MobileDashboard = ({
   }
 
   return (
-    <div className="flex flex-col h-screen w-screen bg-theme-primary overflow-hidden text-theme-primary select-none">
-      {/* ── TOP APP HEADER ── */}
+    <div
+      className="relative isolate flex flex-col h-dvh w-full bg-theme-primary overflow-hidden text-theme-primary select-none"
+      style={
+        {
+          // Room the floating tab bar takes at the bottom of each tab, set
+          // here so screens never lose it to a stale or missing stylesheet.
+          '--tabbar-space': 'calc(96px + env(safe-area-inset-bottom, 0px))',
+        } as React.CSSProperties
+      }
+    >
+      <MobileAmbient />
       <MobileHeader
         activeTab={activeTab}
         profileSubPage={profileSubPage}
         setProfileSubPage={setProfileSubPage}
         setIsComposeOpen={setIsComposeOpen}
         setIsCreateGroupOpen={setIsCreateGroupOpen}
+        isScrolled={isScrolled}
       />
 
-      {/* ── CORE VIEW CONTENT CONTAINER ── */}
-      <main className="flex-1 overflow-hidden min-h-0 relative">
-        {/* TAB 1: CHATS LIST */}
-        {activeTab === 'chats' && (
-          <MobileChatsTab
-            handleTouchStart={handleTouchStart}
-            handleTouchEnd={handleTouchEnd}
-          />
-        )}
+      <main
+        className="flex-1 overflow-hidden min-h-0 relative"
+        onScrollCapture={(e) =>
+          setIsScrolled((e.target as HTMLElement).scrollTop > 4)
+        }
+      >
+        <div ref={tabPaneRef} key={activeTab} className="h-full">
+          {activeTab === 'chats' && (
+            <MobileChatsTab
+              handleTouchStart={handleTouchStart}
+              handleTouchMove={handleTouchMove}
+              handleTouchEnd={handleTouchEnd}
+              onStartChat={() => setIsComposeOpen(true)}
+            />
+          )}
 
-        {/* TAB 2: GROUPS */}
-        {activeTab === 'groups' && (
-          <MobileGroupsTab
-            setIsCreateGroupOpen={setIsCreateGroupOpen}
-            setIsInviteMembersOpen={setIsInviteMembersOpen}
-            setIsGroupSettingsOpen={setIsGroupSettingsOpen}
-            setIsCreateSectionOpen={setIsCreateSectionOpen}
-            setIsCreateChannelOpen={setIsCreateChannelOpen}
-            setCreateChannelSectionId={setCreateChannelSectionId}
-            setSectionToEdit={setSectionToEdit}
-            onEditChannel={onEditChannel}
-            setLocalConfirmModal={setLocalConfirmModal}
-          />
-        )}
+          {activeTab === 'groups' && (
+            <MobileGroupsTab
+              setIsCreateGroupOpen={setIsCreateGroupOpen}
+              setIsInviteMembersOpen={setIsInviteMembersOpen}
+              setIsGroupSettingsOpen={setIsGroupSettingsOpen}
+              setIsCreateSectionOpen={setIsCreateSectionOpen}
+              setIsCreateChannelOpen={setIsCreateChannelOpen}
+              setCreateChannelSectionId={setCreateChannelSectionId}
+              setSectionToEdit={setSectionToEdit}
+              onEditChannel={onEditChannel}
+              setLocalConfirmModal={setLocalConfirmModal}
+            />
+          )}
 
-        {/* TAB 3: FRIENDS TAB */}
-        {activeTab === 'friends' && (
-          <div className="h-full pb-10 flex flex-col overflow-y-auto px-3 py-3">
-            <div className="flex-1 h-full min-h-0">
-              <FriendsDashboard
-                onNavigateToChat={() => {
-                  setActiveTab('chats');
-                }}
-              />
+          {activeTab === 'friends' && (
+            <div className="native-scroll h-full flex flex-col px-3 pt-1 pb-(--tabbar-space)">
+              <div className="flex-1 min-h-0">
+                <FriendsDashboard
+                  onNavigateToChat={() => {
+                    setActiveTab('chats');
+                  }}
+                />
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* TAB 4: PROFILE/ME TAB */}
-        {activeTab === 'profile' && (
-          <MobileProfileTab
-            ownStatus={ownStatus}
-            handleLogout={handleLogout}
-            profileSubPage={profileSubPage}
-            setProfileSubPage={setProfileSubPage}
-          />
-        )}
+          {activeTab === 'profile' && (
+            <MobileProfileTab
+              ownStatus={ownStatus}
+              handleLogout={handleLogout}
+              profileSubPage={profileSubPage}
+              setProfileSubPage={setProfileSubPage}
+            />
+          )}
+        </div>
       </main>
 
-      {/* ── VOICE PILL OVERLAY (Floating on Mobile) ── */}
-      <MobileVoiceOverlay />
+      {/* Glass voice bar and tab bar float over the content */}
+      <div className="absolute inset-x-0 bottom-0 z-40 flex flex-col pointer-events-none *:pointer-events-auto">
+        <MobileVoiceOverlay />
+        <MobileFooter
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          setSelectedGroupId={setSelectedGroupId}
+          ownStatus={ownStatus}
+        />
+      </div>
 
-      {/* ── FOOTER NAVIGATION BAR ── */}
-      <MobileFooter
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        setSelectedGroupId={setSelectedGroupId}
-        ownStatus={ownStatus}
-      />
-
-      {/* ── HOLD GESTURE CONTEXT MENU ── */}
-      {contextMenu && (
-        <div
-          className="fixed inset-0 z-9999 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
-          onClick={() => setContextMenu(null)}
-        >
-          <div
-            className="w-full max-w-[280px] bg-theme-sidebar/95 border border-glass backdrop-blur-lg rounded-[28px] shadow-2xl p-4 flex flex-col gap-1.5 animate-slide-up"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {contextMenu.type === 'chat' ? (
-              <>
-                <div className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-theme-muted border-b border-glass mb-1.5">
-                  Chat Options
-                </div>
-                <button
-                  onClick={() => {
-                    dispatch(
-                      toggleMuteConversation({
-                        conversationId: contextMenu.id,
-                        userId: user.id,
-                      }),
-                    );
-                    setContextMenu(null);
-                  }}
-                  className="w-full text-left bg-transparent border-none py-3 px-3 text-[13px] font-semibold text-theme-primary hover:bg-theme-input rounded-2xl active-press flex items-center gap-2"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    className="w-4 h-4 text-theme-muted"
-                  >
-                    <path d="M11 5L6 9H2v6h4l5 4V5z" />
-                  </svg>
-                  <span>
-                    {mutedConversationIds.includes(contextMenu.id)
-                      ? 'Unmute Notifications'
-                      : 'Mute Notifications'}
-                  </span>
-                </button>
-                <button
-                  onClick={() => {
-                    setLocalConfirmModal({
-                      title: 'Delete Chat',
-                      message:
-                        'Are you sure you want to delete this conversation and all messages for both participants?',
-                      onConfirm: async () => {
-                        try {
-                          await dispatch(
-                            deleteConversation(contextMenu.id),
-                          ).unwrap();
-                          showToast.success('Conversation deleted.');
-                        } catch {
-                          showToast.error('Failed to delete conversation.');
-                        } finally {
-                          setLocalConfirmModal(null);
-                        }
-                      },
-                    });
-                    setContextMenu(null);
-                  }}
-                  className="w-full text-left bg-transparent border-none py-3 px-3 text-[13px] font-semibold text-(--danger) hover:bg-(--danger-bg) rounded-2xl active-press flex items-center gap-2"
-                >
-                  <IconTrash />
-                  <span>Delete Conversation</span>
-                </button>
-              </>
-            ) : (
-              <>
-                <div className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-theme-muted border-b border-glass mb-1.5 font-sans">
-                  Server Options
-                </div>
-                {(() => {
-                  const targetGroup = groups.find(
-                    (g) => g.id === contextMenu.id,
-                  );
-                  if (!targetGroup) {
-                    return null;
-                  }
-                  const isTargetOwner = targetGroup.ownerId === user.id;
-                  const targetMember = targetGroup.members?.find(
-                    (m) => m.userId === user.id,
-                  );
-                  const targetNotificationPref =
-                    targetMember?.notificationPref || 'all';
-                  return (
-                    <>
-                      <button
-                        onClick={() => {
-                          const nextPref =
-                            targetNotificationPref === 'none' ? 'all' : 'none';
-                          dispatch(
-                            updateGroupNotificationPref({
-                              groupId: targetGroup.id,
-                              userId: user.id,
-                              notificationPref: nextPref,
-                            }),
-                          );
-                          setContextMenu(null);
-                        }}
-                        className="w-full text-left bg-transparent border-none py-3 px-3 text-[13px] font-semibold text-theme-primary hover:bg-theme-input rounded-2xl active-press flex items-center gap-2"
-                      >
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.5"
-                          className="w-4 h-4 text-theme-muted"
-                        >
-                          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                        </svg>
-                        <span>
-                          {targetNotificationPref === 'none'
-                            ? 'Unmute Server'
-                            : 'Mute Server'}
-                        </span>
-                      </button>
-                      <div className="h-px bg-glass my-1" />
-                      {isTargetOwner ? (
-                        <button
-                          onClick={() => {
-                            setLocalConfirmModal({
-                              title: 'Delete Server',
-                              message: `Are you sure you want to delete "${targetGroup.name}"? This will delete all channels and messages permanently.`,
-                              onConfirm: async () => {
-                                try {
-                                  await dispatch(
-                                    deleteGroup(targetGroup.id),
-                                  ).unwrap();
-                                  showToast.success(
-                                    `Server "${targetGroup.name}" deleted.`,
-                                  );
-                                } catch {
-                                  showToast.error('Failed to delete server.');
-                                } finally {
-                                  setLocalConfirmModal(null);
-                                }
-                              },
-                            });
-                            setContextMenu(null);
-                          }}
-                          className="w-full text-left bg-transparent border-none py-3 px-3 text-[13px] font-semibold text-(--danger) hover:bg-(--danger-bg) rounded-2xl active-press flex items-center gap-2"
-                        >
-                          <IconTrash />
-                          <span>Delete Group</span>
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => {
-                            setLocalConfirmModal({
-                              title: 'Leave Server',
-                              message: `Are you sure you want to leave "${targetGroup.name}"?`,
-                              onConfirm: async () => {
-                                try {
-                                  await dispatch(
-                                    removeGroupMember({
-                                      groupId: targetGroup.id,
-                                      userId: user.id,
-                                    }),
-                                  ).unwrap();
-                                  showToast.success(
-                                    `You left "${targetGroup.name}".`,
-                                  );
-                                } catch {
-                                  showToast.error('Failed to leave server.');
-                                } finally {
-                                  setLocalConfirmModal(null);
-                                }
-                              },
-                            });
-                            setContextMenu(null);
-                          }}
-                          className="w-full text-left bg-transparent border-none py-3 px-3 text-[13px] font-semibold text-(--danger) hover:bg-(--danger-bg) rounded-2xl active-press flex items-center gap-2"
-                        >
-                          <IconLogout />
-                          <span>Leave Group</span>
-                        </button>
-                      )}
-                    </>
-                  );
-                })()}
-              </>
-            )}
-            <button
-              onClick={() => setContextMenu(null)}
-              className="w-full text-center bg-theme-input/40 border border-glass py-2.5 px-3 text-[12.5px] font-bold text-theme-muted hover:text-theme-primary rounded-2xl active-press mt-1.5"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
+      {/* Long-press actions */}
+      {contextMenu && sheetActions.length > 0 && (
+        <MobileActionSheet
+          title={sheetTitle}
+          actions={sheetActions}
+          onClose={() => setContextMenu(null)}
+        />
       )}
 
       {/* ── MOBILE LOCAL CONFIRMATION MODAL ── */}

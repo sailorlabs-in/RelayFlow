@@ -1,7 +1,11 @@
+import type { Viewport } from 'next';
+
 import '@/styles/global.css';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import { MotionDirector } from '@/components/motion/MotionDirector';
 import { PWARegister } from '@/components/PWARegister';
+import { ThemeColorSync } from '@/components/ThemeColorSync';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,6 +14,25 @@ export const metadata = {
   description:
     'Ultra-fast real-time messaging powered by NestJS WebSocket Gateway and Next.js 15.',
   manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    title: 'RelayFlow',
+    statusBarStyle: 'black-translucent',
+  },
+};
+
+// viewport-fit=cover lets the app paint under the notch and home indicator
+// (content is padded back with env(safe-area-inset-*)); resizes-content
+// makes the Android keyboard shrink the layout the way iOS does.
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  interactiveWidget: 'resizes-content',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#fffdf8' },
+    { media: '(prefers-color-scheme: dark)', color: '#0d1829' },
+  ],
 };
 
 export default function RootLayout({
@@ -47,6 +70,8 @@ export default function RootLayout({
       </head>
       <body className="font-sans">
         <PWARegister />
+        <MotionDirector />
+        <ThemeColorSync />
         {children}
         <ToastContainer
           position="top-right"

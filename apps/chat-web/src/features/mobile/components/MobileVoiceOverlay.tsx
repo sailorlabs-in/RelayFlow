@@ -41,15 +41,18 @@ export const MobileVoiceOverlay = (): React.JSX.Element | null => {
   const isSelfMuted = voiceStates[user.id]?.isMuted || false;
 
   return (
-    <div className="mx-3 mb-2 p-2.5 bg-indigo-950/80 backdrop-blur-md border border-indigo-500/20 rounded-xl flex items-center justify-between shadow-lg shrink-0 z-50">
-      <div className="flex items-center gap-2 min-w-0">
-        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0" />
+    <div className="liquid-glass-strong mx-4 mb-2 pl-4 pr-1.5 py-1.5 rounded-[26px] flex items-center justify-between gap-3 shrink-0 z-50 animate-slide-up">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <span className="relative flex w-2.5 h-2.5 shrink-0">
+          <span className="absolute inset-0 rounded-full bg-emerald-500 animate-ping opacity-60" />
+          <span className="relative w-2.5 h-2.5 rounded-full bg-emerald-500" />
+        </span>
         <div className="min-w-0">
-          <p className="text-[11px] font-bold leading-tight truncate text-indigo-200">
-            Connected to voice
+          <p className="text-[14px] font-semibold leading-tight truncate text-theme-primary">
+            #{voiceChannel.name}
           </p>
-          <p className="text-[9px] text-indigo-300 leading-none truncate">
-            {voiceGroup.name} / #{voiceChannel.name}
+          <p className="text-[12px] text-emerald-500 leading-tight truncate">
+            Voice connected · {voiceGroup.name}
           </p>
         </div>
       </div>
@@ -61,11 +64,13 @@ export const MobileVoiceOverlay = (): React.JSX.Element | null => {
               voiceStates[user.id]?.isDeafened || false,
             );
           }}
-          className={`w-7 h-7 flex items-center justify-center rounded-lg ${
+          aria-label={isSelfMuted ? 'Unmute' : 'Mute'}
+          aria-pressed={isSelfMuted}
+          className={`w-11 h-11 flex items-center justify-center rounded-full border-0 active:scale-90 transition-transform duration-100 ${
             isSelfMuted
-              ? 'bg-red-500/20 text-red-400'
-              : 'bg-indigo-500/20 text-indigo-300'
-          } active-press`}
+              ? 'bg-(--danger-bg) text-(--danger)'
+              : 'bg-(--theme-btn-hover) text-theme-primary'
+          }`}
         >
           {isSelfMuted ? (
             <svg
@@ -73,7 +78,7 @@ export const MobileVoiceOverlay = (): React.JSX.Element | null => {
               fill="none"
               stroke="currentColor"
               strokeWidth="2.5"
-              className="w-4 h-4"
+              className="w-5 h-5"
             >
               <line x1="1" y1="1" x2="23" y2="23" />
               <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6" />
@@ -87,7 +92,7 @@ export const MobileVoiceOverlay = (): React.JSX.Element | null => {
               fill="none"
               stroke="currentColor"
               strokeWidth="2.5"
-              className="w-4 h-4"
+              className="w-5 h-5"
             >
               <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
               <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
@@ -105,15 +110,15 @@ export const MobileVoiceOverlay = (): React.JSX.Element | null => {
             dispatch(localSetSelfVoiceChannel(null));
             socketManager.leaveVoice();
           }}
-          className="w-7 h-7 flex items-center justify-center rounded-lg bg-red-500/20 text-red-400 active-press"
-          title="Disconnect"
+          aria-label="Disconnect"
+          className="w-11 h-11 flex items-center justify-center rounded-full border-0 bg-red-500 text-white active:scale-90 transition-transform duration-100"
         >
           <svg
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
             strokeWidth="2.5"
-            className="w-4 h-4"
+            className="w-5 h-5"
           >
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />

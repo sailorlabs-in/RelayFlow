@@ -19,6 +19,8 @@ import { hasGroupPermission, canUserWriteToChannel } from '@/utils/permissions';
 import { ConfirmationModal } from '@/components/ConfirmationModal';
 import { FriendsDashboard } from '@/features/friends/components/FriendsDashboard';
 import { IconChat } from '@/components/Icons';
+import { useStableHandlers } from '@/features/chat/hooks/useStableHandlers';
+import { useMessageFeedMotion } from '@/features/chat/hooks/useMessageFeedMotion';
 import { showToast } from '@/utils/toast';
 import type { Message, MessageMediaItem } from '@/store/slices/chatSlice';
 
@@ -243,50 +245,55 @@ export function ChatArea({
     left?: number;
   } | null>(null);
 
-  const findUserByName = (name: string) => {
-    const clean = name.toLowerCase().replace(/^@/, '');
-    if (!clean) {
-      return null;
-    }
-
-    if (
-      user?.username?.toLowerCase() === clean ||
-      user?.displayName?.toLowerCase() === clean
-    ) {
-      return user;
-    }
-
-    if (activeGroup?.members) {
-      const member = activeGroup.members.find(
-        (m) =>
-          m.user?.username?.toLowerCase() === clean ||
-          m.user?.displayName?.toLowerCase() === clean,
-      );
-      if (member?.user) {
-        return member.user;
+  // Called while message rows render, so memoized on what it reads rather
+  // than routed through useStableHandlers.
+  const findUserByName = useCallback(
+    (name: string) => {
+      const clean = name.toLowerCase().replace(/^@/, '');
+      if (!clean) {
+        return null;
       }
-    }
 
-    const cachedProfile = Object.values(userProfiles).find(
-      (p) =>
-        p?.username?.toLowerCase() === clean ||
-        p?.displayName?.toLowerCase() === clean,
-    );
-    if (cachedProfile) {
-      return cachedProfile;
-    }
+      if (
+        user?.username?.toLowerCase() === clean ||
+        user?.displayName?.toLowerCase() === clean
+      ) {
+        return user;
+      }
 
-    const friend = friends.find(
-      (f) =>
-        f?.username?.toLowerCase() === clean ||
-        f?.displayName?.toLowerCase() === clean,
-    );
-    if (friend) {
-      return friend;
-    }
+      if (activeGroup?.members) {
+        const member = activeGroup.members.find(
+          (m) =>
+            m.user?.username?.toLowerCase() === clean ||
+            m.user?.displayName?.toLowerCase() === clean,
+        );
+        if (member?.user) {
+          return member.user;
+        }
+      }
 
-    return null;
-  };
+      const cachedProfile = Object.values(userProfiles).find(
+        (p) =>
+          p?.username?.toLowerCase() === clean ||
+          p?.displayName?.toLowerCase() === clean,
+      );
+      if (cachedProfile) {
+        return cachedProfile;
+      }
+
+      const friend = friends.find(
+        (f) =>
+          f?.username?.toLowerCase() === clean ||
+          f?.displayName?.toLowerCase() === clean,
+      );
+      if (friend) {
+        return friend;
+      }
+
+      return null;
+    },
+    [user, activeGroup, userProfiles, friends],
+  );
 
   const getMemberDetailsForPopover = (userId: string) =>
     getMemberDetailsHelper(
@@ -310,38 +317,41 @@ export function ChatArea({
     }
   };
 
-  const getReactingUserNames = (userIds: string[]) => {
-    if (!userIds || userIds.length === 0) {
-      return [];
-    }
-    return userIds.map((uid) => {
-      if (uid === user?.id) {
-        return 'You';
+  const getReactingUserNames = useCallback(
+    (userIds: string[]) => {
+      if (!userIds || userIds.length === 0) {
+        return [];
       }
-      const cached = userProfiles[uid];
-      if (cached?.username) {
-        return `@${cached.username}`;
-      }
-      if (cached?.displayName) {
-        return cached.displayName;
-      }
-      const member = activeGroup?.members?.find((m) => m.userId === uid);
-      if (member?.user?.username) {
-        return `@${member.user.username}`;
-      }
-      if (member?.user?.displayName) {
-        return member.user.displayName;
-      }
-      const friend = friends.find((f) => f.id === uid);
-      if (friend?.username) {
-        return `@${friend.username}`;
-      }
-      if (friend?.displayName) {
-        return friend.displayName;
-      }
-      return 'Someone';
-    });
-  };
+      return userIds.map((uid) => {
+        if (uid === user?.id) {
+          return 'You';
+        }
+        const cached = userProfiles[uid];
+        if (cached?.username) {
+          return `@${cached.username}`;
+        }
+        if (cached?.displayName) {
+          return cached.displayName;
+        }
+        const member = activeGroup?.members?.find((m) => m.userId === uid);
+        if (member?.user?.username) {
+          return `@${member.user.username}`;
+        }
+        if (member?.user?.displayName) {
+          return member.user.displayName;
+        }
+        const friend = friends.find((f) => f.id === uid);
+        if (friend?.username) {
+          return `@${friend.username}`;
+        }
+        if (friend?.displayName) {
+          return friend.displayName;
+        }
+        return 'Someone';
+      });
+    },
+    [user, userProfiles, activeGroup, friends],
+  );
 
   // Global keydown listener to cancel editing on Escape
   useEffect(() => {
@@ -643,65 +653,119 @@ export function ChatArea({
       ? messages[activeConversationId] || []
       : [];
 
+  useMessageFeedMotion(
+    feedContainerRef,
+    activeConversationId,
+    activeMessages,
+    user?.id,
+  );
+
+  // Stick-to-bottom: while the reader is at the bottom of the feed, the
+  // feed stays there as content arrives or grows. Images, videos and
+  // animated emoji load after the first paint and push the newest messages
+  // out of view, and opening the keyboard shrinks the feed; both re-pin.
+  // Scrolling up releases the pin, scrolling back down restores it.
+  const pinnedRef = useRef(true);
+
+  const pinToBottom = useCallback(() => {
+    const container = feedContainerRef.current;
+    if (container && pinnedRef.current && !isFetchingMoreRef.current) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, []);
+
+  // The feed element mounts and unmounts with the conversation header data
+  // and voice channels, so track the node itself rather than the ref.
+  const [feedEl, setFeedEl] = useState<HTMLDivElement | null>(null);
+  const setFeedRef = useCallback((el: HTMLDivElement | null) => {
+    feedContainerRef.current = el;
+    setFeedEl(el);
+  }, []);
+
   useEffect(() => {
-    isFirstRenderForConvoRef.current = true;
-  }, [activeConversationId]);
+    const container = feedEl;
+    if (!container) {
+      return;
+    }
+    // `load` does not bubble, so listen in the capture phase.
+    const onMediaLoad = () => pinToBottom();
+    container.addEventListener('load', onMediaLoad, true);
+    container.addEventListener('loadedmetadata', onMediaLoad, true);
+    const resize = new ResizeObserver(() => pinToBottom());
+    resize.observe(container);
+    return () => {
+      container.removeEventListener('load', onMediaLoad, true);
+      container.removeEventListener('loadedmetadata', onMediaLoad, true);
+      resize.disconnect();
+    };
+  }, [feedEl, pinToBottom]);
 
   useLayoutEffect(() => {
-    const container = feedContainerRef.current;
+    const container = feedEl;
     if (
       !container ||
       !activeConversationId ||
       activeConversationId === 'friends'
     ) {
-      return;
+      return undefined;
     }
 
     const messagesLength = activeMessages.length;
 
-    // Case 1: Active conversation changed
+    // Case 1: Active conversation changed. Open at the newest message, and
+    // again on the next frame, once the opening transition has laid out.
     if (activeConversationId !== prevActiveConvoIdRef.current) {
       prevActiveConvoIdRef.current = activeConversationId;
       prevMessagesLengthRef.current = messagesLength;
+      isFirstRenderForConvoRef.current = true;
+      pinnedRef.current = true;
       container.scrollTop = container.scrollHeight;
-      return;
+      const frame = requestAnimationFrame(pinToBottom);
+      return () => cancelAnimationFrame(frame);
     }
 
-    // Case 2: Messages length increased
-    if (messagesLength > prevMessagesLengthRef.current) {
-      prevMessagesLengthRef.current = messagesLength;
+    const grew = messagesLength > prevMessagesLengthRef.current;
+    prevMessagesLengthRef.current = messagesLength;
 
-      if (isFetchingMoreRef.current) {
-        const newScrollHeight = container.scrollHeight;
-        const oldScrollHeight = scrollHeightBeforeLoadRef.current;
-        const oldScrollTop = scrollTopBeforeLoadRef.current;
+    // Case 2: Older messages were prepended: keep the reader's place.
+    if (grew && isFetchingMoreRef.current) {
+      const newScrollHeight = container.scrollHeight;
+      const oldScrollHeight = scrollHeightBeforeLoadRef.current;
+      const oldScrollTop = scrollTopBeforeLoadRef.current;
 
-        container.scrollTop = newScrollHeight - oldScrollHeight + oldScrollTop;
-        isFetchingMoreRef.current = false;
-        setIsFetchingMore(false);
-      } else if (isFirstRenderForConvoRef.current) {
-        container.scrollTop = container.scrollHeight;
+      container.scrollTop = newScrollHeight - oldScrollHeight + oldScrollTop;
+      isFetchingMoreRef.current = false;
+      setIsFetchingMore(false);
+      return undefined;
+    }
+
+    // Case 3: The first page arrived, or cached messages were refreshed:
+    // jump straight to the bottom while pinned.
+    if (isFirstRenderForConvoRef.current) {
+      if (messagesLength > 0) {
         isFirstRenderForConvoRef.current = false;
-      } else {
-        const isNearBottom =
-          container.scrollHeight -
-            container.clientHeight -
-            container.scrollTop <
-          150;
-        const lastMsg = activeMessages[messagesLength - 1];
-        const sentByMe = lastMsg?.senderId === user?.id;
-
-        if (isNearBottom || sentByMe) {
-          container.scrollTo({
-            top: container.scrollHeight,
-            behavior: 'smooth',
-          });
-        }
       }
-    } else if (messagesLength < prevMessagesLengthRef.current) {
-      prevMessagesLengthRef.current = messagesLength;
+      if (pinnedRef.current) {
+        container.scrollTop = container.scrollHeight;
+      }
+      return undefined;
     }
-  }, [activeMessages, activeConversationId, user?.id]);
+
+    // Case 4: A new message arrived. Follow it when the reader is at the
+    // bottom or sent it themselves.
+    if (grew) {
+      const lastMsg = activeMessages[messagesLength - 1];
+      const sentByMe = lastMsg?.senderId === user?.id;
+      if (pinnedRef.current || sentByMe) {
+        pinnedRef.current = true;
+        container.scrollTo({
+          top: container.scrollHeight,
+          behavior: 'smooth',
+        });
+      }
+    }
+    return undefined;
+  }, [activeMessages, activeConversationId, user?.id, pinToBottom, feedEl]);
 
   // Infinite scroll
   const hasMore = activeConversationId
@@ -745,6 +809,9 @@ export function ChatArea({
   const handleScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement>) => {
       const container = e.currentTarget;
+      pinnedRef.current =
+        container.scrollHeight - container.clientHeight - container.scrollTop <
+        80;
       if (container.scrollTop < 20 && !isFetchingMore && hasMore) {
         loadMoreMessages();
       }
@@ -1086,6 +1153,17 @@ export function ChatArea({
     return { name: 'Direct Message', letter: 'D', email: '', id: undefined };
   };
 
+  // Stable identities for the row callbacks, so memoized rows skip renders
+  // caused by unrelated state (each composer keystroke re-renders ChatArea).
+  const rowHandlers = useStableHandlers({
+    handleSaveEdit,
+    handleStartEdit,
+    handleDeleteMessage,
+    handleContextMenu,
+    handleLongPress,
+    handleOpenProfile,
+  });
+
   if (!user) {
     return <div className="flex-1" />;
   }
@@ -1137,8 +1215,10 @@ export function ChatArea({
 
   return (
     <div
-      className={`glass-panel flex flex-col overflow-hidden h-full flex-1 min-w-0 ${
-        isMobileView ? 'rounded-none' : ''
+      data-shell="main"
+      className={`flex flex-col overflow-hidden h-full flex-1 min-w-0 ${
+        // The mobile screen supplies its own ambient backdrop and glass bars.
+        isMobileView ? 'relative' : 'glass-panel'
       }`}
     >
       {activeConversationId && (activeDetails || isChannelMode) ? (
@@ -1166,16 +1246,22 @@ export function ChatArea({
           {isVoiceChannel && activeGroupId && activeChannel ? (
             <div
               id="voice-dashboard-portal-container"
-              className="flex-1 min-h-0 relative flex flex-col"
+              className={`flex-1 min-h-0 relative flex flex-col ${
+                isMobileView ? 'pt-(--mobile-chat-top)' : ''
+              }`}
             />
           ) : (
             <>
               {/* Message Feed */}
               <div
-                ref={feedContainerRef}
+                ref={setFeedRef}
                 onScroll={handleScroll}
-                className={`flex-1 overflow-y-auto overflow-x-hidden flex flex-col gap-3.5 bg-theme-chat ${
-                  isMobileScreen || isMobileView ? 'p-3' : 'p-5'
+                className={`flex-1 overflow-y-auto overflow-x-hidden flex flex-col gap-3.5 ${
+                  isMobileView
+                    ? 'native-scroll px-3 pb-3 pt-(--mobile-chat-top)'
+                    : isMobileScreen
+                      ? 'bg-theme-chat p-3'
+                      : 'bg-theme-chat p-5'
                 }`}
               >
                 {isFetchingMore && (
@@ -1200,18 +1286,20 @@ export function ChatArea({
                       timeFormat,
                       editingMessageId,
                       setEditingMessageId,
-                      editingContent,
+                      // Only the row being edited sees the draft change.
+                      editingContent:
+                        editingMessageId === msg.id ? editingContent : '',
                       setEditingContent,
-                      handleSaveEdit,
-                      handleStartEdit,
-                      handleDeleteMessage,
+                      handleSaveEdit: rowHandlers.handleSaveEdit,
+                      handleStartEdit: rowHandlers.handleStartEdit,
+                      handleDeleteMessage: rowHandlers.handleDeleteMessage,
                       setReplyingToMessage,
                       setActiveReactionMessageId,
                       activeReactionMessageId,
                       setActiveMediaItem,
-                      handleContextMenu,
-                      handleLongPress,
-                      handleOpenProfile,
+                      handleContextMenu: rowHandlers.handleContextMenu,
+                      handleLongPress: rowHandlers.handleLongPress,
+                      handleOpenProfile: rowHandlers.handleOpenProfile,
                       canDeleteOthers,
                       activeConversationId,
                       findUserByName,

@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { Avatar } from '@/components/Avatar';
 import { ChatArea } from '@/features/chat/components/ChatArea';
+import { MobileAmbient } from './MobileAmbient';
 import { PRESENCE_STATUS_DETAILS } from '@chat-app/shared-constants';
 import {
   setActiveConversation,
@@ -11,6 +12,12 @@ import {
 import { setActiveChannel } from '@/store/slices/groupsSlice';
 import { socketManager } from '@/store/socketManager';
 import { showToast } from '@/utils/toast';
+import {
+  gsap,
+  prefersReducedMotion,
+  useMotion,
+} from '@/components/motion/gsap';
+import { useGhostExit } from '@/components/motion/ghost';
 
 interface MobileChatAreaWrapperProps {
   setIsComposeOpen: (open: boolean) => void;
@@ -111,7 +118,7 @@ export const MobileChatAreaWrapper = ({
     const chan = activeGroup.channels.find((c) => c.id === activeChannelId);
     headerName = chan?.name || '';
     headerSubtitle = (
-      <span className="text-[10px] text-theme-muted">{activeGroup.name}</span>
+      <span className="text-[12.5px] text-theme-muted">{activeGroup.name}</span>
     );
   } else if (!isChannelModeEffective && activeConversationId) {
     const convo = conversations.find((c) => c.id === activeConversationId);
@@ -127,7 +134,7 @@ export const MobileChatAreaWrapper = ({
       );
       headerSubtitle = (
         <span
-          className="text-[10px] font-medium"
+          className="text-[12.5px] font-medium"
           style={{ color: presenceInfo?.color || 'var(--text-muted)' }}
         >
           {presenceInfo?.name || 'Offline'}
@@ -176,129 +183,230 @@ export const MobileChatAreaWrapper = ({
     });
   };
 
+  // Push transition: the chat slides in over the list like a native screen.
+  const screenRef = useRef<HTMLDivElement>(null);
+  useMotion(
+    (screen) => {
+      gsap.from(screen, {
+        xPercent: 100,
+        duration: 0.45,
+        ease: 'power4.out',
+        clearProps: 'transform',
+      });
+    },
+    { scope: screenRef },
+  );
+
+  // Pop transition: however the chat closes (back button, Android back,
+  // deleting it), a copy of the screen slides off to the right.
+  const exitHandled = useGhostExit(screenRef, (ghost, tl) => {
+    tl.to(ghost, { xPercent: 100, duration: 0.36, ease: 'power3.out' });
+  });
+
+  // Edge swipe: drag from the left edge to go back, as on iOS.
+  const swipe = useRef<{ startX: number; startT: number; dx: number } | null>(
+    null,
+  );
+  const onEdgeDown = (e: React.PointerEvent) => {
+    swipe.current = { startX: e.clientX, startT: performance.now(), dx: 0 };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const onEdgeMove = (e: React.PointerEvent) => {
+    if (!swipe.current || !screenRef.current) {
+      return;
+    }
+    swipe.current.dx = Math.max(0, e.clientX - swipe.current.startX);
+    gsap.set(screenRef.current, { x: swipe.current.dx });
+  };
+  const onEdgeUp = () => {
+    const state = swipe.current;
+    const screen = screenRef.current;
+    swipe.current = null;
+    if (!state || !screen) {
+      return;
+    }
+    const velocity = state.dx / Math.max(performance.now() - state.startT, 1);
+    if (state.dx > window.innerWidth * 0.33 || velocity > 0.5) {
+      if (prefersReducedMotion()) {
+        handleMobileBack();
+        return;
+      }
+      gsap.to(screen, {
+        x: window.innerWidth,
+        duration: 0.25,
+        ease: 'power2.in',
+        onComplete: () => {
+          exitHandled.current = true;
+          handleMobileBack();
+        },
+      });
+      return;
+    }
+    gsap.to(screen, {
+      x: 0,
+      duration: 0.3,
+      ease: 'power3.out',
+      clearProps: 'transform',
+    });
+  };
+
   return (
-    <div className="flex flex-col h-screen w-screen bg-theme-primary overflow-hidden">
-      {/* Mobile Chat Header Bar */}
-      <header className="glass-panel mx-3 mt-3 px-3 py-2.5 flex items-center gap-2.5 shrink-0 rounded-2xl border border-glass shadow-lg z-10">
-        <button
-          onClick={handleMobileBack}
-          className="flex items-center justify-center w-8 h-8 rounded-xl text-theme-muted hover:bg-theme-input active-press shrink-0"
-          title="Back"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            className="w-5 h-5"
-          >
-            <line x1="19" y1="12" x2="5" y2="12" />
-            <polyline points="12 19 5 12 12 5" />
-          </svg>
-        </button>
+    <div
+      ref={screenRef}
+      className="mobile-chat relative isolate flex flex-col h-dvh w-full bg-theme-primary overflow-hidden shadow-[-12px_0_32px_rgba(0,0,0,0.25)]"
+      style={
+        {
+          // Room the floating header takes; the feed scrolls under it.
+          '--mobile-chat-top': 'calc(env(safe-area-inset-top, 0px) + 72px)',
+        } as React.CSSProperties
+      }
+    >
+      <MobileAmbient />
+      {/* Left-edge strip that starts the swipe-back gesture */}
+      <div
+        aria-hidden
+        className="absolute left-0 top-0 bottom-0 w-4 z-40 touch-none"
+        onPointerDown={onEdgeDown}
+        onPointerMove={onEdgeMove}
+        onPointerUp={onEdgeUp}
+        onPointerCancel={onEdgeUp}
+      />
 
-        {/* Avatar + Name */}
-        {isChannelModeEffective ? (
-          <div className="flex items-center gap-2.5 flex-1 min-w-0">
-            <div className="w-8 h-8 rounded-xl flex items-center justify-center bg-(--accent-primary)/15 text-(--accent-primary) shrink-0">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="w-4 h-4"
-              >
-                <line x1="4" y1="9" x2="20" y2="9" />
-                <line x1="4" y1="15" x2="20" y2="15" />
-                <line x1="10" y1="3" x2="8" y2="21" />
-                <line x1="16" y1="3" x2="14" y2="21" />
-              </svg>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="text-[14px] font-bold truncate text-theme-primary">
-                {headerName}
-              </div>
-              {headerSubtitle}
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2.5 flex-1 min-w-0">
-            <Avatar letter={headerLetter} url={headerAvatarUrl} size="sm" />
-            <div className="flex-1 min-w-0">
-              <div className="text-[14px] font-bold truncate text-theme-primary">
-                {headerName}
-              </div>
-              {headerSubtitle}
-            </div>
-          </div>
-        )}
+      {/* Status-bar scrim: messages scrolling up fade out under the clock */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[calc(env(safe-area-inset-top,0px)+20px)] bg-linear-to-b from-(--bg-primary) to-transparent"
+      />
 
-        {/* Action buttons */}
-        {isChannelModeEffective ? (
+      {/* Navigation bar: a floating glass capsule over the feed */}
+      <header className="absolute inset-x-2.5 top-[calc(env(safe-area-inset-top,0px)+6px)] z-30">
+        <div className="liquid-glass-strong h-15 rounded-[30px] pl-1.5 pr-1.5 flex items-center gap-1">
           <button
-            onClick={() => setIsMembersListOpen(!isMembersListOpen)}
-            className={`w-8 h-8 flex items-center justify-center rounded-xl active-press shrink-0 ${
-              isMembersListOpen
-                ? 'text-(--accent-primary) bg-(--accent-primary)/10'
-                : 'text-theme-muted hover:bg-theme-input'
-            }`}
-            title="Toggle Members"
+            type="button"
+            onClick={handleMobileBack}
+            className="mobile-nav-back"
+            aria-label="Back"
           >
             <svg
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2"
-              className="w-4.5 h-4.5"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-6 h-6"
             >
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              <polyline points="15 18 9 12 15 6" />
             </svg>
           </button>
-        ) : (
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              onClick={handleStartCall}
-              className="w-8 h-8 flex items-center justify-center rounded-xl active-press text-theme-muted hover:bg-theme-input"
-              title="Start Call"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                className="w-4.5 h-4.5"
-              >
-                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-              </svg>
-            </button>
 
+          {isChannelModeEffective ? (
+            <div className="flex items-center gap-2.5 flex-1 min-w-0">
+              <div className="w-9 h-9 rounded-full flex items-center justify-center bg-(--accent-primary)/15 text-(--accent-primary) shrink-0">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  className="w-4.5 h-4.5"
+                >
+                  <line x1="4" y1="9" x2="20" y2="9" />
+                  <line x1="4" y1="15" x2="20" y2="15" />
+                  <line x1="10" y1="3" x2="8" y2="21" />
+                  <line x1="16" y1="3" x2="14" y2="21" />
+                </svg>
+              </div>
+              <div className="flex-1 min-w-0 leading-tight">
+                <div className="text-[16px] font-semibold truncate text-theme-primary">
+                  {headerName}
+                </div>
+                <div className="truncate">{headerSubtitle}</div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2.5 flex-1 min-w-0">
+              <Avatar letter={headerLetter} url={headerAvatarUrl} size="md" />
+              <div className="flex-1 min-w-0 leading-tight">
+                <div className="text-[16px] font-semibold truncate text-theme-primary">
+                  {headerName}
+                </div>
+                <div className="truncate">{headerSubtitle}</div>
+              </div>
+            </div>
+          )}
+
+          {isChannelModeEffective ? (
             <button
-              onClick={handleDeleteConversation}
-              className="w-8 h-8 flex items-center justify-center rounded-xl active-press text-red-500 hover:bg-red-500/10"
-              title="Delete Thread"
+              type="button"
+              onClick={() => setIsMembersListOpen(!isMembersListOpen)}
+              className={`mobile-nav-action ${
+                isMembersListOpen ? 'bg-(--accent-primary)/12' : ''
+              }`}
+              aria-label="Members"
+              aria-pressed={isMembersListOpen}
             >
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
-                className="w-4.5 h-4.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-5.5 h-5.5"
               >
-                <polyline points="3 6 5 6 21 6" />
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                <line x1="10" y1="11" x2="10" y2="17" />
-                <line x1="14" y1="11" x2="14" y2="17" />
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
               </svg>
             </button>
-          </div>
-        )}
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handleStartCall}
+                className="mobile-nav-action"
+                aria-label="Start call"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="w-5.5 h-5.5"
+                >
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteConversation}
+                className="mobile-nav-action text-(--danger)!"
+                aria-label="Delete conversation"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="w-5.5 h-5.5"
+                >
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                </svg>
+              </button>
+            </>
+          )}
+        </div>
       </header>
 
-      {/* Chat Area fills remaining space */}
-      <div className="flex-1 min-h-0 mx-3 mb-4 mt-2 rounded-3xl overflow-hidden">
+      {/* Chat fills the rest, edge to edge, clear of the home indicator */}
+      <div className="flex-1 min-h-0 flex flex-col pb-[env(safe-area-inset-bottom)]">
         <ChatArea
           activeConversationId={effectiveActiveConversationId}
           setIsComposeOpen={setIsComposeOpen}

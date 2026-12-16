@@ -45,7 +45,9 @@ interface MessageCompactRowProps {
   getReactingUserNames: (userIds: string[]) => string[];
 }
 
-export const MessageCompactRow: React.FC<MessageCompactRowProps> = ({
+// Memoized: ChatArea re-renders on every composer keystroke, and a feed of
+// rows (markdown, media, reactions) is the most expensive part of it.
+export const MessageCompactRow = React.memo(function MessageCompactRow({
   msg,
   user,
   userProfiles,
@@ -75,7 +77,7 @@ export const MessageCompactRow: React.FC<MessageCompactRowProps> = ({
   isMobileScreen,
   isMobileView,
   getReactingUserNames,
-}) => {
+}: MessageCompactRowProps): React.JSX.Element {
   const isOut = msg.senderId === user?.id;
   const senderProfile = userProfiles[msg.senderId];
   const senderName = isOut
@@ -134,7 +136,7 @@ export const MessageCompactRow: React.FC<MessageCompactRowProps> = ({
           handleMobileClick(e, msg);
         }
       }}
-      className="flex items-start gap-3 animate-fade-in group justify-between hover:bg-[rgba(0,0,0,0.02)] dark:hover:bg-[rgba(255,255,255,0.02)] rounded-xl px-2.5 py-1.5 transition-colors duration-150 -mx-2.5 select-none md:select-auto cursor-default"
+      className="flex items-start gap-3 group justify-between hover:bg-[rgba(0,0,0,0.02)] dark:hover:bg-[rgba(255,255,255,0.02)] rounded-xl px-2.5 py-1.5 transition-colors duration-150 -mx-2.5 select-none md:select-auto cursor-default"
     >
       <div className="flex items-start gap-3 flex-1 min-w-0">
         <div
@@ -322,4 +324,4 @@ export const MessageCompactRow: React.FC<MessageCompactRowProps> = ({
       )}
     </div>
   );
-};
+});

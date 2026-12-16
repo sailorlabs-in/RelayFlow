@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+
+import type { ProfileSubPage } from '@/features/mobile/types';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { Avatar } from '@/components/Avatar';
 import { IconLogout } from '@/components/Icons';
@@ -11,6 +13,47 @@ import { socketUpdateUserStatus } from '@/store/slices/chatSlice';
 import { socketManager } from '@/store/socketManager';
 import { showToast } from '@/utils/toast';
 import { ProfileSettingsContent } from '@/app/profile/page';
+import { gsap, useMotion } from '@/components/motion/gsap';
+import { useGhostExit } from '@/components/motion/ghost';
+
+/**
+ * A settings page pushed over the list: it slides in from the right and,
+ * when it closes, a copy slides back out while the list returns. The copy
+ * stays inside <main>, under the floating tab bar.
+ */
+const SubPageScreen = ({
+  children,
+}: {
+  children: React.ReactNode;
+}): React.JSX.Element => {
+  const ref = useRef<HTMLDivElement>(null);
+  useMotion(
+    (page) => {
+      gsap.from(page, {
+        xPercent: 100,
+        duration: 0.42,
+        ease: 'power4.out',
+        clearProps: 'transform',
+      });
+    },
+    { scope: ref },
+  );
+  useGhostExit(
+    ref,
+    (ghost, tl) => {
+      tl.to(ghost, { xPercent: 100, duration: 0.34, ease: 'power3.out' });
+    },
+    { host: () => ref.current?.closest('main') ?? null, zIndex: 20 },
+  );
+  return (
+    <div
+      ref={ref}
+      className="h-full flex flex-col overflow-hidden px-3 pt-2 pb-(--tabbar-space)"
+    >
+      {children}
+    </div>
+  );
+};
 
 const IconClock = (): React.JSX.Element => (
   <svg
@@ -107,25 +150,38 @@ const IconChevronRight = (): React.JSX.Element => (
 interface MobileProfileTabProps {
   ownStatus: string;
   handleLogout: () => void;
-  profileSubPage:
-    | 'root'
-    | 'account'
-    | 'theme'
-    | 'status'
-    | 'notifications'
-    | 'retention'
-    | 'update-notes';
-  setProfileSubPage: (
-    page:
-      | 'root'
-      | 'account'
-      | 'theme'
-      | 'status'
-      | 'notifications'
-      | 'retention'
-      | 'update-notes',
-  ) => void;
+  profileSubPage: ProfileSubPage;
+  setProfileSubPage: (page: ProfileSubPage) => void;
 }
+
+const SETTINGS_ROWS: {
+  id: Exclude<ProfileSubPage, 'root'>;
+  label: string;
+  tint: string;
+  icon: React.ReactNode;
+}[] = [
+  { id: 'account', label: 'Account', tint: '#3b82f6', icon: <IconUser /> },
+  { id: 'theme', label: 'Appearance', tint: '#a855f7', icon: <IconPalette /> },
+  { id: 'status', label: 'Status', tint: '#10b981', icon: <IconActivity /> },
+  {
+    id: 'notifications',
+    label: 'Notifications',
+    tint: '#ef4444',
+    icon: <IconBell />,
+  },
+  {
+    id: 'retention',
+    label: 'Data & Retention',
+    tint: '#f59e0b',
+    icon: <IconClock />,
+  },
+  {
+    id: 'update-notes',
+    label: 'Update Notes',
+    tint: '#0ea5e9',
+    icon: <IconMegaphone />,
+  },
+];
 
 export const MobileProfileTab = ({
   ownStatus,
@@ -135,6 +191,29 @@ export const MobileProfileTab = ({
 }: MobileProfileTabProps): React.JSX.Element => {
   const dispatch = useAppDispatch();
   const { user } = useAppSelector((s) => s.auth);
+
+  // Coming back from a sub-page, the list eases in from the left (a pop).
+  const rootRef = useRef<HTMLDivElement>(null);
+  const lastPage = useRef(profileSubPage);
+  useMotion(
+    (root) => {
+      if (profileSubPage === 'root' && lastPage.current !== 'root') {
+        gsap.from(root, {
+          xPercent: -22,
+          opacity: 0.4,
+          duration: 0.4,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+        });
+      }
+    },
+    { scope: rootRef, dependencies: [profileSubPage] },
+  );
+  // Recorded after the motion (layout) effect has read it, and even while
+  // the list is not mounted.
+  useEffect(() => {
+    lastPage.current = profileSubPage;
+  }, [profileSubPage]);
 
   const handleUpdateStatus = async (statusId: string) => {
     if (!user) {
@@ -162,149 +241,143 @@ export const MobileProfileTab = ({
     return <React.Fragment />;
   }
 
+  if (profileSubPage !== 'root') {
+    return (
+      <SubPageScreen>
+        <ProfileSettingsContent
+          isModal={false}
+          isMobileView={true}
+          activeTab={profileSubPage}
+          onSignOut={handleLogout}
+          onClose={() => setProfileSubPage('root')}
+          onSaveSuccess={() => setProfileSubPage('root')}
+        />
+      </SubPageScreen>
+    );
+  }
+
   return (
     <div
-      className={`flex flex-col gap-4 h-full animate-fade-in px-3 py-3 ${
-        profileSubPage === 'root' ? 'overflow-y-auto' : 'overflow-hidden'
-      }`}
+      ref={rootRef}
+      className="native-scroll h-full px-4 pb-(--tabbar-space)"
     >
-      {profileSubPage === 'root' ? (
-        <>
-          {/* User Profile Card */}
-          <div className="glass-panel p-5 border border-glass rounded-[28px] flex flex-col items-center text-center shadow-md">
-            <Avatar
-              letter={(user.username ||
-                user.displayName ||
-                user.email)[0].toUpperCase()}
-              url={user.avatarThumbnailUrl || user.avatarUrl}
-              status={ownStatus}
-              size="lg"
-            />
-            <h2 className="font-bold text-[17px] mt-3 leading-snug">
-              {user.displayName || 'Active User'}
-            </h2>
-            <p className="text-[12px] text-theme-muted mt-0.5">
-              {user.username ? `@${user.username}` : user.email}
-            </p>
-          </div>
-
-          {/* Settings Navigation Menu List */}
-          <div className="glass-panel p-2.5 border border-glass rounded-[24px] flex flex-col gap-1 shadow-md">
-            {[
-              {
-                id: 'account',
-                label: 'Account Settings',
-                desc: 'Profile photo, username, password, 2FA',
-                icon: <IconUser />,
-              },
-              {
-                id: 'theme',
-                label: 'Appearance & Themes',
-                desc: 'Theme colors, dark/light mode, custom editor',
-                icon: <IconPalette />,
-              },
-              {
-                id: 'status',
-                label: 'Status & Visibility',
-                desc: 'Custom status, presence visibility rules',
-                icon: <IconActivity />,
-              },
-              {
-                id: 'notifications',
-                label: 'Notifications & Devices',
-                desc: 'Alerts, push settings, device sessions',
-                icon: <IconBell />,
-              },
-              {
-                id: 'retention',
-                label: 'Data & Auto-Deletion',
-                desc: '1-on-1 media & message retention rules',
-                icon: <IconClock />,
-              },
-              {
-                id: 'update-notes',
-                label: 'Update Notes',
-                desc: 'Timeline of recent patch notes and updates',
-                icon: <IconMegaphone />,
-              },
-            ].map((item) => (
-              <button
-                key={item.id}
-                onClick={() => setProfileSubPage(item.id as any)}
-                className="w-full flex items-center justify-between p-3 rounded-2xl hover:bg-theme-input text-left active-press transition-all"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-(--theme-btn-hover) text-(--accent-primary) shrink-0 border border-glass">
-                    {item.icon}
-                  </div>
-                  <div className="min-w-0">
-                    <h4 className="text-[13.5px] font-bold text-theme-primary leading-tight">
-                      {item.label}
-                    </h4>
-                    <p className="text-[10px] text-theme-muted truncate mt-0.5">
-                      {item.desc}
-                    </p>
-                  </div>
-                </div>
-                <IconChevronRight />
-              </button>
-            ))}
-          </div>
-
-          {/* User Status Options */}
-          <div className="glass-panel p-4 border border-glass rounded-[24px] flex flex-col gap-3 shadow-md">
-            <h3 className="font-bold text-[11px] text-theme-muted tracking-wide uppercase px-1">
-              Quick Presence Status
-            </h3>
-            <div className="grid grid-cols-2 gap-2">
-              {PRESENCE_STATUS_DETAILS.map((status) => {
-                const isCurrent = ownStatus === status.id;
-                return (
-                  <button
-                    key={status.id}
-                    onClick={() => handleUpdateStatus(status.id)}
-                    className={`flex items-center gap-2.5 p-2.5 rounded-2xl border text-left transition-all active-press ${
-                      isCurrent
-                        ? 'bg-(--theme-btn-active) border-(--accent-primary)/40 text-theme-primary font-bold'
-                        : 'bg-transparent border-glass hover:bg-theme-input text-theme-muted'
-                    }`}
-                  >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: status.color }}
-                    />
-                    <span className="text-[12.5px] truncate">
-                      {status.name}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Logout Panel */}
-          <div className="glass-panel p-4 border border-glass rounded-[24px] flex flex-col gap-2 shadow-md">
-            <button
-              onClick={handleLogout}
-              className="w-full flex items-center justify-center gap-2 py-3 bg-(--danger-bg) hover:bg-(--danger-bg)/80 text-(--danger) border border-(--danger-border) rounded-2xl text-[13.5px] font-bold active-press"
-            >
-              <IconLogout />
-              <span>Sign Out Account</span>
-            </button>
-          </div>
-        </>
-      ) : (
-        <div className="glass-panel p-4 border border-glass rounded-[28px] flex flex-col shadow-md h-full min-h-[calc(100vh-200px)] overflow-hidden animate-fade-in">
-          <ProfileSettingsContent
-            isModal={false}
-            isMobileView={true}
-            activeTab={profileSubPage}
-            onSignOut={handleLogout}
-            onClose={() => setProfileSubPage('root')}
-            onSaveSuccess={() => setProfileSubPage('root')}
+      {/* Identity */}
+      <div className="flex flex-col items-center text-center pt-2 pb-6">
+        <div className="hero-avatar">
+          <Avatar
+            letter={(user.username ||
+              user.displayName ||
+              user.email)[0].toUpperCase()}
+            url={user.avatarThumbnailUrl || user.avatarUrl}
+            status={ownStatus}
+            size="lg"
           />
         </div>
-      )}
+        <h2 className="mt-2 text-[22px] font-bold text-theme-primary leading-tight">
+          {user.displayName || user.username || 'You'}
+        </h2>
+        <p className="text-[14px] text-theme-muted mt-0.5">
+          {user.username ? `@${user.username}` : user.email}
+        </p>
+        <button
+          type="button"
+          onClick={() => setProfileSubPage('account')}
+          className="liquid-glass mt-3 h-9 px-5 rounded-full text-(--accent-primary) text-[13.5px] font-semibold active:scale-95 transition-transform duration-100"
+        >
+          Edit profile
+        </button>
+      </div>
+
+      {/* Presence */}
+      <h3 className="px-4 pb-1.5 text-[12.5px] uppercase tracking-wide text-theme-muted">
+        Presence
+      </h3>
+      <div className="liquid-glass rounded-[24px] overflow-hidden mb-6">
+        {PRESENCE_STATUS_DETAILS.map((status, i) => {
+          const isCurrent = ownStatus === status.id;
+          return (
+            <button
+              key={status.id}
+              type="button"
+              onClick={() => handleUpdateStatus(status.id)}
+              className="w-full flex items-center gap-3 pl-4 bg-transparent border-0 text-left active:bg-white/8 transition-colors duration-100"
+            >
+              <span
+                className="w-3 h-3 rounded-full shrink-0"
+                style={{ backgroundColor: status.color }}
+              />
+              <span
+                className={`flex-1 flex items-center justify-between h-12 pr-4 ${
+                  i > 0 ? 'border-t border-(--border-muted)' : ''
+                }`}
+              >
+                <span className="text-[16px] text-theme-primary">
+                  {status.name}
+                </span>
+                {isCurrent && (
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="w-5 h-5 text-(--accent-primary)"
+                  >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Settings */}
+      <h3 className="px-4 pb-1.5 text-[12.5px] uppercase tracking-wide text-theme-muted">
+        Settings
+      </h3>
+      <div className="liquid-glass rounded-[24px] overflow-hidden mb-6">
+        {SETTINGS_ROWS.map((item, i) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setProfileSubPage(item.id)}
+            className="w-full flex items-center gap-3 pl-4 bg-transparent border-0 text-left active:bg-white/8 transition-colors duration-100"
+          >
+            <span
+              className="w-7.5 h-7.5 rounded-lg flex items-center justify-center text-white shrink-0 [&_svg]:w-4.5 [&_svg]:h-4.5"
+              style={{ backgroundColor: item.tint }}
+            >
+              {item.icon}
+            </span>
+            <span
+              className={`flex-1 flex items-center justify-between h-12 pr-3 ${
+                i > 0 ? 'border-t border-(--border-muted)' : ''
+              }`}
+            >
+              <span className="text-[16px] text-theme-primary">
+                {item.label}
+              </span>
+              <span className="text-theme-muted">
+                <IconChevronRight />
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {/* Sign out */}
+      <div className="liquid-glass rounded-[24px] overflow-hidden">
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full h-12 flex items-center justify-center gap-2 bg-transparent border-0 text-[16px] text-(--danger) active:bg-white/8 transition-colors duration-100"
+        >
+          <IconLogout />
+          <span>Sign out</span>
+        </button>
+      </div>
     </div>
   );
 };

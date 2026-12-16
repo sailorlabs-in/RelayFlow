@@ -1,5 +1,5 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
-import ApiRequest from '@/utils/ApiRequest';
+import ApiRequest, { cachedGet } from '@/utils/ApiRequest';
 import type {
   Group,
   GroupChannel,
@@ -13,7 +13,7 @@ export const fetchGroups = createAsyncThunk(
   'groups/fetchGroups',
   async (_, { rejectWithValue }) => {
     try {
-      const response = await ApiRequest('/groups', 'get', {}, true);
+      const response = await cachedGet('/groups');
       return response.data as Group[];
     } catch (error: any) {
       return rejectWithValue(
@@ -321,12 +321,7 @@ export const fetchGroupInvites = createAsyncThunk(
   'groups/fetchGroupInvites',
   async (groupId: string, { rejectWithValue }) => {
     try {
-      const response = await ApiRequest(
-        `/groups/${groupId}/invites`,
-        'get',
-        {},
-        true,
-      );
+      const response = await cachedGet(`/groups/${groupId}/invites`);
       return response.data;
     } catch (error: any) {
       return rejectWithValue(
@@ -428,12 +423,7 @@ export const fetchGroupRoles = createAsyncThunk(
   'groups/fetchGroupRoles',
   async (groupId: string, { rejectWithValue }) => {
     try {
-      const response = await ApiRequest(
-        `/groups/${groupId}/roles`,
-        'get',
-        {},
-        true,
-      );
+      const response = await cachedGet(`/groups/${groupId}/roles`);
       return { groupId, roles: response.data as GroupRole[] };
     } catch (error: any) {
       return rejectWithValue(

@@ -488,10 +488,10 @@ export const MobileGroupsTab = ({
   }
 
   return (
-    <div className="flex h-full px-3 py-3 gap-2 overflow-hidden">
+    <div className="flex h-full gap-2 px-3 pt-1 pb-(--tabbar-space) overflow-hidden">
       {/* ── Left rail: Groups list (Bordery Glass Card) ── */}
       <div
-        className="glass-panel border border-glass rounded-[24px] shadow-md flex flex-col gap-2.5 overflow-y-auto p-2 shrink-0 h-full scrollbar-none"
+        className="liquid-glass native-scroll flex flex-col items-center gap-2.5 py-3 px-2.5 shrink-0 h-full scrollbar-none rounded-[26px]"
         style={{ width: '76px' }}
       >
         {groups.length === 0 ? (
@@ -588,7 +588,7 @@ export const MobileGroupsTab = ({
       </div>
 
       {/* ── Right pane: Channels for selected group (Bordery Glass Card) ── */}
-      <div className="glass-panel border border-glass rounded-[24px] shadow-md flex-1 overflow-y-auto py-3.5 px-3 min-w-0 h-full flex flex-col bg-theme-sidebar/10">
+      <div className="liquid-glass native-scroll flex-1 py-3.5 px-3 min-w-0 h-full flex flex-col rounded-[26px]">
         {!selectedGroupId ? (
           <div className="flex flex-col items-center justify-center h-full text-center text-theme-muted gap-3 px-4">
             <IconServer />

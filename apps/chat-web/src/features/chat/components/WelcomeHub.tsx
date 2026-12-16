@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useRef } from 'react';
+
+import { gsap, useMotion } from '@/components/motion/gsap';
 
 interface WelcomeHubProps {
   timeStr: string;
@@ -21,11 +23,63 @@ export const WelcomeHub: React.FC<WelcomeHubProps> = ({
     day: 'numeric',
   });
 
+  // Entrance: logo spins in, greeting and cards rise in sequence, and the
+  // background glows drift slowly for as long as the hub is open.
+  const hubRef = useRef<HTMLDivElement>(null);
+  useMotion(
+    () => {
+      const cards = gsap.utils.toArray<HTMLElement>('.welcome-cards > *');
+      gsap.set(cards, { transition: 'none' });
+      gsap
+        .timeline({ defaults: { ease: 'expo.out' } })
+        .from('.welcome-logo', {
+          scale: 0,
+          rotation: -180,
+          duration: 1,
+          ease: 'back.out(2)',
+        })
+        .from(
+          '.welcome-title',
+          { y: 34, opacity: 0, filter: 'blur(10px)', duration: 0.9 },
+          0.2,
+        )
+        .from('.welcome-sub', { y: 20, opacity: 0, duration: 0.8 }, 0.35)
+        .from(
+          cards,
+          {
+            y: 50,
+            rotationX: -35,
+            transformPerspective: 900,
+            transformOrigin: '50% 0%',
+            opacity: 0,
+            duration: 0.9,
+            stagger: 0.09,
+            ease: 'back.out(1.4)',
+            clearProps: 'transform,opacity,transition',
+          },
+          0.4,
+        );
+      gsap.to('.welcome-orb', {
+        x: 'random(-80, 80)',
+        y: 'random(-60, 60)',
+        duration: 'random(6, 9)',
+        ease: 'sine.inOut',
+        repeat: -1,
+        yoyo: true,
+        repeatRefresh: true,
+      });
+    },
+    { scope: hubRef },
+  );
+
   return (
-    <div className="flex-1 flex flex-col p-6 md:p-8 bg-theme-chat rounded-2xl overflow-y-auto animate-fade-in relative selection:bg-(--accent-primary)/30">
+    <div
+      ref={hubRef}
+      className="flex-1 flex flex-col p-6 md:p-8 bg-theme-chat rounded-2xl overflow-y-auto animate-fade-in relative selection:bg-(--accent-primary)/30"
+    >
       {/* Decorative Glowing Orbs in Background */}
-      <div className="absolute top-12 right-12 w-72 h-72 bg-(--bg-glow-1) rounded-full blur-3xl pointer-events-none opacity-35 animate-pulse" />
-      <div className="absolute bottom-12 left-12 w-72 h-72 bg-(--bg-glow-2) rounded-full blur-3xl pointer-events-none opacity-35 animate-pulse" />
+      <div className="welcome-orb absolute top-12 right-12 w-72 h-72 bg-(--bg-glow-1) rounded-full blur-3xl pointer-events-none opacity-35 animate-pulse" />
+      <div className="welcome-orb absolute bottom-12 left-12 w-72 h-72 bg-(--bg-glow-2) rounded-full blur-3xl pointer-events-none opacity-35 animate-pulse" />
 
       {/* Top Widget: Live Clock & Date */}
       <div className="self-end glass-panel px-4 py-2 flex items-center gap-3 text-sm font-semibold shrink-0 mb-6 border-glass bg-theme-sidebar/30 backdrop-blur-md shadow-xs">
@@ -42,25 +96,25 @@ export const WelcomeHub: React.FC<WelcomeHubProps> = ({
           <img
             src="/logo.png"
             alt="RelayFlow Logo"
-            className="w-full h-full object-contain"
+            className="welcome-logo w-full h-full object-contain"
           />
         </div>
 
-        <h1 className="text-[28px] md:text-[34px] font-extrabold tracking-tight text-theme-primary leading-tight">
+        <h1 className="welcome-title text-[28px] md:text-[34px] font-extrabold tracking-tight text-theme-primary leading-tight">
           {greeting},{' '}
           <span className="gradient-text font-black">
             {user?.displayName || `@${user?.username || 'User'}`}
           </span>
         </h1>
 
-        <p className="text-[14.5px] mt-3.5 text-theme-secondary leading-relaxed max-w-md opacity-85">
+        <p className="welcome-sub text-[14.5px] mt-3.5 text-theme-secondary leading-relaxed max-w-md opacity-85">
           Welcome to your RelayFlow Workspace. Chat with team members, connect
           over voice rooms, and stay organized.
         </p>
       </div>
 
       {/* Grid of Interactive Quick Action Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto w-full mb-6 shrink-0 relative z-10">
+      <div className="welcome-cards grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto w-full mb-6 shrink-0 relative z-10">
         {/* Card 1: New Message */}
         <div
           onClick={onNewMessage}
