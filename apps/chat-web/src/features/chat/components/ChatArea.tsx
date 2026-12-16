@@ -1145,6 +1145,7 @@ export function ChatArea({
 
   return (
     <div
+      data-shell="main"
       className={`glass-panel flex flex-col overflow-hidden h-full flex-1 min-w-0 ${
         isMobileView ? 'rounded-none' : ''
       }`}
