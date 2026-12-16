@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import ApiRequest from '@/utils/ApiRequest';
+import ApiRequest, { cachedGet } from '@/utils/ApiRequest';
 
 interface UpdateNote {
   id: string;
@@ -43,7 +43,7 @@ export function UpdateNoteModal({
     let cancelled = false;
     (async () => {
       try {
-        const res = await ApiRequest('/users/update-notes/unseen', 'get');
+        const res = await cachedGet('/users/update-notes/unseen');
         const data = res?.data || res || [];
         if (!cancelled && Array.isArray(data) && data.length > 0) {
           setNotes(data);

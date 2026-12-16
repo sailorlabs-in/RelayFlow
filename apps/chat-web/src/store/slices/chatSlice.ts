@@ -1,6 +1,6 @@
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import ApiRequest from '@/utils/ApiRequest';
+import ApiRequest, { cachedGet } from '@/utils/ApiRequest';
 
 import type { User } from './authSlice';
 
@@ -125,7 +125,7 @@ export const fetchConversations = createAsyncThunk(
   'chat/fetchConversations',
   async (_userId: string, { rejectWithValue }) => {
     try {
-      const response = await ApiRequest(`/chat/conversations`, 'get', {}, true);
+      const response = await cachedGet('/chat/conversations');
       return response.data;
     } catch (error: any) {
       return rejectWithValue(
@@ -226,7 +226,7 @@ export const fetchUserProfile = createAsyncThunk(
   'chat/fetchUserProfile',
   async (userId: string, { rejectWithValue }) => {
     try {
-      const response = await ApiRequest(`/users/${userId}`, 'get', {}, true);
+      const response = await cachedGet(`/users/${userId}`);
       return response.data;
     } catch (error: any) {
       return rejectWithValue(
@@ -261,7 +261,7 @@ export const fetchFriends = createAsyncThunk(
   'chat/fetchFriends',
   async (_, { rejectWithValue }) => {
     try {
-      const response = await ApiRequest('/users/friends', 'get', {}, true);
+      const response = await cachedGet('/users/friends');
       return response.data;
     } catch (error: any) {
       return rejectWithValue(
@@ -276,12 +276,7 @@ export const fetchPendingRequests = createAsyncThunk(
   'chat/fetchPendingRequests',
   async (_, { rejectWithValue }) => {
     try {
-      const response = await ApiRequest(
-        '/users/friends/requests',
-        'get',
-        {},
-        true,
-      );
+      const response = await cachedGet('/users/friends/requests');
       return response.data; // { incoming, outgoing }
     } catch (error: any) {
       return rejectWithValue(

@@ -1,6 +1,7 @@
 import type { Socket } from 'socket.io-client';
 import { io } from 'socket.io-client';
 
+import { clearApiCache, invalidateForSocketEvent } from '@/utils/apiCache';
 import { refreshSession } from '@/utils/ApiRequest';
 import { PrintLog } from '@/utils/logger';
 import { showToast } from '@/utils/toast';
@@ -94,11 +95,22 @@ class SocketManager {
       reconnection: false, // Control reconnection manually
     });
 
+    // Server events change data the GET cache may hold. Registered before
+    // the specific handlers so a refetch they trigger skips stale entries.
+    this.socket.onAny((event: string) => invalidateForSocketEvent(event));
+
     // -------------------------------------------------------------
     // Register Real-time Listeners
     // -------------------------------------------------------------
+    let hasConnectedBefore = false;
     this.socket.on('connect', () => {
       PrintLog('✔ Socket successfully connected with ID:', this.socket?.id);
+
+      // Events were missed while disconnected, so nothing cached is trusted.
+      if (hasConnectedBefore) {
+        clearApiCache();
+      }
+      hasConnectedBefore = true;
 
       // Auto-broadcast manual status upon connection/reconnection to sync with server presence
       const state = store.getState() as {
@@ -805,6 +817,7 @@ class SocketManager {
         PrintLog('🔒 Session expired; signing out.');
         this.isReconnecting = false;
         this.disconnect();
+        clearApiCache();
         store.dispatch(sessionEnded());
         return;
       }

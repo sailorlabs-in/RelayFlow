@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import ApiRequest from '@/utils/ApiRequest';
+import ApiRequest, { cachedGet } from '@/utils/ApiRequest';
 import { encryptPassword } from '@/utils/passwordEncryption';
 import { getOrCreateDeviceToken } from '@/utils/deviceToken';
 
@@ -348,7 +348,7 @@ export const fetchCurrentUser = createAsyncThunk(
   'auth/fetchCurrentUser',
   async (_, { rejectWithValue }) => {
     try {
-      const response = await ApiRequest('/users/me', 'get', {}, true);
+      const response = await cachedGet('/users/me');
       return response.data;
     } catch (error: any) {
       const errorMsg =

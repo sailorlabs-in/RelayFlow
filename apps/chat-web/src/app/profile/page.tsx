@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useState, useEffect, useRef } from 'react';
-import ApiRequest from '@/utils/ApiRequest';
+import { cachedGet } from '@/utils/ApiRequest';
 import { ConfirmationModal } from '@/components/ConfirmationModal';
 import { useAppDispatch, useAppSelector } from '@/store';
 import {
@@ -305,7 +305,7 @@ export function ProfileSettingsContent({
   useEffect(() => {
     if (activeTab === 'update-notes' && isAuthenticated) {
       setHistoryLoading(true);
-      ApiRequest('/users/update-notes/all', 'get')
+      cachedGet('/users/update-notes/all')
         .then((res) => {
           const notesData = res?.data || res || [];
           setHistoryNotes(notesData);

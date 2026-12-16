@@ -44,7 +44,7 @@ import { useNotificationClient } from '@/features/notifications/hooks/useNotific
 import { MobileDashboard } from '@/features/mobile/components/MobileDashboard';
 import { CallOverlay } from '@/features/voice/components/CallOverlay';
 import { UpdateNoteModal } from './UpdateNoteModal';
-import ApiRequest from '@/utils/ApiRequest';
+import { cachedGet } from '@/utils/ApiRequest';
 
 function ChatDashboardContent() {
   const dispatch = useAppDispatch();
@@ -207,7 +207,7 @@ function ChatDashboardContent() {
       // Check for unseen update notes
       (async () => {
         try {
-          const res = await ApiRequest('/users/update-notes/unseen', 'get');
+          const res = await cachedGet('/users/update-notes/unseen');
           const data = res?.data || res || [];
           if (Array.isArray(data) && data.length > 0) {
             setShowUpdateNoteModal(true);
