@@ -29,7 +29,7 @@ export function AuthGate(): React.JSX.Element {
     requires2FA,
     verificationEmail,
     temp2FAUserId,
-    accessToken,
+    isAuthenticated,
     user,
   } = useAppSelector((s) => s.auth);
 
@@ -38,25 +38,21 @@ export function AuthGate(): React.JSX.Element {
     if (typeof window === 'undefined') {
       return;
     }
-    const token =
-      accessToken ||
-      localStorage.getItem('chat_token') ||
-      localStorage.getItem('access_token');
-    if (token) {
+    if (isAuthenticated) {
       window.location.replace('/');
     }
-  }, [accessToken, user]);
+  }, [isAuthenticated, user]);
 
   // When login/authentication succeeds, replace the current history entry so login is removed
   useEffect(() => {
-    if (accessToken && typeof window !== 'undefined') {
+    if (isAuthenticated && typeof window !== 'undefined') {
       window.history.replaceState(
         { rfMobile: true, depth: 0, isBase: true },
         '',
         window.location.pathname,
       );
     }
-  }, [accessToken]);
+  }, [isAuthenticated]);
 
   const [isLoginMode, setIsLoginMode] = useState(true);
   const [isForgotPasswordMode, setIsForgotPasswordMode] = useState(false);

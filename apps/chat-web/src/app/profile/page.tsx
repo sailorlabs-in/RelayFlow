@@ -62,7 +62,7 @@ export function ProfileSettingsContent({
 }): React.JSX.Element {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { user, accessToken, status } = useAppSelector((s) => s.auth);
+  const { user, isAuthenticated, status } = useAppSelector((s) => s.auth);
 
   const [internalActiveTab, setInternalActiveTab] =
     useState<ProfileTabType>('account');
@@ -303,7 +303,7 @@ export function ProfileSettingsContent({
 
   // Load update notes when switching to update-notes tab
   useEffect(() => {
-    if (activeTab === 'update-notes' && accessToken) {
+    if (activeTab === 'update-notes' && isAuthenticated) {
       setHistoryLoading(true);
       ApiRequest('/users/update-notes/all', 'get')
         .then((res) => {
@@ -317,7 +317,7 @@ export function ProfileSettingsContent({
           setHistoryLoading(false);
         });
     }
-  }, [activeTab, accessToken]);
+  }, [activeTab, isAuthenticated]);
 
   const handleToggleDeviceNotification = async (
     deviceId: string,
@@ -449,7 +449,7 @@ export function ProfileSettingsContent({
 
   // Load initial settings - only once on mount
   useEffect(() => {
-    if (!accessToken || !user) {
+    if (!isAuthenticated || !user) {
       if (!isModal) {
         router.push('/');
       }
@@ -497,7 +497,7 @@ export function ProfileSettingsContent({
 
       hasInitializedRef.current = true;
     }
-  }, [user, accessToken, router, isModal]);
+  }, [user, isAuthenticated, router, isModal]);
 
   // Debounced real-time username availability check
   useEffect(() => {
@@ -534,7 +534,7 @@ export function ProfileSettingsContent({
     }, 500);
 
     return () => clearTimeout(delayDebounce);
-  }, [username, accessToken, user, dispatch]);
+  }, [username, isAuthenticated, user, dispatch]);
 
   // Revert preview theme on unmount if not saved
   useEffect(() => {
@@ -755,7 +755,7 @@ export function ProfileSettingsContent({
     }
   };
 
-  if (!accessToken || !user) {
+  if (!isAuthenticated || !user) {
     return (
       <div
         className="flex items-center justify-center min-h-screen w-screen"

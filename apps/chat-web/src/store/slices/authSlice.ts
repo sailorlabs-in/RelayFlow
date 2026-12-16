@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import ApiRequest from '@/utils/ApiRequest';
+import { encryptPassword } from '@/utils/passwordEncryption';
 import { getOrCreateDeviceToken } from '@/utils/deviceToken';
 
 export interface User {
@@ -36,7 +37,8 @@ export interface User {
 
 export interface AuthState {
   user: User | null;
-  accessToken: string | null;
+  /** True while a cookie session exists; tokens never reach JavaScript. */
+  isAuthenticated: boolean;
   status: 'idle' | 'loading' | 'succeeded' | 'failed';
   error: string | null;
   themeMode: 'dark' | 'light' | 'system';
@@ -74,7 +76,7 @@ const syncHotReactionsStorage = (hotReactions?: string, userId?: string) => {
 
 const initialState: AuthState = {
   user: null,
-  accessToken: null,
+  isAuthenticated: false,
   status: 'idle',
   error: null,
   themeMode: 'system',
@@ -102,7 +104,7 @@ export const registerUser = createAsyncThunk(
       const response = await ApiRequest(
         '/auth/register',
         'post',
-        payload,
+        { ...payload, password: await encryptPassword(payload.password) },
         false,
       );
       return response.data;
@@ -110,6 +112,7 @@ export const registerUser = createAsyncThunk(
       const errorMsg =
         error.response?.data?.error?.message ||
         error.response?.data?.message ||
+        (!error.response && error.message) ||
         'Registration failed. Please try again.';
       return rejectWithValue(errorMsg);
     }
@@ -128,7 +131,11 @@ export const loginUser = createAsyncThunk(
       const response = await ApiRequest(
         '/auth/login',
         'post',
-        { ...payload, deviceId },
+        {
+          ...payload,
+          password: await encryptPassword(payload.password),
+          deviceId,
+        },
         false,
       );
       return response.data;
@@ -136,6 +143,7 @@ export const loginUser = createAsyncThunk(
       const errorMsg =
         error.response?.data?.error?.message ||
         error.response?.data?.message ||
+        (!error.response && error.message) ||
         'Login failed. Invalid email or password.';
       return rejectWithValue(errorMsg);
     }
@@ -466,17 +474,22 @@ const authSlice = createSlice({
   reducers: {
     restoreSession: (state) => {
       if (isBrowser) {
-        const token = localStorage.getItem('chat_token');
+        // Tokens used to live in localStorage; drop any left behind.
+        localStorage.removeItem('chat_token');
+        localStorage.removeItem('access_token');
+
         const userVal = localStorage.getItem('chat_user');
         const theme = localStorage.getItem('rf-theme') || 'system';
         const schema =
           localStorage.getItem('rf-theme-schema') || 'arctic_glass';
         const timeFormat = localStorage.getItem('rf-time-format') || '12h';
 
-        if (token && userVal) {
+        // The cached profile only restores the UI optimistically; the session
+        // itself is the httpOnly cookie, checked by the first API/socket call.
+        if (userVal) {
           try {
-            state.accessToken = token;
             const parsedUser = JSON.parse(userVal);
+            state.isAuthenticated = true;
             state.user = parsedUser;
             state.themeMode = theme as 'dark' | 'light' | 'system';
             state.themeSchema = schema;
@@ -486,15 +499,15 @@ const authSlice = createSlice({
               syncHotReactionsStorage(parsedUser.hotReactions, parsedUser.id);
             }
           } catch (_) {
-            localStorage.removeItem('chat_token');
             localStorage.removeItem('chat_user');
           }
         }
       }
     },
-    logoutUser: (state) => {
+    /** Clears local auth state; used when the server session is gone. */
+    sessionEnded: (state) => {
       state.user = null;
-      state.accessToken = null;
+      state.isAuthenticated = false;
       state.status = 'idle';
       state.error = null;
       state.requiresVerification = false;
@@ -502,7 +515,6 @@ const authSlice = createSlice({
       state.verificationEmail = null;
       state.temp2FAUserId = null;
       if (isBrowser) {
-        localStorage.removeItem('chat_token');
         localStorage.removeItem('chat_user');
       }
     },
@@ -671,7 +683,7 @@ const authSlice = createSlice({
           state.verificationEmail = action.payload.email;
         } else {
           state.status = 'succeeded';
-          state.accessToken = action.payload.accessToken;
+          state.isAuthenticated = true;
           state.user = action.payload.user;
 
           const userTheme = action.payload.user?.themeMode || 'system';
@@ -682,7 +694,6 @@ const authSlice = createSlice({
           state.timeFormat = userTimeFormat;
 
           if (isBrowser) {
-            localStorage.setItem('chat_token', action.payload.accessToken);
             localStorage.setItem(
               'chat_user',
               JSON.stringify(action.payload.user),
@@ -712,7 +723,7 @@ const authSlice = createSlice({
       })
       .addCase(verifyEmailOtp.fulfilled, (state, action) => {
         state.status = 'succeeded';
-        state.accessToken = action.payload.accessToken;
+        state.isAuthenticated = true;
         state.user = action.payload.user;
         state.requiresVerification = false;
         state.verificationEmail = null;
@@ -726,7 +737,6 @@ const authSlice = createSlice({
         state.timeFormat = userTimeFormat;
 
         if (isBrowser) {
-          localStorage.setItem('chat_token', action.payload.accessToken);
           localStorage.setItem(
             'chat_user',
             JSON.stringify(action.payload.user),
@@ -749,7 +759,7 @@ const authSlice = createSlice({
       })
       .addCase(verify2FaOtp.fulfilled, (state, action) => {
         state.status = 'succeeded';
-        state.accessToken = action.payload.accessToken;
+        state.isAuthenticated = true;
         state.user = action.payload.user;
         state.requires2FA = false;
         state.temp2FAUserId = null;
@@ -764,7 +774,6 @@ const authSlice = createSlice({
         state.timeFormat = userTimeFormat;
 
         if (isBrowser) {
-          localStorage.setItem('chat_token', action.payload.accessToken);
           localStorage.setItem(
             'chat_user',
             JSON.stringify(action.payload.user),
@@ -844,7 +853,7 @@ const authSlice = createSlice({
 });
 
 export const {
-  logoutUser,
+  sessionEnded,
   clearAuthError,
   cancelVerification,
   setThemeMode,
@@ -859,4 +868,21 @@ export const {
   setLocalHotReactions,
   syncCurrentUser,
 } = authSlice.actions;
+
+/**
+ * Signs out: ends the device session on the server (revokes the refresh
+ * token and clears the cookies), then clears local state even if the server
+ * could not be reached.
+ */
+export const logoutUser = createAsyncThunk(
+  'auth/logout',
+  async (_, { dispatch }) => {
+    try {
+      await ApiRequest('/auth/logout', 'post', {}, false);
+    } catch {
+      // Local sign-out still proceeds; the cookies expire on their own.
+    }
+    dispatch(sessionEnded());
+  },
+);
 export default authSlice.reducer;
