@@ -40,7 +40,9 @@ apps/
     main.ts                bootstrap: /api prefix, ValidationPipe, ResponseInterceptor, GlobalExceptionFilter, Swagger
     app/
       app.module.ts
-      auth/                services/auth.service.ts, guards/, decorators/, utils/crypto.util.ts
+      auth/                services/ (auth, auth-cookie, auth-session), guards/, decorators/, constants/, types/, utils/crypto.util.ts
+      crypto/              CryptoService: RSA-OAEP decryption of passwords sent by clients
+      common/utils/        cors.util.ts (allowed origins for HTTP and Socket.IO)
       users/               services/users.service.ts
       chat/                services/chat.service.ts, services/notification.service.ts
       groups/              services/groups.service.ts
@@ -48,7 +50,7 @@ apps/
       realtime/            gateways/realtime.gateway.ts, processors/, guards/rate-limit.guard.ts
       queue-dashboard/     queue registration + Bull Board at /admin/queues
       health/              GET /api/health
-      rest/                RestModule: controllers/ (auth, users, chat, groups, admin) and dtos/
+      rest/                RestModule: controllers/ (auth, crypto, users, chat, groups, admin) and dtos/
   worker-service/src/
     main.ts
     assets/templates/      EJS email templates
@@ -90,11 +92,26 @@ libs/                      each one is an npm workspace package named @chat-app/
 
 ## Auth and authorization
 
-- REST auth is `Authorization: Bearer <JWT>`, checked by `JwtAuthGuard` (`app/auth/guards`). Get the caller with `@CurrentUser()`.
+- **Sessions are cookies, not bearer tokens.** Login, `verify-email` and `verify-2fa` set two signed httpOnly cookies (`SameSite=Lax`, `Secure` from `COOKIE_SECURE`):
+  - `rf_at`: the access JWT, path `/`.
+  - `rf_rt`: the refresh JWT, path `/api/auth`.
+    Tokens never appear in response bodies, and an `Authorization` header is ignored. `AuthCookieService` sets, reads and clears these cookies. Their names live in `auth/constants/auth.constants.ts`.
+- `JwtAuthGuard` (`app/auth/guards`) reads `rf_at`. Get the caller with `@CurrentUser()`.
+- `POST /api/auth/refresh` rotates the refresh token. `AuthSessionService` stores the current token id per device in Redis (`auth:refresh:<userId>:<deviceId>`) and rotates it with a Lua script:
+  - the previous token is still accepted for 10 seconds, which covers parallel tabs;
+  - after that, using an old token revokes the whole device session.
+    `POST /api/auth/logout` revokes the session, removes the device, disconnects its sockets and clears the cookies.
+- chat-web sends `withCredentials` on every request. In `utils/ApiRequest.ts`, a 401 triggers a single shared refresh and then retries the request once. If the refresh fails, the client dispatches `sessionEnded`. Never store tokens in `localStorage`. Only the `chat_user` profile cache lives there.
+- CORS uses an explicit allow-list (`CORS_ORIGINS`, falling back to `FRONTEND_URL`) with credentials, through `app/common/utils/cors.util.ts`. Use it for any new gateway.
+- **Passwords are RSA-encrypted in transit.** This covers login and register.
+  - The client fetches `GET /api/crypto/public-key`, encrypts with RSA-OAEP SHA-256 (`chat-web/src/utils/passwordEncryption.ts`) and sends base64.
+  - `CryptoService.decryptPassword` decrypts it on the server. Login answers an undecryptable password with the same 401 as a wrong one.
+  - Keys come from `RSA_PRIVATE_KEY` / `RSA_PUBLIC_KEY` (or the `*_PATH` variants). Production refuses to boot without them, while development generates a temporary pair.
+  - `POST /api/crypto/encrypt` exists for testing in Swagger and returns 404 in production.
 - Group-scoped permissions: `@UseGuards(JwtAuthGuard, RolesGuard)` plus `@Permissions(GroupPermission.X)`. The permission values are in `group-role.entity.ts` (`manage_group`, `manage_channels`, `manage_roles`, `kick_members`, `send_messages`, `attach_files`, `invite_members`, `delete_other_messages`).
 - Platform admin endpoints (`/api/admin/*`) use `JwtAuthGuard` with `PlatformAdminGuard`.
-- WebSocket clients authenticate on connect through `AuthService`. Spam-prone socket handlers use `RateLimitGuard`, which is backed by Redis.
-- Swagger (`/docs`) and Bull Board (`/admin/queues`) are protected with basic auth via `ADMIN_USERNAME` / `ADMIN_PASSWORD`.
+- WebSocket clients authenticate with the same `rf_at` cookie. A namespace middleware in `RealtimeGateway.afterInit` checks it and rejects the handshake with `unauthorized`. Spam-prone socket handlers use `RateLimitGuard`, which is backed by Redis.
+- Swagger (`/docs`) uses basic auth with `SWAGGER_USERNAME` / `SWAGGER_PASSWORD`, falling back to `ADMIN_*`. Bull Board (`/admin/queues`) accepts basic auth (`BULL_BOARD_*`, then `ADMIN_*`) or a session cookie belonging to a platform admin.
 
 ## Real-time contract
 

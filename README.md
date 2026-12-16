@@ -48,7 +48,8 @@ src/
 ├── main.ts
 └── app/
     ├── app.module.ts
-    ├── auth/             # AuthService, guards/, decorators/, utils/crypto.util.ts
+    ├── auth/             # AuthService, cookie + refresh-session services, guards/, decorators/
+    ├── crypto/           # CryptoService (RSA-OAEP password decryption)
     ├── users/            # UsersService (profiles, friends, search)
     ├── chat/             # ChatService, NotificationService
     ├── groups/           # GroupsService (groups, roles, sections, invites)
@@ -84,6 +85,23 @@ libs/
 └── persistence/
     └── database/      # @chat-app/database: TypeORM module, entities, migrations
 ```
+
+### Authentication
+
+- **Cookie sessions.** The gateway issues two signed httpOnly cookies:
+  - `rf_at`: the access token.
+  - `rf_rt`: the refresh token, sent only to `/api/auth`.
+
+  The browser sends them automatically, both to REST endpoints and to the Socket.IO handshake. No token is kept in `localStorage`.
+
+- **Refresh rotation.** `POST /api/auth/refresh` issues a new refresh token each time it is called. An old one still works for 10 seconds; after that, reusing it revokes the session. `POST /api/auth/logout` ends the session on the server.
+- **Encrypted passwords.** On login and sign-up the client encrypts the password with the gateway's RSA public key (`GET /api/crypto/public-key`, RSA-OAEP SHA-256), and the gateway decrypts it with the private key.
+- **Configuration.** All of these keys are documented in `.env.example`:
+  - `JWT_REFRESH_SECRET`
+  - `COOKIE_SECRET` and `COOKIE_SECURE` (set `COOKIE_SECURE=true` behind HTTPS)
+  - `CORS_ORIGINS`
+  - `RSA_PRIVATE_KEY` and `RSA_PUBLIC_KEY` (required in production)
+  - `SWAGGER_USERNAME` and `SWAGGER_PASSWORD`
 
 ---
 
