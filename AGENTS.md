@@ -92,9 +92,13 @@ libs/                      each one is an npm workspace package named @chat-app/
 
 ## Auth and authorization
 
-- **Sessions are cookies, not bearer tokens.** Login, `verify-email` and `verify-2fa` set two signed httpOnly cookies (`SameSite=Lax`, `Secure` from `COOKIE_SECURE`):
-  - `rf_at`: the access JWT, path `/`.
-  - `rf_rt`: the refresh JWT, path `/api/auth`.
+- **Sessions are cookies, not bearer tokens.** Login, `verify-email` and `verify-2fa` set two signed httpOnly cookies with `Priority=High`. `Secure` comes from `COOKIE_SECURE`, `SameSite` from `COOKIE_SAME_SITE` (default `lax`; `none` requires Secure and is checked at boot), and `Domain` from the optional `COOKIE_DOMAIN`:
+  - `rf_at`: the short-lived access JWT (`JWT_ACCESS_EXPIRATION`, 15m), path `/`. It never outlives the session.
+  - `rf_rt`: the refresh JWT, path `/api/auth`. Its lifetime is the session length.
+- **Keep me signed in.** The three sign-in endpoints accept `keepMeSignedIn`, which the refresh token carries forward.
+  - When it is true, the session lasts `JWT_REFRESH_EXPIRATION` (7d) and both cookies get a matching `Max-Age` and `Expires`.
+  - Otherwise the session is short-term (`JWT_REFRESH_EXPIRATION_SHORT_TERM`, 12h) and the cookies have no expiry, so they end when the browser closes.
+  - Refreshing never extends a session: the rotated refresh token keeps the expiry from login.
     Tokens never appear in response bodies, and an `Authorization` header is ignored. `AuthCookieService` sets, reads and clears these cookies. Their names live in `auth/constants/auth.constants.ts`.
 - `JwtAuthGuard` (`app/auth/guards`) reads `rf_at`. Get the caller with `@CurrentUser()`.
 - `POST /api/auth/refresh` rotates the refresh token. `AuthSessionService` stores the current token id per device in Redis (`auth:refresh:<userId>:<deviceId>`) and rotates it with a Lua script:

@@ -89,16 +89,21 @@ libs/
 ### Authentication
 
 - **Cookie sessions.** The gateway issues two signed httpOnly cookies:
-  - `rf_at`: the access token.
+  - `rf_at`: the short-lived access token (15 minutes).
   - `rf_rt`: the refresh token, sent only to `/api/auth`.
+
+  Both are `HttpOnly`, `Priority=High`, with configurable `Secure`, `SameSite` and `Domain`.
 
   The browser sends them automatically, both to REST endpoints and to the Socket.IO handshake. No token is kept in `localStorage`.
 
-- **Refresh rotation.** `POST /api/auth/refresh` issues a new refresh token each time it is called. An old one still works for 10 seconds; after that, reusing it revokes the session. `POST /api/auth/logout` ends the session on the server.
+- **Keep me signed in.** With the box checked on the login form, the session lasts 7 days and the cookies survive a browser restart. Unchecked, it is a short-term session: 12 hours, and the cookies are cleared when the browser closes.
+- **Refresh rotation.** `POST /api/auth/refresh` issues a new refresh token each time it is called, without extending the session past its original expiry. An old token still works for 10 seconds; after that, reusing it revokes the session. `POST /api/auth/logout` ends the session on the server.
 - **Encrypted passwords.** On login and sign-up the client encrypts the password with the gateway's RSA public key (`GET /api/crypto/public-key`, RSA-OAEP SHA-256), and the gateway decrypts it with the private key.
 - **Configuration.** All of these keys are documented in `.env.example`:
   - `JWT_REFRESH_SECRET`
+  - `JWT_ACCESS_EXPIRATION`, `JWT_REFRESH_EXPIRATION` and `JWT_REFRESH_EXPIRATION_SHORT_TERM`
   - `COOKIE_SECRET` and `COOKIE_SECURE` (set `COOKIE_SECURE=true` behind HTTPS)
+  - `COOKIE_SAME_SITE` and `COOKIE_DOMAIN`
   - `CORS_ORIGINS`
   - `RSA_PRIVATE_KEY` and `RSA_PUBLIC_KEY` (required in production)
   - `SWAGGER_USERNAME` and `SWAGGER_PASSWORD`
