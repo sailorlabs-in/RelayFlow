@@ -36,6 +36,23 @@ export const environmentSchema = z.object({
   JWT_REFRESH_EXPIRATION: z.string().default('7d'),
   JWT_REFRESH_SECRET: z.string().optional(),
 
+  // Cookie-based session (signed httpOnly cookies)
+  COOKIE_SECRET: z.string().optional(),
+  COOKIE_SECURE: z
+    .preprocess(
+      (val) => (val === undefined ? undefined : val === 'true' || val === true),
+      z.boolean(),
+    )
+    .optional(),
+  // Comma-separated browser origins allowed to call the API with credentials
+  CORS_ORIGINS: z.string().optional(),
+
+  // RSA key pair for client-side password encryption (PEM, inline or file path)
+  RSA_PRIVATE_KEY: z.string().optional(),
+  RSA_PUBLIC_KEY: z.string().optional(),
+  RSA_PRIVATE_KEY_PATH: z.string().optional(),
+  RSA_PUBLIC_KEY_PATH: z.string().optional(),
+
   // Throttler / Rate Limiting Configurations
   THROTTLE_TTL: z.coerce.number().default(60),
   THROTTLE_LIMIT: z.coerce.number().default(100),
@@ -43,6 +60,8 @@ export const environmentSchema = z.object({
   // Admin Documentation & BullMQ Dashboard Security
   ADMIN_USERNAME: z.string().default('admin'),
   ADMIN_PASSWORD: z.string().default('admin'),
+  SWAGGER_USERNAME: z.string().optional(),
+  SWAGGER_PASSWORD: z.string().optional(),
   BULL_BOARD_USERNAME: z.string().default('admin'),
   BULL_BOARD_PASSWORD: z.string().default('admin'),
 

@@ -5,6 +5,7 @@ import { ConfigModule as NestConfigModule } from '@nestjs/config';
 import appConfig from './app.config';
 import authConfig from './auth.config';
 import { environmentSchema } from './config.schema';
+import cryptoConfig from './crypto.config';
 import databaseConfig from './database.config';
 import emailConfig from './email.config';
 import redisConfig from './redis.config';
@@ -26,6 +27,7 @@ import throttlerConfig from './throttler.config';
         databaseConfig,
         redisConfig,
         authConfig,
+        cryptoConfig,
         emailConfig,
         throttlerConfig,
       ],
