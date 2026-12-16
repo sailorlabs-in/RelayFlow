@@ -35,6 +35,7 @@ All apps reside in the `apps/` folder:
 - **Core Flows**:
   - Real-time text messaging, typing indicators, read receipts, and friends list dashboards.
   - Registering Service Workers with the `vibe-message` push notification client in the user's browser for foreground/background alerts.
+- **Layout** (`src/`): `app/` holds only routes; feature code lives in `features/<domain>/` (`auth`, `dashboard`, `chat`, `groups`, `friends`, `voice`, `mobile`, `admin`, `profile`, `notifications`), each with `components/`, `hooks/`, `utils/` as needed. Shared UI is in `components/`, state in `store/`, helpers in `utils/`, styles in `styles/`. See `AGENTS.md` for the full map.
 
 ### 2. `apps/gateway` (NestJS Monolith API & WebSocket Server)
 

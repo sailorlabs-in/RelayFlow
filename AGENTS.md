@@ -35,7 +35,7 @@ npx nx sync                 # fix TS project references after changing lib impor
 
 ```
 apps/
-  chat-web/src/            app/ (Next routes), components/, store/slices/, hooks/, constants/, utils/
+  chat-web/src/            app/ (routes only), features/<domain>/, components/ (shared UI), store/, utils/, styles/
   gateway/src/
     main.ts                bootstrap: /api prefix, ValidationPipe, ResponseInterceptor, GlobalExceptionFilter, Swagger
     app/
@@ -114,9 +114,33 @@ Queues (`@chat-app/queues`): `emails`, `notifications`, `system-cleanup`, `realt
 
 ## Frontend notes (chat-web)
 
-- State lives in Redux Toolkit slices under `src/store/slices`. UI copy lives in `src/constants/verbiage.ts` and `@chat-app/shared-constants`.
+```
+src/
+  app/                 Next.js routes only: page.tsx, layout.tsx, error and not-found pages
+  features/<domain>/   components/, hooks/, utils/, types.ts
+    auth/              AuthGate and the login, sign-up, 2FA and reset forms
+    dashboard/         ChatDashboard (desktop shell), UpdateNoteModal
+    chat/              ChatArea, ChatSidebar, message rows, reactions, input
+    groups/            GroupRail, channels, sections, roles, members, invites
+    friends/           FriendsDashboard
+    voice/             VoiceDashboard, CallOverlay, participant cards
+    mobile/            MobileDashboard, mobile tabs, useMobileBackHandler
+    admin/             admin page tabs and modals
+    profile/           profile page tabs, retention settings
+    notifications/     useNotificationClient (vibe-message push)
+  components/          UI shared by several features (Avatar, Icons, PresenceDot, ConfirmationModal, ThemeSwitcher, AnimatedEmoji, PWARegister)
+  store/               Redux store, slices/, socketManager.ts
+  utils/               API client, toast, theme, media, permissions, dates
+  constants/           config and verbiage
+  styles/global.css
+```
+
+- Keep route files in `app/` thin. Put screen logic in `features/`. A component used by only one feature lives in that feature, and it moves to `components/` once a second feature needs it.
+- Imports: use `./x` inside the same folder and `@/...` (maps to `src/`) for everything else. Do not write `../../` chains.
+- State lives in Redux Toolkit slices under `src/store/slices`. Socket events are wired in `store/socketManager.ts`. UI copy lives in `src/constants/verbiage.ts` and `@chat-app/shared-constants`.
 - The app resolves `@chat-app/shared-constants` from source through `tsconfig.json` paths and the `next.config.js` webpack alias. Keep both in sync if the lib moves.
-- Mobile has dedicated components in `components/mobile`. Check both desktop and mobile when you change shared flows.
+- Mobile has its own screens in `features/mobile`. Check both desktop and mobile when you change shared flows.
+- Verify with `npx nx run @chat-app/chat-web:lint` and `npx next build` (from `apps/chat-web`).
 
 ## Conventions and guardrails
 
