@@ -108,6 +108,26 @@ libs/
   - `RSA_PRIVATE_KEY` and `RSA_PUBLIC_KEY` (required in production)
   - `SWAGGER_USERNAME` and `SWAGGER_PASSWORD`
 
+### API responses
+
+Successful calls return `{ "success": true, "data": ..., "timestamp": ... }`. Every error has the same shape:
+
+```json
+{
+  "success": false,
+  "statusCode": 401,
+  "errorCode": "auth.invalid-credentials",
+  "message": "Invalid email/username or password",
+  "path": "/api/auth/login",
+  "timestamp": "2026-12-16T04:52:06.500Z",
+  "correlationId": "ce6a521c-9a84-421f-b92b-90028c421cc2"
+}
+```
+
+- `errorCode` is a stable code from the `ErrorCodes` catalog in `@chat-app/shared-constants`. Its format is `<domain>.<reason>`, for example `group.not-a-member` or `common.too-many-requests`.
+- Validation failures also include `errors: [{ field, message }]`.
+- `correlationId` matches the `x-request-id` response header and the server log entry for that request.
+
 ---
 
 ## Database & Broker Ownership

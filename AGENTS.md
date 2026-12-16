@@ -59,10 +59,10 @@ apps/
       notification/        processors/notification.processor.ts
       system-cleanup/      processors/, services/, utils/bucket-storage.util.ts (cron jobs)
 libs/                      each one is an npm workspace package named @chat-app/<name>
-  common/                  GlobalExceptionFilter, ResponseInterceptor, RequestIdMiddleware
+  common/                  GlobalExceptionFilter, CustomException, ResponseInterceptor, RequestIdMiddleware
   config/                  ConfigModule (global), zod env schema, namespaced configs
   logger/                  pino LoggerModule
-  shared-constants/        enums, verbiage, chat constants; shared with chat-web
+  shared-constants/        enums, verbiage, chat constants, ErrorCodes catalog; shared with chat-web
   modules/queues/          QueueNames, DEFAULT_QUEUE_JOB_OPTIONS
   modules/redis/           global RedisModule / RedisService
   persistence/database/    DatabaseModule, entities/, migrations/
@@ -167,7 +167,22 @@ src/
 
 - Lint: `eslint.config.mjs` (`eqeqeq`, `prefer-const`, no unused vars except `_`-prefixed). A Husky + lint-staged pre-commit hook runs Prettier and `eslint --max-warnings=0` on staged files. Do not bypass it.
 - Commits: Conventional Commits (`feat(gateway): …`, `refactor(worker-service): …`, `fix(chat-web): …`).
-- Responses are wrapped by `ResponseInterceptor`, and errors are normalised by `GlobalExceptionFilter`. Throw Nest `HttpException`s and do not hand-build error bodies.
+- Success responses are wrapped by `ResponseInterceptor` as `{ success: true, data, timestamp }`.
+- **Errors.** `GlobalExceptionFilter` turns every error into one body:
+
+  ```json
+  { "success": false, "statusCode": 403, "errorCode": "group.not-a-member", "message": "You are not a member of this group", "errors": [{ "field": "email", "message": "..." }], "path": "/api/groups/...", "timestamp": "...", "correlationId": "<x-request-id>" }
+  ```
+
+  - `errors` appears only on `common.validation-error`.
+  - 5xx responses never expose internal messages. The full error is logged under the same `correlationId`, which is also returned in the `x-request-id` header.
+
+- **Throwing errors in the gateway.**
+  - Use `throw CustomExceptionFactory.create(ErrorCodes.X)` from `app/common/exceptions/custom-exception.factory.ts`. Pass a message only when it adds detail, e.g. `create(ErrorCodes.FIELD_REQUIRED, 'Title is required')`.
+  - Do not throw Nest's built-in exceptions, and do not hand-build error bodies.
+  - Codes live in `@chat-app/shared-constants` (`ErrorCodes` plus `ERROR_DEFINITIONS` with each code's status and default message). Their format is `<domain>.<kebab-reason>`.
+  - Codes are a client contract: add new codes, and never rename or reuse existing ones.
+- **Reading errors in chat-web.** Use `error.response.data.message` for display. Branch on `error.response.data.errorCode` (compare with `ErrorCodes`), never on the message text.
 - Never commit `.env` or real credentials. Read secrets only through `ConfigService` or the config schema.
 - After any backend change: `npx nx build @chat-app/gateway` (and/or `@chat-app/worker-service`) plus lint. Ideally also boot the gateway against local Postgres and Redis, because Nest DI errors only show at startup.
 
