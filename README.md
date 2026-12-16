@@ -35,25 +35,55 @@ All apps reside in the `apps/` folder:
 - **Core Flows**:
   - Real-time text messaging, typing indicators, read receipts, and friends list dashboards.
   - Registering Service Workers with the `vibe-message` push notification client in the user's browser for foreground/background alerts.
+- **Layout** (`src/`): `app/` holds only routes; feature code lives in `features/<domain>/` (`auth`, `dashboard`, `chat`, `groups`, `friends`, `voice`, `mobile`, `admin`, `profile`, `notifications`), each with `components/`, `hooks/`, `utils/` as needed. Shared UI is in `components/`, state in `store/`, helpers in `utils/`, styles in `styles/`. See `AGENTS.md` for the full map.
 
 ### 2. `apps/gateway` (NestJS Monolith API & WebSocket Server)
 
 - **Stack**: NestJS, TypeORM, Socket.IO.
 - **Purpose**: Entrypoint API and WebSockets server.
-- **Modules**:
-  - `AuthModule`: Handles register/login, verification codes, JWTs, and 2FA.
-  - `UsersModule`: Profiles, friend relations, search functionality.
-  - `ChatModule` / `GroupsModule`: Handles messages, conversations, and channel groups.
-  - `RealtimeModule`: Persistent WebSocket connection gateway (`RealtimeGateway`) representing presence tracking, typing states, and message forwarding.
-  - `EmailModule`: Interfaces with BullMQ to push transactional email tasks to the queue.
+- **Layout** (`src/app/`): each domain module only exposes services; every HTTP controller lives in `rest/`, so the module graph has no cycles.
+
+```
+src/
+├── main.ts
+└── app/
+    ├── app.module.ts
+    ├── auth/             # AuthService, guards/, decorators/, utils/crypto.util.ts
+    ├── users/            # UsersService (profiles, friends, search)
+    ├── chat/             # ChatService, NotificationService
+    ├── groups/           # GroupsService (groups, roles, sections, invites)
+    ├── email/            # EmailService (pushes jobs to the emails queue)
+    ├── realtime/         # gateways/realtime.gateway.ts, processors/, guards/rate-limit.guard.ts
+    ├── queue-dashboard/  # BullMQ queues + Bull Board at /admin/queues
+    ├── health/           # /health controller
+    └── rest/             # RestModule: controllers/ (auth, users, chat, groups, admin) and dtos/
+```
 
 ### 3. `apps/worker-service` (NestJS Asynchronous Background Processor)
 
 - **Stack**: NestJS, BullMQ, Nodemailer, EJS Templates, vibe-message.
 - **Purpose**: Background execution handler for offloading non-blocking workflows.
-- **Processors**:
-  - `NotificationProcessor`: Deliver web push notifications using the server-side `vibe-message` SDK.
-  - `EmailProcessor`: Render EJS templates (`verification`, `two-factor`, `forgot-password`) and dispatch SMTP transactional emails.
+- **Layout** (`src/app/`), one feature module per queue:
+  - `notification/processors/notification.processor.ts`: delivers web push notifications using the server-side `vibe-message` SDK.
+  - `email/processors/email.processor.ts`: renders EJS templates (`src/assets/templates`) and sends SMTP transactional emails.
+  - `system-cleanup/`: scheduled cleanup jobs (`processors/`, `services/`, `utils/bucket-storage.util.ts`).
+
+### 4. `libs/` (shared libraries)
+
+Each lib is an npm workspace package imported as `@chat-app/<name>`:
+
+```
+libs/
+├── common/            # @chat-app/common: global exception filter, response interceptor, request-id middleware
+├── config/            # @chat-app/config: ConfigModule, env schema and namespaced configs
+├── logger/            # @chat-app/logger: pino logger module
+├── shared-constants/  # @chat-app/shared-constants: enums, verbiage, chat constants (also used by chat-web)
+├── modules/
+│   ├── queues/        # @chat-app/queues: queue names and default job options
+│   └── redis/         # @chat-app/redis: global RedisModule / RedisService
+└── persistence/
+    └── database/      # @chat-app/database: TypeORM module, entities, migrations
+```
 
 ---
 
@@ -115,11 +145,13 @@ Run these from the root directory:
   npm run build-all
   ```
 - **Linting All Projects**:
+
   ```bash
   npm run lint:all
   ```
 
   - **Serving single App (Development)**:
+
   ```bash
   npx nx serve {app-name}
   ```

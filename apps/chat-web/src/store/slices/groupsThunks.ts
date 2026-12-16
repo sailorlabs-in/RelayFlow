@@ -1,5 +1,5 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
-import ApiRequest from '../../utils/ApiRequest';
+import ApiRequest from '@/utils/ApiRequest';
 import type {
   Group,
   GroupChannel,

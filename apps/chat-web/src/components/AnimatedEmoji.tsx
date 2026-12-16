@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getAnimatedEmojiUrl } from '../utils/animatedEmoji';
+import { getAnimatedEmojiUrl } from '@/utils/animatedEmoji';
 
 interface AnimatedEmojiProps {
   glyph: string;

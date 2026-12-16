@@ -2,13 +2,13 @@
 
 import React, { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useAppDispatch, useAppSelector } from '../../store';
-import { restoreSession, fetchCurrentUser } from '../../store/slices/authSlice';
-import { fetchGroups, setActiveGroup } from '../../store/slices/groupsSlice';
-import { AuthGate } from '../../components/AuthGate';
-import StoreProvider from '../../store/StoreProvider';
-import { showToast } from '../../components/toast';
-import ApiRequest from '../../utils/ApiRequest';
+import { useAppDispatch, useAppSelector } from '@/store';
+import { restoreSession, fetchCurrentUser } from '@/store/slices/authSlice';
+import { fetchGroups, setActiveGroup } from '@/store/slices/groupsSlice';
+import { AuthGate } from '@/features/auth/components/AuthGate';
+import StoreProvider from '@/store/StoreProvider';
+import { showToast } from '@/utils/toast';
+import ApiRequest from '@/utils/ApiRequest';
 
 function AcceptTransferContent() {
   const router = useRouter();

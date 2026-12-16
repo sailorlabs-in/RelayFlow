@@ -10,7 +10,7 @@
       "path": "./apps/worker-service"
     },
     {
-      "path": "./libs/database"
+      "path": "./libs/persistence/database"
     },
     {
       "path": "./libs/config"
@@ -19,22 +19,13 @@
       "path": "./libs/logger"
     },
     {
-      "path": "./libs/redis"
+      "path": "./libs/modules/redis"
     },
     {
-      "path": "./libs/queues"
-    },
-    {
-      "path": "./libs/validation"
-    },
-    {
-      "path": "./libs/contracts"
+      "path": "./libs/modules/queues"
     },
     {
       "path": "./libs/common"
-    },
-    {
-      "path": "./libs/shared-events"
     },
     {
       "path": "./libs/shared-constants"

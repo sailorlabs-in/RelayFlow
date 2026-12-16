@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useState, useEffect, useRef } from 'react';
-import ApiRequest from '../../utils/ApiRequest';
-import { ConfirmationModal } from '../../components/ConfirmationModal';
-import { useAppDispatch, useAppSelector } from '../../store';
+import ApiRequest from '@/utils/ApiRequest';
+import { ConfirmationModal } from '@/components/ConfirmationModal';
+import { useAppDispatch, useAppSelector } from '@/store';
 import {
   updateUserProfile,
   logoutUser,
@@ -18,15 +18,19 @@ import {
   toggleDeviceNotification,
   sendTestNotification,
   fetchCurrentUser,
-} from '../../store/slices/authSlice';
-import { socketManager } from '../../store/socketManager';
-import StoreProvider from '../../store/StoreProvider';
-import { generateAvatarThumbnail, compressImage } from '../../utils/media';
-import { getOrCreateDeviceToken } from '../../utils/deviceToken';
-import { getNotificationClient } from '../useNotificationClient';
-import { PrintLog } from '../../utils/logger';
+} from '@/store/slices/authSlice';
+import { socketManager } from '@/store/socketManager';
+import StoreProvider from '@/store/StoreProvider';
+import { generateAvatarThumbnail, compressImage } from '@/utils/media';
+import { getOrCreateDeviceToken } from '@/utils/deviceToken';
+import { getNotificationClient } from '@/features/notifications/hooks/useNotificationClient';
+import { PrintLog } from '@/utils/logger';
 
-import type { ProfileTabType, DeviceSession, SchemaOption } from './components';
+import type {
+  ProfileTabType,
+  DeviceSession,
+  SchemaOption,
+} from '@/features/profile/components';
 
 import {
   IconX,
@@ -37,7 +41,7 @@ import {
   NotificationsTab,
   UpdateNotesTab,
   RetentionTab,
-} from './components';
+} from '@/features/profile/components';
 
 export function ProfileSettingsContent({
   isModal = false,

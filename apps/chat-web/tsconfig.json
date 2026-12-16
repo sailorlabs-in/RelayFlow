@@ -23,8 +23,6 @@
       "@chat-app/shared-constants": [
         "../../libs/shared-constants/src/index.ts"
       ],
-      "@chat-app/shared-events": ["../../libs/shared-events/src/index.ts"],
-      "@chat-app/contracts": ["../../libs/contracts/src/index.ts"],
       "@chat-app/common": ["../../libs/common/src/index.ts"]
     },
     "outDir": "dist",
@@ -37,7 +35,8 @@
     "src/**/*.jsx",
     "../../apps/chat-web/.next/types/**/*.ts",
     "../../dist/apps/chat-web/.next/types/**/*.ts",
-    "next-env.d.ts"
+    "next-env.d.ts",
+    "index.d.ts"
   ],
   "exclude": [
     "out-tsc",

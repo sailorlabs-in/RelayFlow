@@ -1,8 +1,8 @@
 import type { Socket } from 'socket.io-client';
 import { io } from 'socket.io-client';
 
-import { PrintLog } from '../utils/logger';
-import { showToast } from '../components/toast';
+import { PrintLog } from '@/utils/logger';
+import { showToast } from '@/utils/toast';
 
 import {
   logoutUser,
@@ -12,7 +12,7 @@ import {
   syncCurrentUser,
   setLocalHotReactions,
 } from './slices/authSlice';
-import { saveStoredHotReactions } from '../components/chat/useHotReactions';
+import { saveStoredHotReactions } from '@/features/chat/hooks/useHotReactions';
 import type { Message } from './slices/chatSlice';
 import {
   socketReceiveMessage,
@@ -64,7 +64,7 @@ import {
   fetchGroups,
 } from './slices/groupsSlice';
 
-import { SOCKET_URL } from '../constants/config';
+import { SOCKET_URL } from '@/constants/config';
 import { store } from './index';
 
 class SocketManager {

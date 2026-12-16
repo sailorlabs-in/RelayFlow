@@ -17,14 +17,11 @@
     "lint:worker-service": "eslint apps/worker-service/src --ext .ts",
     "lint:common": "eslint libs/common/src --ext .ts",
     "lint:config": "eslint libs/config/src --ext .ts",
-    "lint:contracts": "eslint libs/contracts/src --ext .ts",
-    "lint:database": "eslint libs/database/src --ext .ts",
+    "lint:database": "eslint libs/persistence/database/src --ext .ts",
     "lint:logger": "eslint libs/logger/src --ext .ts",
-    "lint:queues": "eslint libs/queues/src --ext .ts",
-    "lint:redis": "eslint libs/redis/src --ext .ts",
-    "lint:shared-constants": "eslint libs/shared-constants/src --ext .ts",
-    "lint:shared-events": "eslint libs/shared-events/src --ext .ts",
-    "lint:validation": "eslint libs/validation/src --ext .ts"
+    "lint:queues": "eslint libs/modules/queues/src --ext .ts",
+    "lint:redis": "eslint libs/modules/redis/src --ext .ts",
+    "lint:shared-constants": "eslint libs/shared-constants/src --ext .ts"
   },
   "private": true,
   "dependencies": {
@@ -125,7 +122,9 @@
   },
   "workspaces": [
     "apps/*",
-    "libs/*"
+    "libs/*",
+    "libs/modules/*",
+    "libs/persistence/*"
   ],
   "lint-staged": {
     "**/*.{ts,tsx}": [

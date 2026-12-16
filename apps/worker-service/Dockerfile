@@ -7,20 +7,17 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 
 # npm ci requires ALL workspace member package.json files to be present
-# because root package.json declares workspaces: ["apps/*", "libs/*"]
+# because root package.json declares workspaces: ["apps/*", "libs/*", "libs/modules/*", "libs/persistence/*"]
 COPY apps/chat-web/package.json       ./apps/chat-web/package.json
 COPY apps/gateway/package.json        ./apps/gateway/package.json
 COPY apps/worker-service/package.json ./apps/worker-service/package.json
 COPY libs/common/package.json         ./libs/common/package.json
 COPY libs/config/package.json         ./libs/config/package.json
-COPY libs/contracts/package.json      ./libs/contracts/package.json
-COPY libs/database/package.json       ./libs/database/package.json
+COPY libs/persistence/database/package.json ./libs/persistence/database/package.json
 COPY libs/logger/package.json         ./libs/logger/package.json
-COPY libs/queues/package.json         ./libs/queues/package.json
-COPY libs/redis/package.json          ./libs/redis/package.json
+COPY libs/modules/queues/package.json ./libs/modules/queues/package.json
+COPY libs/modules/redis/package.json ./libs/modules/redis/package.json
 COPY libs/shared-constants/package.json ./libs/shared-constants/package.json
-COPY libs/shared-events/package.json  ./libs/shared-events/package.json
-COPY libs/validation/package.json     ./libs/validation/package.json
 
 RUN npm ci --ignore-scripts
 
