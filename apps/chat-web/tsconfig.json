@@ -34,7 +34,6 @@
     "src/**/*.js",
     "src/**/*.jsx",
     "../../apps/chat-web/.next/types/**/*.ts",
-    "../../dist/apps/chat-web/.next/types/**/*.ts",
     "next-env.d.ts",
     "index.d.ts"
   ],
