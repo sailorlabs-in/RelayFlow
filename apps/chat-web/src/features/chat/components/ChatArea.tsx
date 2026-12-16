@@ -651,65 +651,112 @@ export function ChatArea({
     user?.id,
   );
 
+  // Stick-to-bottom: while the reader is at the bottom of the feed, the
+  // feed stays there as content arrives or grows. Images, videos and
+  // animated emoji load after the first paint and push the newest messages
+  // out of view, and opening the keyboard shrinks the feed; both re-pin.
+  // Scrolling up releases the pin, scrolling back down restores it.
+  const pinnedRef = useRef(true);
+
+  const pinToBottom = useCallback(() => {
+    const container = feedContainerRef.current;
+    if (container && pinnedRef.current && !isFetchingMoreRef.current) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, []);
+
+  // The feed element mounts and unmounts with the conversation header data
+  // and voice channels, so track the node itself rather than the ref.
+  const [feedEl, setFeedEl] = useState<HTMLDivElement | null>(null);
+  const setFeedRef = useCallback((el: HTMLDivElement | null) => {
+    feedContainerRef.current = el;
+    setFeedEl(el);
+  }, []);
+
   useEffect(() => {
-    isFirstRenderForConvoRef.current = true;
-  }, [activeConversationId]);
+    const container = feedEl;
+    if (!container) {
+      return;
+    }
+    // `load` does not bubble, so listen in the capture phase.
+    const onMediaLoad = () => pinToBottom();
+    container.addEventListener('load', onMediaLoad, true);
+    container.addEventListener('loadedmetadata', onMediaLoad, true);
+    const resize = new ResizeObserver(() => pinToBottom());
+    resize.observe(container);
+    return () => {
+      container.removeEventListener('load', onMediaLoad, true);
+      container.removeEventListener('loadedmetadata', onMediaLoad, true);
+      resize.disconnect();
+    };
+  }, [feedEl, pinToBottom]);
 
   useLayoutEffect(() => {
-    const container = feedContainerRef.current;
+    const container = feedEl;
     if (
       !container ||
       !activeConversationId ||
       activeConversationId === 'friends'
     ) {
-      return;
+      return undefined;
     }
 
     const messagesLength = activeMessages.length;
 
-    // Case 1: Active conversation changed
+    // Case 1: Active conversation changed. Open at the newest message, and
+    // again on the next frame, once the opening transition has laid out.
     if (activeConversationId !== prevActiveConvoIdRef.current) {
       prevActiveConvoIdRef.current = activeConversationId;
       prevMessagesLengthRef.current = messagesLength;
+      isFirstRenderForConvoRef.current = true;
+      pinnedRef.current = true;
       container.scrollTop = container.scrollHeight;
-      return;
+      const frame = requestAnimationFrame(pinToBottom);
+      return () => cancelAnimationFrame(frame);
     }
 
-    // Case 2: Messages length increased
-    if (messagesLength > prevMessagesLengthRef.current) {
-      prevMessagesLengthRef.current = messagesLength;
+    const grew = messagesLength > prevMessagesLengthRef.current;
+    prevMessagesLengthRef.current = messagesLength;
 
-      if (isFetchingMoreRef.current) {
-        const newScrollHeight = container.scrollHeight;
-        const oldScrollHeight = scrollHeightBeforeLoadRef.current;
-        const oldScrollTop = scrollTopBeforeLoadRef.current;
+    // Case 2: Older messages were prepended: keep the reader's place.
+    if (grew && isFetchingMoreRef.current) {
+      const newScrollHeight = container.scrollHeight;
+      const oldScrollHeight = scrollHeightBeforeLoadRef.current;
+      const oldScrollTop = scrollTopBeforeLoadRef.current;
 
-        container.scrollTop = newScrollHeight - oldScrollHeight + oldScrollTop;
-        isFetchingMoreRef.current = false;
-        setIsFetchingMore(false);
-      } else if (isFirstRenderForConvoRef.current) {
-        container.scrollTop = container.scrollHeight;
+      container.scrollTop = newScrollHeight - oldScrollHeight + oldScrollTop;
+      isFetchingMoreRef.current = false;
+      setIsFetchingMore(false);
+      return undefined;
+    }
+
+    // Case 3: The first page arrived, or cached messages were refreshed:
+    // jump straight to the bottom while pinned.
+    if (isFirstRenderForConvoRef.current) {
+      if (messagesLength > 0) {
         isFirstRenderForConvoRef.current = false;
-      } else {
-        const isNearBottom =
-          container.scrollHeight -
-            container.clientHeight -
-            container.scrollTop <
-          150;
-        const lastMsg = activeMessages[messagesLength - 1];
-        const sentByMe = lastMsg?.senderId === user?.id;
-
-        if (isNearBottom || sentByMe) {
-          container.scrollTo({
-            top: container.scrollHeight,
-            behavior: 'smooth',
-          });
-        }
       }
-    } else if (messagesLength < prevMessagesLengthRef.current) {
-      prevMessagesLengthRef.current = messagesLength;
+      if (pinnedRef.current) {
+        container.scrollTop = container.scrollHeight;
+      }
+      return undefined;
     }
-  }, [activeMessages, activeConversationId, user?.id]);
+
+    // Case 4: A new message arrived. Follow it when the reader is at the
+    // bottom or sent it themselves.
+    if (grew) {
+      const lastMsg = activeMessages[messagesLength - 1];
+      const sentByMe = lastMsg?.senderId === user?.id;
+      if (pinnedRef.current || sentByMe) {
+        pinnedRef.current = true;
+        container.scrollTo({
+          top: container.scrollHeight,
+          behavior: 'smooth',
+        });
+      }
+    }
+    return undefined;
+  }, [activeMessages, activeConversationId, user?.id, pinToBottom, feedEl]);
 
   // Infinite scroll
   const hasMore = activeConversationId
@@ -753,6 +800,9 @@ export function ChatArea({
   const handleScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement>) => {
       const container = e.currentTarget;
+      pinnedRef.current =
+        container.scrollHeight - container.clientHeight - container.scrollTop <
+        80;
       if (container.scrollTop < 20 && !isFetchingMore && hasMore) {
         loadMoreMessages();
       }
@@ -1184,7 +1234,7 @@ export function ChatArea({
             <>
               {/* Message Feed */}
               <div
-                ref={feedContainerRef}
+                ref={setFeedRef}
                 onScroll={handleScroll}
                 className={`flex-1 overflow-y-auto overflow-x-hidden flex flex-col gap-3.5 ${
                   isMobileView
