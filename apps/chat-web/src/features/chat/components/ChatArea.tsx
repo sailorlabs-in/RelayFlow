@@ -19,6 +19,7 @@ import { hasGroupPermission, canUserWriteToChannel } from '@/utils/permissions';
 import { ConfirmationModal } from '@/components/ConfirmationModal';
 import { FriendsDashboard } from '@/features/friends/components/FriendsDashboard';
 import { IconChat } from '@/components/Icons';
+import { useStableHandlers } from '@/features/chat/hooks/useStableHandlers';
 import { useMessageFeedMotion } from '@/features/chat/hooks/useMessageFeedMotion';
 import { showToast } from '@/utils/toast';
 import type { Message, MessageMediaItem } from '@/store/slices/chatSlice';
@@ -244,50 +245,55 @@ export function ChatArea({
     left?: number;
   } | null>(null);
 
-  const findUserByName = (name: string) => {
-    const clean = name.toLowerCase().replace(/^@/, '');
-    if (!clean) {
-      return null;
-    }
-
-    if (
-      user?.username?.toLowerCase() === clean ||
-      user?.displayName?.toLowerCase() === clean
-    ) {
-      return user;
-    }
-
-    if (activeGroup?.members) {
-      const member = activeGroup.members.find(
-        (m) =>
-          m.user?.username?.toLowerCase() === clean ||
-          m.user?.displayName?.toLowerCase() === clean,
-      );
-      if (member?.user) {
-        return member.user;
+  // Called while message rows render, so memoized on what it reads rather
+  // than routed through useStableHandlers.
+  const findUserByName = useCallback(
+    (name: string) => {
+      const clean = name.toLowerCase().replace(/^@/, '');
+      if (!clean) {
+        return null;
       }
-    }
 
-    const cachedProfile = Object.values(userProfiles).find(
-      (p) =>
-        p?.username?.toLowerCase() === clean ||
-        p?.displayName?.toLowerCase() === clean,
-    );
-    if (cachedProfile) {
-      return cachedProfile;
-    }
+      if (
+        user?.username?.toLowerCase() === clean ||
+        user?.displayName?.toLowerCase() === clean
+      ) {
+        return user;
+      }
 
-    const friend = friends.find(
-      (f) =>
-        f?.username?.toLowerCase() === clean ||
-        f?.displayName?.toLowerCase() === clean,
-    );
-    if (friend) {
-      return friend;
-    }
+      if (activeGroup?.members) {
+        const member = activeGroup.members.find(
+          (m) =>
+            m.user?.username?.toLowerCase() === clean ||
+            m.user?.displayName?.toLowerCase() === clean,
+        );
+        if (member?.user) {
+          return member.user;
+        }
+      }
 
-    return null;
-  };
+      const cachedProfile = Object.values(userProfiles).find(
+        (p) =>
+          p?.username?.toLowerCase() === clean ||
+          p?.displayName?.toLowerCase() === clean,
+      );
+      if (cachedProfile) {
+        return cachedProfile;
+      }
+
+      const friend = friends.find(
+        (f) =>
+          f?.username?.toLowerCase() === clean ||
+          f?.displayName?.toLowerCase() === clean,
+      );
+      if (friend) {
+        return friend;
+      }
+
+      return null;
+    },
+    [user, activeGroup, userProfiles, friends],
+  );
 
   const getMemberDetailsForPopover = (userId: string) =>
     getMemberDetailsHelper(
@@ -311,38 +317,41 @@ export function ChatArea({
     }
   };
 
-  const getReactingUserNames = (userIds: string[]) => {
-    if (!userIds || userIds.length === 0) {
-      return [];
-    }
-    return userIds.map((uid) => {
-      if (uid === user?.id) {
-        return 'You';
+  const getReactingUserNames = useCallback(
+    (userIds: string[]) => {
+      if (!userIds || userIds.length === 0) {
+        return [];
       }
-      const cached = userProfiles[uid];
-      if (cached?.username) {
-        return `@${cached.username}`;
-      }
-      if (cached?.displayName) {
-        return cached.displayName;
-      }
-      const member = activeGroup?.members?.find((m) => m.userId === uid);
-      if (member?.user?.username) {
-        return `@${member.user.username}`;
-      }
-      if (member?.user?.displayName) {
-        return member.user.displayName;
-      }
-      const friend = friends.find((f) => f.id === uid);
-      if (friend?.username) {
-        return `@${friend.username}`;
-      }
-      if (friend?.displayName) {
-        return friend.displayName;
-      }
-      return 'Someone';
-    });
-  };
+      return userIds.map((uid) => {
+        if (uid === user?.id) {
+          return 'You';
+        }
+        const cached = userProfiles[uid];
+        if (cached?.username) {
+          return `@${cached.username}`;
+        }
+        if (cached?.displayName) {
+          return cached.displayName;
+        }
+        const member = activeGroup?.members?.find((m) => m.userId === uid);
+        if (member?.user?.username) {
+          return `@${member.user.username}`;
+        }
+        if (member?.user?.displayName) {
+          return member.user.displayName;
+        }
+        const friend = friends.find((f) => f.id === uid);
+        if (friend?.username) {
+          return `@${friend.username}`;
+        }
+        if (friend?.displayName) {
+          return friend.displayName;
+        }
+        return 'Someone';
+      });
+    },
+    [user, userProfiles, activeGroup, friends],
+  );
 
   // Global keydown listener to cancel editing on Escape
   useEffect(() => {
@@ -1144,6 +1153,17 @@ export function ChatArea({
     return { name: 'Direct Message', letter: 'D', email: '', id: undefined };
   };
 
+  // Stable identities for the row callbacks, so memoized rows skip renders
+  // caused by unrelated state (each composer keystroke re-renders ChatArea).
+  const rowHandlers = useStableHandlers({
+    handleSaveEdit,
+    handleStartEdit,
+    handleDeleteMessage,
+    handleContextMenu,
+    handleLongPress,
+    handleOpenProfile,
+  });
+
   if (!user) {
     return <div className="flex-1" />;
   }
@@ -1266,18 +1286,20 @@ export function ChatArea({
                       timeFormat,
                       editingMessageId,
                       setEditingMessageId,
-                      editingContent,
+                      // Only the row being edited sees the draft change.
+                      editingContent:
+                        editingMessageId === msg.id ? editingContent : '',
                       setEditingContent,
-                      handleSaveEdit,
-                      handleStartEdit,
-                      handleDeleteMessage,
+                      handleSaveEdit: rowHandlers.handleSaveEdit,
+                      handleStartEdit: rowHandlers.handleStartEdit,
+                      handleDeleteMessage: rowHandlers.handleDeleteMessage,
                       setReplyingToMessage,
                       setActiveReactionMessageId,
                       activeReactionMessageId,
                       setActiveMediaItem,
-                      handleContextMenu,
-                      handleLongPress,
-                      handleOpenProfile,
+                      handleContextMenu: rowHandlers.handleContextMenu,
+                      handleLongPress: rowHandlers.handleLongPress,
+                      handleOpenProfile: rowHandlers.handleOpenProfile,
                       canDeleteOthers,
                       activeConversationId,
                       findUserByName,

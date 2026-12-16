@@ -46,7 +46,9 @@ interface MessageBubbleRowProps {
   getReactingUserNames: (userIds: string[]) => string[];
 }
 
-export const MessageBubbleRow: React.FC<MessageBubbleRowProps> = ({
+// Memoized: ChatArea re-renders on every composer keystroke, and a feed of
+// rows (markdown, media, reactions) is the most expensive part of it.
+export const MessageBubbleRow = React.memo(function MessageBubbleRow({
   msg,
   user,
   userProfiles,
@@ -76,7 +78,7 @@ export const MessageBubbleRow: React.FC<MessageBubbleRowProps> = ({
   isMobileScreen,
   isMobileView,
   getReactingUserNames,
-}) => {
+}: MessageBubbleRowProps): React.JSX.Element {
   const isOut = msg.senderId === user?.id;
   const senderProfile = userProfiles[msg.senderId];
   const senderName = isOut
@@ -359,4 +361,4 @@ export const MessageBubbleRow: React.FC<MessageBubbleRowProps> = ({
       )}
     </div>
   );
-};
+});
