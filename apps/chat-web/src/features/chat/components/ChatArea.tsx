@@ -19,6 +19,7 @@ import { hasGroupPermission, canUserWriteToChannel } from '@/utils/permissions';
 import { ConfirmationModal } from '@/components/ConfirmationModal';
 import { FriendsDashboard } from '@/features/friends/components/FriendsDashboard';
 import { IconChat } from '@/components/Icons';
+import { useMessageFeedMotion } from '@/features/chat/hooks/useMessageFeedMotion';
 import { showToast } from '@/utils/toast';
 import type { Message, MessageMediaItem } from '@/store/slices/chatSlice';
 
@@ -642,6 +643,13 @@ export function ChatArea({
     activeConversationId && activeConversationId !== 'friends'
       ? messages[activeConversationId] || []
       : [];
+
+  useMessageFeedMotion(
+    feedContainerRef,
+    activeConversationId,
+    activeMessages,
+    user?.id,
+  );
 
   useEffect(() => {
     isFirstRenderForConvoRef.current = true;

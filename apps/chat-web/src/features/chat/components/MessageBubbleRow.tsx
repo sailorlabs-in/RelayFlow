@@ -140,7 +140,7 @@ export const MessageBubbleRow: React.FC<MessageBubbleRowProps> = ({
         editingMessageId === msg.id
           ? 'w-full max-w-[94%] sm:max-w-[85%] md:max-w-[72%]'
           : 'max-w-[85%] md:max-w-[72%]'
-      } animate-fade-in select-none md:select-auto cursor-default transition-all ${
+      } select-none md:select-auto cursor-default transition-all ${
         isOut ? 'self-end' : 'self-start'
       }`}
     >
