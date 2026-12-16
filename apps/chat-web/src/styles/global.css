@@ -408,11 +408,31 @@ body {
     box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1),
     transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.avatar-base:hover {
-  transform: scale(1.04);
-  box-shadow:
-    0 0 0 3px var(--avatar-ring),
-    0 8px 20px rgba(0, 0, 0, 0.15);
+/* Hover lift only where a real hover exists; on touch it would stick */
+@media (hover: hover) and (pointer: fine) {
+  .avatar-base:hover {
+    transform: scale(1.04);
+    box-shadow:
+      0 0 0 3px var(--avatar-ring),
+      0 8px 20px rgba(0, 0, 0, 0.15);
+  }
+}
+
+/* Avatar sizes for the mobile screens (.avatar-base outranks utilities) */
+.tabbar-avatar .avatar-base {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+.list-avatar .avatar-base {
+  width: 50px;
+  height: 50px;
+  font-size: 19px;
+}
+.hero-avatar .avatar-base {
+  width: 88px;
+  height: 88px;
+  font-size: 34px;
 }
 
 .avatar-online::after {
@@ -570,6 +590,46 @@ button,
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+}
+
+/* Mobile navigation bar controls: 44px targets, instant press feedback */
+.mobile-nav-action {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 9999px !important;
+  background: transparent;
+  color: var(--accent-primary);
+  transition:
+    transform 120ms ease-out,
+    background-color 120ms ease-out;
+}
+.mobile-nav-action:active {
+  transform: scale(0.88);
+  background: var(--theme-btn-hover);
+}
+
+.mobile-nav-back {
+  height: 44px;
+  min-width: 44px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-primary);
+  font-weight: 500;
+  transition: opacity 120ms ease-out;
+}
+.mobile-nav-back:active {
+  opacity: 0.45;
 }
 
 /* MotionDirector animates these surfaces with GSAP while it is active */
