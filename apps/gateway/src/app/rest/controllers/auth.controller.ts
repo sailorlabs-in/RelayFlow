@@ -25,16 +25,34 @@ import {
 } from '../../auth/constants/auth.constants';
 import { AuthCookieService } from '../../auth/services/auth-cookie.service';
 import { AuthService } from '../../auth/services/auth.service';
-import type { AuthResult } from '../../auth/types/auth.types';
+import type { AuthResult, SessionContext } from '../../auth/types/auth.types';
 import { ENCRYPTED_PASSWORD_STEPS } from '../../crypto/constants/crypto.constants';
 import { RealtimeGateway } from '../../realtime/gateways/realtime.gateway';
 
-const SESSION_COOKIES_DESCRIPTION = `On success the access token (${AUTH_COOKIES.ACCESS_TOKEN}, path /) and refresh token (${AUTH_COOKIES.REFRESH_TOKEN}, path ${AUTH_REFRESH_COOKIE_PATH}) are set as signed httpOnly cookies. Tokens are never returned in the body.`;
+const SESSION_COOKIES_DESCRIPTION = `On success the access token (${AUTH_COOKIES.ACCESS_TOKEN}, path /) and refresh token (${AUTH_COOKIES.REFRESH_TOKEN}, path ${AUTH_REFRESH_COOKIE_PATH}) are set as signed httpOnly cookies. Tokens are never returned in the body. With keepMeSignedIn the session lasts JWT_REFRESH_EXPIRATION and the cookies survive a browser restart; without it the session is short-term (JWT_REFRESH_EXPIRATION_SHORT_TERM) and the cookies end with the browser.`;
+
+const KEEP_ME_SIGNED_IN_PROPERTY = {
+  type: 'boolean',
+  example: false,
+  description:
+    'Long session with persistent cookies instead of a short-term one. Default false.',
+} as const;
 
 const clientIp = (req: Request): string =>
   req.headers['x-forwarded-for']?.toString().split(',')[0].trim() ||
   req.ip ||
   'Unknown';
+
+const sessionContext = (
+  req: Request,
+  deviceId: string | undefined,
+  keepMeSignedIn: unknown,
+): SessionContext => ({
+  deviceId,
+  userAgent: req.headers['user-agent'] || 'Unknown',
+  ip: clientIp(req),
+  keepMeSignedIn: keepMeSignedIn === true || keepMeSignedIn === 'true',
+});
 
 @ApiTags('Authentication')
 @Controller(AUTH_ROUTE)
@@ -116,6 +134,7 @@ export class AuthController {
           description: 'RSA-OAEP (SHA-256) ciphertext, base64',
         },
         deviceId: { type: 'string', example: 'client-device-uuid-1234' },
+        keepMeSignedIn: KEEP_ME_SIGNED_IN_PROPERTY,
       },
     },
   })
@@ -129,15 +148,14 @@ export class AuthController {
     @Body('email') email: string,
     @Body('password') password: string,
     @Body('deviceId') deviceId: string | undefined,
+    @Body('keepMeSignedIn') keepMeSignedIn: unknown,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<Omit<AuthResult, 'session'>> {
     const result = await this.authService.login(
       email,
       password,
-      deviceId,
-      req.headers['user-agent'] || 'Unknown',
-      clientIp(req),
+      sessionContext(req, deviceId, keepMeSignedIn),
     );
     return this.respond(res, result);
   }
@@ -153,6 +171,8 @@ export class AuthController {
       properties: {
         email: { type: 'string', example: 'user@example.com' },
         otp: { type: 'string', example: '123456' },
+        deviceId: { type: 'string', example: 'client-device-uuid-1234' },
+        keepMeSignedIn: KEEP_ME_SIGNED_IN_PROPERTY,
       },
     },
   })
@@ -165,15 +185,14 @@ export class AuthController {
     @Body('email') email: string,
     @Body('otp') otp: string,
     @Body('deviceId') deviceId: string | undefined,
+    @Body('keepMeSignedIn') keepMeSignedIn: unknown,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<Omit<AuthResult, 'session'>> {
     const result = await this.authService.verifyEmail(
       email,
       otp,
-      deviceId,
-      req.headers['user-agent'] || 'Unknown',
-      clientIp(req),
+      sessionContext(req, deviceId, keepMeSignedIn),
     );
     return this.respond(res, result);
   }
@@ -211,6 +230,7 @@ export class AuthController {
         otp: { type: 'string', example: '123456' },
         deviceId: { type: 'string', example: 'client-device-uuid-1234' },
         rememberDevice: { type: 'boolean', example: true },
+        keepMeSignedIn: KEEP_ME_SIGNED_IN_PROPERTY,
       },
     },
   })
@@ -219,16 +239,15 @@ export class AuthController {
     @Body('otp') otp: string,
     @Body('deviceId') deviceId: string | undefined,
     @Body('rememberDevice') rememberDevice: boolean | undefined,
+    @Body('keepMeSignedIn') keepMeSignedIn: unknown,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<Omit<AuthResult, 'session'>> {
     const result = await this.authService.verify2Fa(
       userId,
       otp,
-      deviceId,
       rememberDevice,
-      req.headers['user-agent'] || 'Unknown',
-      clientIp(req),
+      sessionContext(req, deviceId, keepMeSignedIn),
     );
     return this.respond(res, result);
   }

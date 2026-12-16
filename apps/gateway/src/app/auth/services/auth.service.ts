@@ -23,6 +23,7 @@ import type {
   AuthenticatedUser,
   AuthJwtPayload,
   AuthResult,
+  SessionContext,
   SessionTokens,
 } from '../types/auth.types';
 import { CryptoUtil } from '../utils/crypto.util';
@@ -86,10 +87,9 @@ export class AuthService {
   async login(
     email: string,
     encryptedPassword: string,
-    deviceId?: string,
-    userAgent?: string,
-    ip?: string,
+    context: SessionContext,
   ): Promise<AuthResult> {
+    const { deviceId } = context;
     // An undecryptable password is answered exactly like a wrong one.
     const password = this.cryptoService.decryptPassword(encryptedPassword);
     const user = await this.usersService.findByEmailOrUsername(email);
@@ -169,15 +169,13 @@ export class AuthService {
     }
 
     // Normal successful login
-    return this.startSession(user, deviceId, userAgent, ip);
+    return this.startSession(user, context);
   }
 
   async verifyEmail(
     email: string,
     otp: string,
-    deviceId?: string,
-    userAgent?: string,
-    ip?: string,
+    context: SessionContext,
   ): Promise<AuthResult> {
     const user = await this.usersService.findByEmail(email);
     if (!user) {
@@ -186,7 +184,7 @@ export class AuthService {
 
     if (user.isVerified) {
       // Already verified, just log them in
-      return this.startSession(user, deviceId, userAgent, ip);
+      return this.startSession(user, context);
     }
 
     // Check expiry
@@ -204,7 +202,7 @@ export class AuthService {
     }
 
     const verifiedUser = await this.usersService.verifyUserEmail(user.id);
-    return this.startSession(verifiedUser, deviceId, userAgent, ip);
+    return this.startSession(verifiedUser, context);
   }
 
   async resendVerification(email: string): Promise<{ success: boolean }> {
@@ -235,11 +233,10 @@ export class AuthService {
   async verify2Fa(
     userId: string,
     otp: string,
-    deviceId?: string,
-    rememberDevice?: boolean,
-    userAgent?: string,
-    ip?: string,
+    rememberDevice: boolean | undefined,
+    context: SessionContext,
   ): Promise<AuthResult> {
+    const { deviceId } = context;
     const user = await this.usersService.findById(userId);
     if (!user) {
       throw new NotFoundException('❌ User not found');
@@ -269,7 +266,7 @@ export class AuthService {
       );
     }
 
-    return this.startSession(updatedUser, deviceId, userAgent, ip);
+    return this.startSession(updatedUser, context);
   }
 
   async forgotPassword(email: string): Promise<{ success: boolean }> {
@@ -359,7 +356,16 @@ export class AuthService {
       throw new UnauthorizedException('❌ Session has been logged out.');
     }
 
-    const next = this.signRefreshToken(user, payload.deviceId);
+    // Rotation never extends a session: the new refresh token expires when
+    // the one from login would have, and keeps its "Keep me signed in" choice.
+    const keepMeSignedIn = payload.keepMeSignedIn === true;
+    const sessionRemaining = this.secondsUntil(payload.exp);
+    const next = this.signRefreshToken(
+      user,
+      payload.deviceId,
+      keepMeSignedIn,
+      sessionRemaining,
+    );
     const rotation = await this.sessionService.rotate(
       user.id,
       payload.deviceId,
@@ -378,15 +384,21 @@ export class AuthService {
       );
     }
 
-    const access = this.signAccessToken(user, payload.deviceId);
+    const access = this.signAccessToken(
+      user,
+      payload.deviceId,
+      sessionRemaining,
+    );
     if (rotation === REFRESH_ROTATION.GRACE) {
       // Another tab already rotated; the browser holds the new refresh cookie.
       return {
+        persistent: keepMeSignedIn,
         accessToken: access.token,
         accessTokenExpiresIn: access.expiresIn,
       };
     }
     return {
+      persistent: keepMeSignedIn,
       accessToken: access.token,
       accessTokenExpiresIn: access.expiresIn,
       refreshToken: next.token,
@@ -415,12 +427,14 @@ export class AuthService {
     return { userId: session.sub, deviceId: session.deviceId };
   }
 
-  /** Registers the device and issues an access + refresh token pair. */
+  /**
+   * Registers the device and issues an access + refresh token pair. The
+   * refresh token's lifetime is the session length: long with "Keep me
+   * signed in", short-term otherwise.
+   */
   private async startSession(
     user: User,
-    deviceId: string | undefined,
-    userAgent?: string,
-    ip?: string,
+    { deviceId, userAgent, ip, keepMeSignedIn }: SessionContext,
   ): Promise<AuthResult> {
     const sessionDeviceId = deviceId || crypto.randomUUID();
     const registered = await this.usersService.registerLoggedInDevice(user.id, {
@@ -429,8 +443,16 @@ export class AuthService {
       ip: ip || 'Unknown',
     });
 
-    const access = this.signAccessToken(user, sessionDeviceId);
-    const refresh = this.signRefreshToken(user, sessionDeviceId);
+    const refresh = this.signRefreshToken(
+      user,
+      sessionDeviceId,
+      keepMeSignedIn,
+    );
+    const access = this.signAccessToken(
+      user,
+      sessionDeviceId,
+      refresh.expiresIn,
+    );
     await this.sessionService.create(
       user.id,
       sessionDeviceId,
@@ -441,6 +463,7 @@ export class AuthService {
     return {
       user: registered,
       session: {
+        persistent: keepMeSignedIn,
         accessToken: access.token,
         accessTokenExpiresIn: access.expiresIn,
         refreshToken: refresh.token,
@@ -449,33 +472,56 @@ export class AuthService {
     };
   }
 
+  /**
+   * Short-lived access token (JWT_ACCESS_EXPIRATION), never outliving the
+   * session it belongs to.
+   */
   private signAccessToken(
     user: User,
     deviceId: string,
+    sessionRemainingSeconds: number,
   ): { token: string; expiresIn: number } {
-    const token = this.jwtService.sign({
+    const payload = {
       sub: user.id,
       email: user.email,
       deviceId,
       tokenType: AUTH_TOKEN_TYPE.ACCESS,
-    });
+    };
+    let token = this.jwtService.sign(payload);
+    if (this.secondsUntilExpiry(token) > sessionRemainingSeconds) {
+      token = this.jwtService.sign(payload, {
+        expiresIn: sessionRemainingSeconds,
+      });
+    }
     return { token, expiresIn: this.secondsUntilExpiry(token) };
   }
 
+  /**
+   * At login the lifetime comes from the "Keep me signed in" choice; on
+   * rotation the caller passes the time left so the session end is fixed.
+   */
   private signRefreshToken(
     user: User,
     deviceId: string,
+    keepMeSignedIn: boolean,
+    expiresInSeconds?: number,
   ): { token: string; expiresIn: number } {
+    const lifetime =
+      expiresInSeconds ??
+      (keepMeSignedIn
+        ? this.config.refreshExpiration
+        : this.config.refreshExpirationShortTerm);
     const token = this.jwtService.sign(
       {
         sub: user.id,
         email: user.email,
         deviceId,
         tokenType: AUTH_TOKEN_TYPE.REFRESH,
+        keepMeSignedIn,
       },
       {
         secret: this.config.refreshSecret,
-        expiresIn: this.config.refreshExpiration as any,
+        expiresIn: lifetime as any,
         jwtid: crypto.randomUUID(),
       },
     );
@@ -514,6 +560,10 @@ export class AuthService {
 
   private secondsUntilExpiry(token: string): number {
     const { exp } = this.jwtService.decode(token) as { exp: number };
+    return this.secondsUntil(exp);
+  }
+
+  private secondsUntil(exp: number): number {
     return Math.max(exp - Math.floor(Date.now() / 1000), 1);
   }
 

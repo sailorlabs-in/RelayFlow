@@ -16,7 +16,18 @@ export interface AuthJwtPayload {
   email: string;
   deviceId: string;
   tokenType: AuthTokenType;
+  /** Refresh tokens only: the "Keep me signed in" choice made at login. */
+  keepMeSignedIn?: boolean;
   exp: number;
+}
+
+/** Where and how a sign-in happens; the tail of every sign-in call. */
+export interface SessionContext {
+  deviceId?: string;
+  userAgent?: string;
+  ip?: string;
+  /** Long session (persistent cookies) instead of a short-term one. */
+  keepMeSignedIn: boolean;
 }
 
 /** What guards attach to request.user / socket.data. */
@@ -27,6 +38,11 @@ export interface AuthenticatedUser {
 }
 
 export interface SessionTokens {
+  /**
+   * "Keep me signed in": cookies get an explicit expiry and survive a browser
+   * restart. Otherwise they are browser-session cookies.
+   */
+  persistent: boolean;
   accessToken: string;
   accessTokenExpiresIn: number;
   refreshToken?: string;

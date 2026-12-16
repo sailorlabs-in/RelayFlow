@@ -15,6 +15,16 @@ import type { SessionTokens } from '../types/auth.types';
 /**
  * Sets, reads and clears the signed httpOnly auth cookies. Tokens never
  * reach JavaScript in the browser and are never returned in JSON bodies.
+ *
+ * Cookie policy (both cookies):
+ * - HttpOnly, signed, Priority=High
+ * - Secure from COOKIE_SECURE, SameSite from COOKIE_SAME_SITE (default Lax),
+ *   Domain from COOKIE_DOMAIN (default: host-only)
+ * - access (rf_at): Path=/, lives as long as the short-lived access token
+ * - refresh (rf_rt): Path=/api/auth, lives as long as the session
+ * - "Keep me signed in": Max-Age + Expires match the token lifetimes.
+ *   Short-term session: no Max-Age/Expires, so the browser drops both
+ *   cookies when it closes (the tokens still expire server-side).
  */
 @Injectable()
 export class AuthCookieService {
@@ -27,7 +37,9 @@ export class AuthCookieService {
     this.commonOptions = {
       httpOnly: true,
       secure: config.cookieSecure,
-      sameSite: 'lax',
+      sameSite: config.cookieSameSite,
+      priority: 'high',
+      ...(config.cookieDomain ? { domain: config.cookieDomain } : {}),
     };
   }
 
@@ -35,7 +47,7 @@ export class AuthCookieService {
     res.cookie(
       AUTH_COOKIES.ACCESS_TOKEN,
       this.sign(tokens.accessToken),
-      this.buildOptions('/', tokens.accessTokenExpiresIn),
+      this.buildOptions('/', tokens.accessTokenExpiresIn, tokens.persistent),
     );
     if (tokens.refreshToken && tokens.refreshTokenExpiresIn) {
       res.cookie(
@@ -44,6 +56,7 @@ export class AuthCookieService {
         this.buildOptions(
           AUTH_REFRESH_COOKIE_PATH,
           tokens.refreshTokenExpiresIn,
+          tokens.persistent,
         ),
       );
     }
@@ -73,11 +86,20 @@ export class AuthCookieService {
     return this.readFromHeader(cookieHeader, AUTH_COOKIES.ACCESS_TOKEN);
   }
 
-  private buildOptions(path: string, maxAgeSeconds: number): CookieOptions {
+  private buildOptions(
+    path: string,
+    maxAgeSeconds: number,
+    persistent: boolean,
+  ): CookieOptions {
+    if (!persistent) {
+      return { ...this.commonOptions, path };
+    }
+    const maxAge = maxAgeSeconds * 1000;
     return {
       ...this.commonOptions,
       path,
-      maxAge: maxAgeSeconds * 1000,
+      maxAge,
+      expires: new Date(Date.now() + maxAge),
     };
   }
 
