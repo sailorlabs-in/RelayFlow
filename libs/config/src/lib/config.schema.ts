@@ -43,12 +43,20 @@ export const environmentSchema = z.object({
   COOKIE_SECRET: z.string().optional(),
   COOKIE_SECURE: z
     .preprocess(
-      (val) => (val === undefined ? undefined : val === 'true' || val === true),
+      (val) =>
+        val === undefined || val === ''
+          ? undefined
+          : val === 'true' || val === true,
       z.boolean(),
     )
     .optional(),
   // SameSite policy for both auth cookies; 'none' needs COOKIE_SECURE=true
-  COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+  COOKIE_SAME_SITE: z
+    .preprocess(
+      (val) => (val === '' ? undefined : val),
+      z.enum(['lax', 'strict', 'none']),
+    )
+    .default('lax'),
   // Set only when the web app and API share a parent domain (e.g. .example.com)
   COOKIE_DOMAIN: z.string().optional(),
   // Comma-separated browser origins allowed to call the API with credentials

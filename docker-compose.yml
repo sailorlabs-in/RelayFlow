@@ -22,8 +22,34 @@ services:
       REDIS_HOST: host.docker.internal
       REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      # Authentication & JWT
       JWT_SECRET: ${JWT_SECRET}
-      JWT_ACCESS_EXPIRATION: ${JWT_ACCESS_EXPIRATION:-7d}
+      JWT_ACCESS_EXPIRATION: ${JWT_ACCESS_EXPIRATION:-15m}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
+      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-7d}
+      JWT_REFRESH_EXPIRATION_SHORT_TERM: ${JWT_REFRESH_EXPIRATION_SHORT_TERM:-12h}
+      # Cookies & CORS
+      COOKIE_SECRET: ${COOKIE_SECRET:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-lax}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      # RSA keys for password encryption (required in production)
+      RSA_PRIVATE_KEY: ${RSA_PRIVATE_KEY:-}
+      RSA_PUBLIC_KEY: ${RSA_PUBLIC_KEY:-}
+      RSA_PRIVATE_KEY_PATH: ${RSA_PRIVATE_KEY_PATH:-}
+      RSA_PUBLIC_KEY_PATH: ${RSA_PUBLIC_KEY_PATH:-}
+      # Rate limiting
+      THROTTLE_TTL: ${THROTTLE_TTL:-60}
+      THROTTLE_LIMIT: ${THROTTLE_LIMIT:-100}
+      # Swagger & Bull Board basic auth
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SWAGGER_USERNAME: ${SWAGGER_USERNAME:-}
+      SWAGGER_PASSWORD: ${SWAGGER_PASSWORD:-}
+      BULL_BOARD_USERNAME: ${BULL_BOARD_USERNAME:-}
+      BULL_BOARD_PASSWORD: ${BULL_BOARD_PASSWORD:-}
+      # Application & integrations
       LOG_LEVEL: ${LOG_LEVEL:-info}
       VIBE_APP_ID: ${VIBE_APP_ID:-}
       VIBE_SECRET_KEY: ${VIBE_SECRET_KEY:-}
@@ -50,6 +76,7 @@ services:
       - 'host.docker.internal:host-gateway'
     environment:
       NODE_ENV: production
+      WORKER_PORT: ${WORKER_PORT:-4002}
       # Points to your host-machine PostgreSQL
       DATABASE_URL: postgresql://${DB_USERNAME:-postgres}:${DB_PASSWORD:-postgres}@host.docker.internal:${DB_PORT:-5432}/${DB_NAME:-relayflow}
       # Points to your host-machine Redis
@@ -62,6 +89,14 @@ services:
       DB_SYNCHRONIZE: ${DB_SYNCHRONIZE:-false}
       DB_LOGGING: ${DB_LOGGING:-false}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:4000}
+      BUCKET_URL: ${BUCKET_URL:-https://bucket.umangsailor.com}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      BULL_BOARD_USERNAME: ${BULL_BOARD_USERNAME:-}
+      BULL_BOARD_PASSWORD: ${BULL_BOARD_PASSWORD:-}
+      QUEUE_CLEANUP_CRON: ${QUEUE_CLEANUP_CRON:-0 0 * * *}
+      UNVERIFIED_USERS_CLEANUP_CRON: ${UNVERIFIED_USERS_CLEANUP_CRON:-0 * * * *}
+      DM_RETENTION_CLEANUP_CRON: ${DM_RETENTION_CLEANUP_CRON:-0 4 * * *}
       SMTP_HOST: ${SMTP_HOST:-smtp.zoho.in}
       SMTP_PORT: ${SMTP_PORT:-465}
       SMTP_SECURE: ${SMTP_SECURE:-true}
@@ -83,6 +118,7 @@ services:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
         NEXT_PUBLIC_SOCKET_URL: ${NEXT_PUBLIC_SOCKET_URL:-}
         NEXT_PUBLIC_BUCKET_URL: ${NEXT_PUBLIC_BUCKET_URL:-https://bucket.umangsailor.com}
+        NEXT_PUBLIC_ANIMATED_EMOJI_URL: ${NEXT_PUBLIC_ANIMATED_EMOJI_URL:-}
     container_name: relayflow-web
     restart: unless-stopped
     environment:

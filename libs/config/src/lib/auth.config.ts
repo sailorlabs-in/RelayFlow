@@ -23,7 +23,7 @@ export default registerAs('auth', () => {
   const jwtSecret = process.env.JWT_SECRET || DEFAULT_JWT_SECRET;
   // Secure cookies need HTTPS (browsers also accept them on http://localhost).
   const cookieSecure =
-    process.env.COOKIE_SECURE !== undefined
+    process.env.COOKIE_SECURE !== undefined && process.env.COOKIE_SECURE !== ''
       ? process.env.COOKIE_SECURE === 'true'
       : process.env.NODE_ENV === 'production';
   const cookieSameSite = parseSameSite();

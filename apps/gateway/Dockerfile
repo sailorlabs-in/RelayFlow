@@ -30,7 +30,7 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-ARG TARGET_APP
+ARG TARGET_APP=gateway
 RUN npx nx build ${TARGET_APP} --configuration=production --skip-sync
 
 # ============================================================
@@ -41,7 +41,7 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
-ARG TARGET_APP
+ARG TARGET_APP=gateway
 COPY --from=builder /app/apps/${TARGET_APP}/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/libs ./libs
