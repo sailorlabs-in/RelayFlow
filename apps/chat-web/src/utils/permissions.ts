@@ -2,7 +2,7 @@ import type {
   Group,
   GroupChannel,
   GroupSection,
-} from '../store/slices/groupsSlice';
+} from '@/store/slices/groupsSlice';
 
 export const hasGroupPermission = (
   group: Group | undefined,

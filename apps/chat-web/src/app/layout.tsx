@@ -1,7 +1,7 @@
-import './global.css';
+import '@/styles/global.css';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { PWARegister } from '../components/PWARegister';
+import { PWARegister } from '@/components/PWARegister';
 
 export const dynamic = 'force-dynamic';
 

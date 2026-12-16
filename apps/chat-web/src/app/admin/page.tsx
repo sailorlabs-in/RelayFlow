@@ -2,18 +2,18 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import StoreProvider from '../../store/StoreProvider';
-import { useAppSelector, useAppDispatch } from '../../store';
-import { restoreSession } from '../../store/slices/authSlice';
-import ApiRequest from '../../utils/ApiRequest';
-import { showToast } from '../../components/toast';
-import { socketManager } from '../../store/socketManager';
+import StoreProvider from '@/store/StoreProvider';
+import { useAppSelector, useAppDispatch } from '@/store';
+import { restoreSession } from '@/store/slices/authSlice';
+import ApiRequest from '@/utils/ApiRequest';
+import { showToast } from '@/utils/toast';
+import { socketManager } from '@/store/socketManager';
 import type {
   UserData,
   GroupData,
   UpdateNoteData,
   AdminTabType,
-} from './components';
+} from '@/features/admin/components';
 import {
   AdminSidebar,
   AdminMetricsCards,
@@ -27,7 +27,7 @@ import {
   AdminFriendRequestModal,
   AdminEditIdentityModal,
   AdminDeleteNoteModal,
-} from './components';
+} from '@/features/admin/components';
 
 function AdminDashboardContent() {
   const router = useRouter();

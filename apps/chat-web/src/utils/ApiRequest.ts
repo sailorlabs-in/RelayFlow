@@ -1,9 +1,9 @@
 import type { AxiosRequestConfig } from 'axios';
 import axios from 'axios';
 
-import { API_URL } from '../constants/config';
-import { store } from '../store';
-import { logoutUser } from '../store/slices/authSlice';
+import { API_URL } from '@/constants/config';
+import { store } from '@/store';
+import { logoutUser } from '@/store/slices/authSlice';
 import { getOrCreateDeviceToken } from './deviceToken';
 
 const activeControllers = new Map<string, AbortController>();

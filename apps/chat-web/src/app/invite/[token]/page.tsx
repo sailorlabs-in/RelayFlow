@@ -2,20 +2,17 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { useAppDispatch, useAppSelector } from '../../../store';
-import {
-  restoreSession,
-  fetchCurrentUser,
-} from '../../../store/slices/authSlice';
+import { useAppDispatch, useAppSelector } from '@/store';
+import { restoreSession, fetchCurrentUser } from '@/store/slices/authSlice';
 import {
   fetchGroups,
   setActiveGroup,
   resolveGroupInvite,
   acceptGroupInvite,
-} from '../../../store/slices/groupsSlice';
-import { AuthGate } from '../../../components/AuthGate';
-import StoreProvider from '../../../store/StoreProvider';
-import { showToast } from '../../../components/toast';
+} from '@/store/slices/groupsSlice';
+import { AuthGate } from '@/features/auth/components/AuthGate';
+import StoreProvider from '@/store/StoreProvider';
+import { showToast } from '@/utils/toast';
 
 function InvitePageContent() {
   const router = useRouter();

@@ -1,6 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import ApiRequest from '../../utils/ApiRequest';
-import { getOrCreateDeviceToken } from '../../utils/deviceToken';
+import ApiRequest from '@/utils/ApiRequest';
+import { getOrCreateDeviceToken } from '@/utils/deviceToken';
 
 export interface User {
   id: string;

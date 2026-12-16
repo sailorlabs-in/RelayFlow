@@ -1,6 +1,6 @@
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import ApiRequest from '../../utils/ApiRequest';
+import ApiRequest from '@/utils/ApiRequest';
 
 import type { User } from './authSlice';
 
