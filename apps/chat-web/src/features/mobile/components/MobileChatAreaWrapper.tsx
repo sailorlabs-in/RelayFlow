@@ -2,6 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { Avatar } from '@/components/Avatar';
 import { ChatArea } from '@/features/chat/components/ChatArea';
+import { MobileAmbient } from './MobileAmbient';
 import { PRESENCE_STATUS_DETAILS } from '@chat-app/shared-constants';
 import {
   setActiveConversation,
@@ -16,6 +17,7 @@ import {
   prefersReducedMotion,
   useMotion,
 } from '@/components/motion/gsap';
+import { useGhostExit } from '@/components/motion/ghost';
 
 interface MobileChatAreaWrapperProps {
   setIsComposeOpen: (open: boolean) => void;
@@ -195,6 +197,12 @@ export const MobileChatAreaWrapper = ({
     { scope: screenRef },
   );
 
+  // Pop transition: however the chat closes (back button, Android back,
+  // deleting it), a copy of the screen slides off to the right.
+  const exitHandled = useGhostExit(screenRef, (ghost, tl) => {
+    tl.to(ghost, { xPercent: 100, duration: 0.36, ease: 'power3.out' });
+  });
+
   // Edge swipe: drag from the left edge to go back, as on iOS.
   const swipe = useRef<{ startX: number; startT: number; dx: number } | null>(
     null,
@@ -227,7 +235,10 @@ export const MobileChatAreaWrapper = ({
         x: window.innerWidth,
         duration: 0.25,
         ease: 'power2.in',
-        onComplete: handleMobileBack,
+        onComplete: () => {
+          exitHandled.current = true;
+          handleMobileBack();
+        },
       });
       return;
     }
@@ -242,8 +253,15 @@ export const MobileChatAreaWrapper = ({
   return (
     <div
       ref={screenRef}
-      className="relative flex flex-col h-dvh w-full bg-theme-primary overflow-hidden shadow-[-12px_0_32px_rgba(0,0,0,0.25)]"
+      className="mobile-chat relative isolate flex flex-col h-dvh w-full bg-theme-primary overflow-hidden shadow-[-12px_0_32px_rgba(0,0,0,0.25)]"
+      style={
+        {
+          // Room the floating header takes; the feed scrolls under it.
+          '--mobile-chat-top': 'calc(env(safe-area-inset-top, 0px) + 72px)',
+        } as React.CSSProperties
+      }
     >
+      <MobileAmbient />
       {/* Left-edge strip that starts the swipe-back gesture */}
       <div
         aria-hidden
@@ -254,9 +272,15 @@ export const MobileChatAreaWrapper = ({
         onPointerCancel={onEdgeUp}
       />
 
-      {/* Navigation bar */}
-      <header className="relative z-30 shrink-0 pt-[env(safe-area-inset-top)] border-b border-(--border-muted) bg-theme-primary/80 backdrop-blur-xl">
-        <div className="h-13 pl-1 pr-2 flex items-center gap-1">
+      {/* Status-bar scrim: messages scrolling up fade out under the clock */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[calc(env(safe-area-inset-top,0px)+20px)] bg-linear-to-b from-(--bg-primary) to-transparent"
+      />
+
+      {/* Navigation bar: a floating glass capsule over the feed */}
+      <header className="absolute inset-x-2.5 top-[calc(env(safe-area-inset-top,0px)+6px)] z-30">
+        <div className="liquid-glass-strong h-15 rounded-[30px] pl-1.5 pr-1.5 flex items-center gap-1">
           <button
             type="button"
             onClick={handleMobileBack}
@@ -382,7 +406,7 @@ export const MobileChatAreaWrapper = ({
       </header>
 
       {/* Chat fills the rest, edge to edge, clear of the home indicator */}
-      <div className="flex-1 min-h-0 flex flex-col pb-[env(safe-area-inset-bottom)] bg-theme-chat">
+      <div className="flex-1 min-h-0 flex flex-col pb-[env(safe-area-inset-bottom)]">
         <ChatArea
           activeConversationId={effectiveActiveConversationId}
           setIsComposeOpen={setIsComposeOpen}

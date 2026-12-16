@@ -755,6 +755,28 @@ html[data-gsap] .animate-slide-up {
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
 }
 
+/* Mobile chat screen: bubbles read as glass over the ambient glow. No
+   backdrop-filter here: a long feed of blurred bubbles would cost frames on
+   every scroll, and the tint plus rim highlight sells the material. */
+.mobile-chat .msg-bubble-in {
+  background:
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.12),
+      rgba(255, 255, 255, 0.03) 55%
+    ),
+    var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 14px rgba(0, 0, 0, 0.12);
+}
+.mobile-chat .msg-bubble-out {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 6px 16px color-mix(in srgb, var(--accent-primary) 28%, transparent);
+}
+
 /* Touch and mobile gestures for chat messages */
 .msg-bubble-in,
 .msg-bubble-out,

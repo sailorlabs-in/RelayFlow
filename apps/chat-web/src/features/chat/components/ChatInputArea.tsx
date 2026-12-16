@@ -233,9 +233,21 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 
   const inputEmojiSegments = getEmojiSegments(messageInput);
 
+  // Phones get a floating liquid-glass capsule with round controls.
+  const compact = isMobile || isMobileScreen;
+  const controlShape = compact ? 'rounded-full' : 'rounded-xl';
+
   return (
-    <div className="p-2 bg-transparent shrink-0">
-      <div className="glass-panel p-2.5 border-glass bg-theme-sidebar/40 shadow-[0_10px_35px_rgba(0,0,0,0.15)] rounded-2xl">
+    <div
+      className={`bg-transparent shrink-0 ${compact ? 'px-2.5 pt-1.5 pb-2' : 'p-2'}`}
+    >
+      <div
+        className={
+          compact
+            ? 'liquid-glass-strong p-1.5 rounded-[28px]'
+            : 'glass-panel p-2.5 border-glass bg-theme-sidebar/40 shadow-[0_10px_35px_rgba(0,0,0,0.15)] rounded-2xl'
+        }
+      >
         {/* Reply Preview Bar */}
         {replyingToMessage && (
           <div className="flex items-center justify-between gap-3 px-3 py-1.5 rounded-xl bg-theme-input/40 border border-white/[0.05] dark:border-white/[0.05] mb-2 animate-fade-in select-none">
@@ -439,7 +451,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
                 type="button"
                 onClick={() => setShowMobileAttachMenu((prev) => !prev)}
                 disabled={uploading || (!canAttachFiles && !canSendMessages)}
-                className={`w-11.5 h-11.5 rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 bg-theme-input text-theme-muted hover:bg-(--theme-btn-hover) hover:text-theme-primary disabled:opacity-40 disabled:cursor-not-allowed active-press border border-glass ${
+                className={`w-11.5 h-11.5 ${controlShape} flex items-center justify-center shrink-0 transition-all duration-200 bg-theme-input text-theme-muted hover:bg-(--theme-btn-hover) hover:text-theme-primary disabled:opacity-40 disabled:cursor-not-allowed active-press border border-glass ${
                   showMobileAttachMenu
                     ? 'bg-(--theme-btn-hover) text-theme-primary ring-2 ring-(--accent-primary)/30'
                     : ''
@@ -844,7 +856,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
                   ref={textareaRef}
                   id="message-input"
                   disabled={!canSendMessages}
-                  className={`input-base w-full block rounded-xl px-4 text-[14px] resize-none leading-normal bg-theme-input/40 border-[1.5px] border-glass text-theme-primary focus:outline-none focus:border-(--accent-primary) focus:ring-[3px] focus:ring-(--accent-ring) disabled:opacity-50 disabled:cursor-not-allowed box-border transition-all ${
+                  className={`input-base w-full block ${compact ? 'rounded-[23px] text-[16px]' : 'rounded-xl text-[14px]'} px-4 resize-none leading-normal bg-theme-input/40 border-[1.5px] border-glass text-theme-primary focus:outline-none focus:border-(--accent-primary) focus:ring-[3px] focus:ring-(--accent-ring) disabled:opacity-50 disabled:cursor-not-allowed box-border transition-all ${
                     isMdMode ? 'max-h-64' : 'max-h-30'
                   }`}
                   style={{
@@ -991,7 +1003,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
                 (!messageInput.trim() && attachedFiles.length === 0) ||
                 !canSendMessages
               }
-              className="btn-send w-11.5 h-11.5 rounded-xl shrink-0 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed hover:-translate-y-0.5 hover:shadow-(--btn-shadow) active-press flex items-center justify-center shadow-sm"
+              className={`btn-send w-11.5 h-11.5 ${controlShape} shrink-0 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed hover:-translate-y-0.5 hover:shadow-(--btn-shadow) active-press flex items-center justify-center shadow-sm`}
               title="Send message"
             >
               <IconSend />

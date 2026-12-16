@@ -1146,8 +1146,9 @@ export function ChatArea({
   return (
     <div
       data-shell="main"
-      className={`glass-panel flex flex-col overflow-hidden h-full flex-1 min-w-0 ${
-        isMobileView ? 'rounded-none' : ''
+      className={`flex flex-col overflow-hidden h-full flex-1 min-w-0 ${
+        // The mobile screen supplies its own ambient backdrop and glass bars.
+        isMobileView ? 'relative' : 'glass-panel'
       }`}
     >
       {activeConversationId && (activeDetails || isChannelMode) ? (
@@ -1175,7 +1176,9 @@ export function ChatArea({
           {isVoiceChannel && activeGroupId && activeChannel ? (
             <div
               id="voice-dashboard-portal-container"
-              className="flex-1 min-h-0 relative flex flex-col"
+              className={`flex-1 min-h-0 relative flex flex-col ${
+                isMobileView ? 'pt-(--mobile-chat-top)' : ''
+              }`}
             />
           ) : (
             <>
@@ -1183,8 +1186,12 @@ export function ChatArea({
               <div
                 ref={feedContainerRef}
                 onScroll={handleScroll}
-                className={`flex-1 overflow-y-auto overflow-x-hidden flex flex-col gap-3.5 bg-theme-chat ${
-                  isMobileScreen || isMobileView ? 'p-3' : 'p-5'
+                className={`flex-1 overflow-y-auto overflow-x-hidden flex flex-col gap-3.5 ${
+                  isMobileView
+                    ? 'native-scroll px-3 pb-3 pt-(--mobile-chat-top)'
+                    : isMobileScreen
+                      ? 'bg-theme-chat p-3'
+                      : 'bg-theme-chat p-5'
                 }`}
               >
                 {isFetchingMore && (
