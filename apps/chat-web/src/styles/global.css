@@ -337,8 +337,8 @@ body {
 /* Glass panel */
 @utility glass-panel {
   background: var(--glass-bg);
-  backdrop-filter: blur(24px) saturate(170%);
   -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
   border: 1px solid var(--glass-border);
   box-shadow:
     var(--glass-shadow),
@@ -2702,8 +2702,8 @@ html[data-gsap] .animate-slide-up {
 }
 .Toastify__toast {
   background: var(--glass-bg) !important;
-  backdrop-filter: blur(14px) !important;
   -webkit-backdrop-filter: blur(14px) !important;
+  backdrop-filter: blur(14px) !important;
   border: 1px solid var(--glass-border) !important;
   color: var(--text-primary) !important;
   border-radius: 12px !important;
@@ -2721,8 +2721,8 @@ html[data-gsap] .animate-slide-up {
 .custom-inapp-toast-container {
   background: var(--glass-bg) !important;
   color: var(--text-primary) !important;
-  backdrop-filter: blur(20px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
   border: 1.5px solid color-mix(in srgb, var(--accent-primary) 25%, transparent) !important;
   box-shadow:
     0 12px 40px rgba(0, 0, 0, 0.6),
@@ -2909,8 +2909,8 @@ html[data-gsap] .animate-slide-up {
   gap: 12px;
   padding: 12px 14px;
   background: var(--glass-bg);
-  backdrop-filter: blur(20px) saturate(160%);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
   border: 1px solid var(--glass-border);
   border-left: 3px solid var(--accent-primary);
   border-radius: 14px;
@@ -3014,8 +3014,8 @@ html[data-gsap] .animate-slide-up {
   box-shadow:
     0 16px 40px rgba(0, 0, 0, 0.35),
     0 0 0 1px var(--glass-border);
-  backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   animation: slideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -3461,8 +3461,8 @@ div:has(> em-emoji-picker) {
   .input-base {
     border-radius: 20px !important;
     background: rgba(255, 255, 255, 0.03) !important;
-    backdrop-filter: blur(12px) !important;
     -webkit-backdrop-filter: blur(12px) !important;
+    backdrop-filter: blur(12px) !important;
     border: 1.5px solid rgba(255, 255, 255, 0.08) !important;
     color: var(--text-primary) !important;
   }
@@ -3546,8 +3546,8 @@ div:has(> em-emoji-picker) {
     background: transparent !important;
     box-shadow: none !important;
     outline: none !important;
-    backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
 
   input.bg-transparent:focus,
@@ -3598,8 +3598,8 @@ div:has(> em-emoji-picker) {
   .flex.items-center.gap-4.p-4.rounded-xl {
     border-radius: 24px !important;
     background: rgba(255, 255, 255, 0.02) !important;
-    backdrop-filter: blur(8px) !important;
     -webkit-backdrop-filter: blur(8px) !important;
+    backdrop-filter: blur(8px) !important;
   }
 
   /* Enforce consistent size for mobile navigation bar icons */
