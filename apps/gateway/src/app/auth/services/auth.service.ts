@@ -12,6 +12,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as crypto from 'crypto';
 
 import { CryptoService } from '../../crypto/services/crypto.service';
+import { PasswordHash } from '../../crypto/utils/password-hash.util';
 import { UsersService } from '../../users/services/users.service';
 import { EmailService } from '../../email/services/email.service';
 import {
@@ -26,7 +27,6 @@ import type {
   SessionContext,
   SessionTokens,
 } from '../types/auth.types';
-import { CryptoUtil } from '../utils/crypto.util';
 import { AuthSessionService } from './auth-session.service';
 
 @Injectable()
@@ -47,13 +47,8 @@ export class AuthService {
     displayName?: string,
     username?: string,
   ): Promise<User> {
-    const password = this.cryptoService.decryptPassword(encryptedPassword);
-    if (!password) {
-      throw new BadRequestException(
-        '❌ Password could not be read. Please try again.',
-      );
-    }
-    const passwordHash = CryptoUtil.hashPassword(password);
+    const password = this.cryptoService.requirePassword(encryptedPassword);
+    const passwordHash = await PasswordHash.hash(password);
     const user = await this.usersService.create(
       email,
       passwordHash,
@@ -94,12 +89,18 @@ export class AuthService {
     const password = this.cryptoService.decryptPassword(encryptedPassword);
     const user = await this.usersService.findByEmailOrUsername(email);
     if (!user || !password) {
+      await PasswordHash.verifyDummy(password || '');
       throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
     }
 
-    const isMatch = CryptoUtil.verifyPassword(password, user.passwordHash);
-    if (!isMatch) {
+    const check = await PasswordHash.verify(password, user.passwordHash);
+    if (!check.valid) {
       throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+    }
+    if (check.needsRehash) {
+      // Upgrade legacy SHA-256 (or outdated Argon2) hashes on a correct login.
+      user.passwordHash = await PasswordHash.hash(password);
+      await this.usersService.updatePasswordHash(user.id, user.passwordHash);
     }
 
     // 1) Verify account verification state
@@ -296,8 +297,9 @@ export class AuthService {
 
   async resetPassword(
     token: string,
-    password: string,
+    encryptedPassword: string,
   ): Promise<{ success: boolean }> {
+    const password = this.cryptoService.requirePassword(encryptedPassword);
     const user = await this.usersService.findByResetToken(token);
     if (!user) {
       throw new BadRequestException('❌ Invalid or expired reset link');
@@ -312,7 +314,7 @@ export class AuthService {
       );
     }
 
-    const passwordHash = CryptoUtil.hashPassword(password);
+    const passwordHash = await PasswordHash.hash(password);
     await this.usersService.resetUserPassword(user.id, passwordHash);
 
     return { success: true };

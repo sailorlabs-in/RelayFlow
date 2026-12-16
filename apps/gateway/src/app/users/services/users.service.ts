@@ -10,7 +10,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Not, Brackets, In } from 'typeorm';
 
-import { CryptoUtil } from '../../auth/utils/crypto.util';
+import { PasswordHash } from '../../crypto/utils/password-hash.util';
 
 @Injectable()
 export class UsersService {
@@ -235,7 +235,7 @@ export class UsersService {
     }
 
     if (data.password !== undefined && data.password.trim() !== '') {
-      user.passwordHash = CryptoUtil.hashPassword(data.password);
+      user.passwordHash = await PasswordHash.hash(data.password);
     }
 
     if (data.themeMode !== undefined) {
@@ -691,6 +691,11 @@ export class UsersService {
     return this.userRepository.findOne({
       where: { resetPasswordToken: token },
     });
+  }
+
+  /** Replaces only the stored hash (used to upgrade hashes on login). */
+  async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
+    await this.userRepository.update({ id }, { passwordHash });
   }
 
   async resetUserPassword(id: string, passwordHash: string): Promise<User> {

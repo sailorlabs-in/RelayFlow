@@ -1,5 +1,10 @@
 import { cryptoConfig } from '@chat-app/config';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import {
   constants,
@@ -14,6 +19,7 @@ import {
   DEV_RSA_MODULUS_BITS,
   MAX_ENCRYPTED_PASSWORD_LENGTH,
   MIN_RSA_MODULUS_BITS,
+  UNREADABLE_PASSWORD_MESSAGE,
 } from '../constants/crypto.constants';
 
 const OAEP = {
@@ -63,6 +69,18 @@ export class CryptoService {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Decrypts a password that is about to be stored (register, reset, change).
+   * Unlike login there is nothing to hide, so unreadable input is a 400.
+   */
+  requirePassword(encrypted: unknown): string {
+    const plain = this.decryptPassword(encrypted);
+    if (!plain) {
+      throw new BadRequestException(UNREADABLE_PASSWORD_MESSAGE);
+    }
+    return plain;
   }
 
   /** Encrypts with the public key; used by the dev-only Swagger helper. */

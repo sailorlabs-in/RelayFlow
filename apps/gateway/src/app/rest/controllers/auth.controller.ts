@@ -328,14 +328,20 @@ export class AuthController {
   @Throttle({ default: { limit: 3, ttl: 60000 } })
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Reset account password with token' })
+  @ApiOperation({
+    summary: 'Reset account password with token',
+    description: ENCRYPTED_PASSWORD_STEPS,
+  })
   @ApiBody({
     schema: {
       type: 'object',
       required: ['token', 'password'],
       properties: {
         token: { type: 'string', example: 'token-string' },
-        password: { type: 'string', example: 'newsecurepassword123' },
+        password: {
+          type: 'string',
+          description: 'RSA-OAEP (SHA-256) ciphertext, base64',
+        },
       },
     },
   })

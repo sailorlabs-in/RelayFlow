@@ -34,6 +34,7 @@ import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 
 import { AuthSessionService } from '../../auth/services/auth-session.service';
+import { CryptoService } from '../../crypto/services/crypto.service';
 import { UsersService } from '../../users/services/users.service';
 import { FriendSearchResponseDto } from '../dtos/response/friend-search-response.dto';
 import { RealtimeGateway } from '../../realtime/gateways/realtime.gateway';
@@ -46,6 +47,7 @@ export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly sessionService: AuthSessionService,
+    private readonly cryptoService: CryptoService,
     private readonly realtimeGateway: RealtimeGateway,
     @InjectQueue(QueueNames.NOTIFICATIONS)
     private readonly notificationsQueue: Queue,
@@ -114,7 +116,11 @@ export class UsersController {
       properties: {
         displayName: { type: 'string', example: 'Umang' },
         username: { type: 'string', example: 'umang' },
-        password: { type: 'string', example: 'newsecurepassword123' },
+        password: {
+          type: 'string',
+          description:
+            'New password as RSA-OAEP (SHA-256) ciphertext, base64 (see GET /api/crypto/public-key)',
+        },
         themeMode: { type: 'string', example: 'dark' },
         themeSchema: { type: 'string', example: 'emerald' },
         timeFormat: { type: 'string', example: '12h' },
@@ -198,9 +204,13 @@ export class UsersController {
       retentionMessageDays?: number;
     },
   ): Promise<User> {
+    // A new password arrives RSA-encrypted, like on login and sign-up.
+    const password = body.password
+      ? this.cryptoService.requirePassword(body.password)
+      : undefined;
     const updatedUser = await this.usersService.updateProfile(
       currentUser.userId,
-      body,
+      { ...body, password },
     );
 
     // Broadcast update to all other devices/sessions owned by this user

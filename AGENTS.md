@@ -40,8 +40,8 @@ apps/
     main.ts                bootstrap: /api prefix, ValidationPipe, ResponseInterceptor, GlobalExceptionFilter, Swagger
     app/
       app.module.ts
-      auth/                services/ (auth, auth-cookie, auth-session), guards/, decorators/, constants/, types/, utils/crypto.util.ts
-      crypto/              CryptoService: RSA-OAEP decryption of passwords sent by clients
+      auth/                services/ (auth, auth-cookie, auth-session), guards/, decorators/, constants/, types/
+      crypto/              CryptoService (RSA-OAEP decryption of passwords sent by clients), utils/password-hash.util.ts (Argon2id)
       common/utils/        cors.util.ts (allowed origins for HTTP and Socket.IO)
       users/               services/users.service.ts
       chat/                services/chat.service.ts, services/notification.service.ts
