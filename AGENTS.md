@@ -145,11 +145,12 @@ src/
     groups/            GroupRail, channels, sections, roles, members, invites
     friends/           FriendsDashboard
     voice/             VoiceDashboard, CallOverlay, participant cards
-    mobile/            MobileDashboard, mobile tabs, useMobileBackHandler
+    mobile/            MobileDashboard, nav bar, tab bar, action sheet, mobile tabs, useMobileBackHandler
     admin/             admin page tabs and modals
     profile/           profile page tabs, retention settings
     notifications/     useNotificationClient (vibe-message push)
-  components/          UI shared by several features (Avatar, Icons, PresenceDot, ConfirmationModal, ThemeSwitcher, AnimatedEmoji, PWARegister)
+  components/          UI shared by several features (Avatar, Icons, PresenceDot, ConfirmationModal, ThemeSwitcher, AnimatedEmoji, PWARegister, ThemeColorSync)
+    motion/            gsap.ts (GSAP setup, useMotion), MotionDirector (modal/sheet entrances)
   store/               Redux store, slices/, socketManager.ts
   utils/               API client, toast, theme, media, permissions, dates
   constants/           config and verbiage
@@ -160,7 +161,9 @@ src/
 - Imports: use `./x` inside the same folder and `@/...` (maps to `src/`) for everything else. Do not write `../../` chains.
 - State lives in Redux Toolkit slices under `src/store/slices`. Socket events are wired in `store/socketManager.ts`. UI copy lives in `src/constants/verbiage.ts` and `@chat-app/shared-constants`.
 - The app resolves `@chat-app/shared-constants` from source through `tsconfig.json` paths and the `next.config.js` webpack alias. Keep both in sync if the lib moves.
-- Mobile has its own screens in `features/mobile`. Check both desktop and mobile when you change shared flows.
+- **API cache.** Read-heavy GETs go through `cachedGet` (`utils/ApiRequest.ts`): 60s TTL, shared in-flight requests, failures never cached. A successful mutation drops cached reads of its API domain (`/auth` clears all), socket events invalidate what they change (`invalidateForSocketEvent` in `utils/apiCache.ts`), and reconnects and session end clear everything. Do not cache the RSA public key, messages, search or admin data. When you add a socket event that changes cached data, add it to the invalidation map.
+- **Motion.** Import GSAP only from `@/components/motion/gsap`. Use `useMotion` (useGSAP that does nothing under `prefers-reduced-motion`) with a scope ref. Use `clearProps` so transforms do not linger: a transformed ancestor breaks `position: fixed` children. Elements with Tailwind `transition-*` classes need `transition: none` while GSAP animates them. Modals, sheets and popovers marked `animate-slide-up` are animated by `MotionDirector`, so do not animate them again.
+- **Mobile** has its own screens in `features/mobile` and must feel native in the installed PWA: `h-dvh`, `env(safe-area-inset-*)` padding on bars and sheets, 44px touch targets, `:active` press feedback, hover styles only under `(hover: hover)`, `native-scroll` on inner scrollers, and bottom sheets (`MobileActionSheet`) instead of centered menus. Tabs and sub-pages share `features/mobile/types.ts`. Check both desktop and mobile when you change shared flows.
 - Verify with `npx nx run @chat-app/chat-web:lint` and `npx next build` (from `apps/chat-web`).
 
 ## Conventions and guardrails
