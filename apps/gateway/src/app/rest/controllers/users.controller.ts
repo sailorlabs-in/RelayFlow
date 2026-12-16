@@ -21,7 +21,7 @@ import {
   ApiResponse,
   ApiQuery,
   ApiParam,
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiBody,
 } from '@nestjs/swagger';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -33,6 +33,7 @@ import { Repository, MoreThan, Not } from 'typeorm';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 
+import { AuthSessionService } from '../../auth/services/auth-session.service';
 import { UsersService } from '../../users/services/users.service';
 import { FriendSearchResponseDto } from '../dtos/response/friend-search-response.dto';
 import { RealtimeGateway } from '../../realtime/gateways/realtime.gateway';
@@ -44,6 +45,7 @@ export class UsersController {
 
   constructor(
     private readonly usersService: UsersService,
+    private readonly sessionService: AuthSessionService,
     private readonly realtimeGateway: RealtimeGateway,
     @InjectQueue(QueueNames.NOTIFICATIONS)
     private readonly notificationsQueue: Queue,
@@ -71,7 +73,7 @@ export class UsersController {
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Get current authenticated user profile' })
   @ApiResponse({
     status: 200,
@@ -84,7 +86,7 @@ export class UsersController {
 
   @Get('check-username')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Check if a username is available' })
   @ApiQuery({
     name: 'username',
@@ -104,7 +106,7 @@ export class UsersController {
 
   @Patch('profile')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Update user profile settings' })
   @ApiBody({
     schema: {
@@ -240,7 +242,7 @@ export class UsersController {
 
   @Get('search-friend')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({
     summary: 'Search for email or username match to add as a friend',
   })
@@ -276,7 +278,7 @@ export class UsersController {
 
   @Post('friends/request')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Send a friend request by email or username' })
   @ApiBody({
     schema: {
@@ -367,7 +369,7 @@ export class UsersController {
 
   @Get('friends/requests')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'List all pending friend requests' })
   async getPendingRequests(@CurrentUser() currentUser: { userId: string }) {
     return this.usersService.getPendingRequests(currentUser.userId);
@@ -375,7 +377,7 @@ export class UsersController {
 
   @Post('friends/requests/:id/accept')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Accept a friend request' })
   @ApiParam({ name: 'id', description: 'Friend request ID' })
   async acceptFriendRequest(
@@ -399,7 +401,7 @@ export class UsersController {
 
   @Post('friends/requests/:id/decline')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Decline a friend request' })
   @ApiParam({ name: 'id', description: 'Friend request ID' })
   async declineFriendRequest(
@@ -423,7 +425,7 @@ export class UsersController {
 
   @Get('friends')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Get accepted friends list' })
   async getFriends(@CurrentUser() currentUser: { userId: string }) {
     return this.usersService.listFriends(currentUser.userId);
@@ -431,7 +433,7 @@ export class UsersController {
 
   @Delete('friends/:friendId')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Remove a friend' })
   @ApiParam({ name: 'friendId', description: 'Friend User ID' })
   async removeFriend(
@@ -452,7 +454,7 @@ export class UsersController {
 
   @Get('devices')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Get list of logged-in devices' })
   async getDevices(
     @CurrentUser() currentUser: { userId: string },
@@ -471,7 +473,7 @@ export class UsersController {
 
   @Post('devices/register')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Register or refresh an active device session' })
   async registerDevice(
     @CurrentUser() currentUser: { userId: string },
@@ -500,20 +502,21 @@ export class UsersController {
 
   @Post('devices/:deviceId/logout')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Log out from a specific device' })
   async logoutDevice(
     @CurrentUser() currentUser: { userId: string },
     @Param('deviceId') deviceId: string,
   ): Promise<any> {
     await this.usersService.logoutDevice(currentUser.userId, deviceId);
+    await this.sessionService.revoke(currentUser.userId, deviceId);
     await this.realtimeGateway.disconnectDevice(currentUser.userId, deviceId);
     return { success: true };
   }
 
   @Patch('devices/:deviceId/notification')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({
     summary: 'Toggle notification settings for a specific device',
   })
@@ -532,7 +535,7 @@ export class UsersController {
 
   @Post('devices/:deviceId/test-notification')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({
     summary: 'Send a test push notification to a specific device',
   })

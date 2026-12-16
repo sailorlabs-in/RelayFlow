@@ -1,16 +1,32 @@
+import { authConfig } from '@chat-app/config';
 import { User } from '@chat-app/database';
 import {
+  Inject,
   Injectable,
   UnauthorizedException,
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as crypto from 'crypto';
 
+import { CryptoService } from '../../crypto/services/crypto.service';
 import { UsersService } from '../../users/services/users.service';
 import { EmailService } from '../../email/services/email.service';
+import {
+  AUTH_TOKEN_TYPE,
+  INVALID_CREDENTIALS_MESSAGE,
+  REFRESH_ROTATION,
+} from '../constants/auth.constants';
+import type {
+  AuthenticatedUser,
+  AuthJwtPayload,
+  AuthResult,
+  SessionTokens,
+} from '../types/auth.types';
 import { CryptoUtil } from '../utils/crypto.util';
+import { AuthSessionService } from './auth-session.service';
 
 @Injectable()
 export class AuthService {
@@ -18,14 +34,24 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly emailService: EmailService,
+    private readonly cryptoService: CryptoService,
+    private readonly sessionService: AuthSessionService,
+    @Inject(authConfig.KEY)
+    private readonly config: ConfigType<typeof authConfig>,
   ) {}
 
   async register(
     email: string,
-    password: string,
+    encryptedPassword: string,
     displayName?: string,
     username?: string,
   ): Promise<User> {
+    const password = this.cryptoService.decryptPassword(encryptedPassword);
+    if (!password) {
+      throw new BadRequestException(
+        '❌ Password could not be read. Please try again.',
+      );
+    }
     const passwordHash = CryptoUtil.hashPassword(password);
     const user = await this.usersService.create(
       email,
@@ -59,26 +85,21 @@ export class AuthService {
 
   async login(
     email: string,
-    password: string,
+    encryptedPassword: string,
     deviceId?: string,
     userAgent?: string,
     ip?: string,
-  ): Promise<{
-    accessToken?: string;
-    user?: User;
-    requiresVerification?: boolean;
-    requires2FA?: boolean;
-    userId?: string;
-    email?: string;
-  }> {
+  ): Promise<AuthResult> {
+    // An undecryptable password is answered exactly like a wrong one.
+    const password = this.cryptoService.decryptPassword(encryptedPassword);
     const user = await this.usersService.findByEmailOrUsername(email);
-    if (!user) {
-      throw new UnauthorizedException('❌ Invalid email/username or password');
+    if (!user || !password) {
+      throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
     }
 
     const isMatch = CryptoUtil.verifyPassword(password, user.passwordHash);
     if (!isMatch) {
-      throw new UnauthorizedException('❌ Invalid email/username or password');
+      throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
     }
 
     // 1) Verify account verification state
@@ -148,20 +169,7 @@ export class AuthService {
     }
 
     // Normal successful login
-    if (deviceId) {
-      await this.usersService.registerLoggedInDevice(user.id, {
-        deviceId,
-        userAgent: userAgent || 'Unknown',
-        ip: ip || 'Unknown',
-      });
-    }
-    const payload = { sub: user.id, email: user.email, deviceId };
-    const accessToken = this.jwtService.sign(payload);
-
-    return {
-      accessToken,
-      user,
-    };
+    return this.startSession(user, deviceId, userAgent, ip);
   }
 
   async verifyEmail(
@@ -170,7 +178,7 @@ export class AuthService {
     deviceId?: string,
     userAgent?: string,
     ip?: string,
-  ): Promise<{ accessToken: string; user: User }> {
+  ): Promise<AuthResult> {
     const user = await this.usersService.findByEmail(email);
     if (!user) {
       throw new NotFoundException('❌ User not found');
@@ -178,16 +186,7 @@ export class AuthService {
 
     if (user.isVerified) {
       // Already verified, just log them in
-      if (deviceId) {
-        await this.usersService.registerLoggedInDevice(user.id, {
-          deviceId,
-          userAgent: userAgent || 'Unknown',
-          ip: ip || 'Unknown',
-        });
-      }
-      const payload = { sub: user.id, email: user.email, deviceId };
-      const accessToken = this.jwtService.sign(payload);
-      return { accessToken, user };
+      return this.startSession(user, deviceId, userAgent, ip);
     }
 
     // Check expiry
@@ -205,24 +204,7 @@ export class AuthService {
     }
 
     const verifiedUser = await this.usersService.verifyUserEmail(user.id);
-    if (deviceId) {
-      await this.usersService.registerLoggedInDevice(verifiedUser.id, {
-        deviceId,
-        userAgent: userAgent || 'Unknown',
-        ip: ip || 'Unknown',
-      });
-    }
-    const payload = {
-      sub: verifiedUser.id,
-      email: verifiedUser.email,
-      deviceId,
-    };
-    const accessToken = this.jwtService.sign(payload);
-
-    return {
-      accessToken,
-      user: verifiedUser,
-    };
+    return this.startSession(verifiedUser, deviceId, userAgent, ip);
   }
 
   async resendVerification(email: string): Promise<{ success: boolean }> {
@@ -257,7 +239,7 @@ export class AuthService {
     rememberDevice?: boolean,
     userAgent?: string,
     ip?: string,
-  ): Promise<{ accessToken: string; user: User }> {
+  ): Promise<AuthResult> {
     const user = await this.usersService.findById(userId);
     if (!user) {
       throw new NotFoundException('❌ User not found');
@@ -287,21 +269,7 @@ export class AuthService {
       );
     }
 
-    if (deviceId) {
-      updatedUser = await this.usersService.registerLoggedInDevice(user.id, {
-        deviceId,
-        userAgent: userAgent || 'Unknown',
-        ip: ip || 'Unknown',
-      });
-    }
-
-    const payload = { sub: updatedUser.id, email: updatedUser.email, deviceId };
-    const accessToken = this.jwtService.sign(payload);
-
-    return {
-      accessToken,
-      user: updatedUser,
-    };
+    return this.startSession(updatedUser, deviceId, userAgent, ip);
   }
 
   async forgotPassword(email: string): Promise<{ success: boolean }> {
@@ -353,18 +321,210 @@ export class AuthService {
     return { success: true };
   }
 
-  async validateToken(
-    token: string,
-  ): Promise<{ userId: string; email: string; deviceId?: string }> {
+  async validateToken(token: string): Promise<AuthenticatedUser> {
+    let payload: AuthJwtPayload;
     try {
-      const payload = await this.jwtService.verifyAsync(token);
-      return {
-        userId: payload.sub,
-        email: payload.email,
-        deviceId: payload.deviceId,
-      };
+      payload = await this.jwtService.verifyAsync<AuthJwtPayload>(token);
     } catch {
       throw new UnauthorizedException('❌ Invalid or expired token');
+    }
+    if (payload.tokenType !== AUTH_TOKEN_TYPE.ACCESS) {
+      throw new UnauthorizedException('❌ Invalid or expired token');
+    }
+    return {
+      userId: payload.sub,
+      email: payload.email,
+      deviceId: payload.deviceId,
+    };
+  }
+
+  /**
+   * Exchanges a refresh token for a new session. Refresh tokens are single
+   * use: a rotated token presented again (outside a short grace window for
+   * parallel tabs) revokes the whole device session.
+   */
+  async refresh(refreshToken: string | undefined): Promise<SessionTokens> {
+    const payload = refreshToken ? this.verifyRefreshToken(refreshToken) : null;
+    if (!refreshToken || !payload) {
+      throw new UnauthorizedException(
+        '❌ Session expired. Please log in again.',
+      );
+    }
+
+    const user = await this.usersService
+      .findById(payload.sub)
+      .catch(() => null);
+    if (!user || !this.hasDevice(user, payload.deviceId)) {
+      await this.sessionService.revoke(payload.sub, payload.deviceId);
+      throw new UnauthorizedException('❌ Session has been logged out.');
+    }
+
+    const next = this.signRefreshToken(user, payload.deviceId);
+    const rotation = await this.sessionService.rotate(
+      user.id,
+      payload.deviceId,
+      refreshToken,
+      next.token,
+      next.expiresIn,
+    );
+
+    if (rotation === REFRESH_ROTATION.REUSED) {
+      await this.sessionService.revoke(user.id, payload.deviceId);
+      throw new UnauthorizedException('❌ Session has been revoked.');
+    }
+    if (rotation === REFRESH_ROTATION.MISSING) {
+      throw new UnauthorizedException(
+        '❌ Session expired. Please log in again.',
+      );
+    }
+
+    const access = this.signAccessToken(user, payload.deviceId);
+    if (rotation === REFRESH_ROTATION.GRACE) {
+      // Another tab already rotated; the browser holds the new refresh cookie.
+      return {
+        accessToken: access.token,
+        accessTokenExpiresIn: access.expiresIn,
+      };
+    }
+    return {
+      accessToken: access.token,
+      accessTokenExpiresIn: access.expiresIn,
+      refreshToken: next.token,
+      refreshTokenExpiresIn: next.expiresIn,
+    };
+  }
+
+  /**
+   * Ends the device session named by either cookie (expired tokens are fine)
+   * and returns it so callers can also drop its sockets.
+   */
+  async logout(
+    accessToken?: string,
+    refreshToken?: string,
+  ): Promise<{ userId: string; deviceId: string } | null> {
+    const session =
+      this.decodeIgnoringExpiry(accessToken, this.config.jwtSecret) ||
+      this.decodeIgnoringExpiry(refreshToken, this.config.refreshSecret);
+    if (!session?.sub || !session.deviceId) {
+      return null;
+    }
+    await this.sessionService.revoke(session.sub, session.deviceId);
+    await this.usersService
+      .logoutDevice(session.sub, session.deviceId)
+      .catch(() => undefined);
+    return { userId: session.sub, deviceId: session.deviceId };
+  }
+
+  /** Registers the device and issues an access + refresh token pair. */
+  private async startSession(
+    user: User,
+    deviceId: string | undefined,
+    userAgent?: string,
+    ip?: string,
+  ): Promise<AuthResult> {
+    const sessionDeviceId = deviceId || crypto.randomUUID();
+    const registered = await this.usersService.registerLoggedInDevice(user.id, {
+      deviceId: sessionDeviceId,
+      userAgent: userAgent || 'Unknown',
+      ip: ip || 'Unknown',
+    });
+
+    const access = this.signAccessToken(user, sessionDeviceId);
+    const refresh = this.signRefreshToken(user, sessionDeviceId);
+    await this.sessionService.create(
+      user.id,
+      sessionDeviceId,
+      refresh.token,
+      refresh.expiresIn,
+    );
+
+    return {
+      user: registered,
+      session: {
+        accessToken: access.token,
+        accessTokenExpiresIn: access.expiresIn,
+        refreshToken: refresh.token,
+        refreshTokenExpiresIn: refresh.expiresIn,
+      },
+    };
+  }
+
+  private signAccessToken(
+    user: User,
+    deviceId: string,
+  ): { token: string; expiresIn: number } {
+    const token = this.jwtService.sign({
+      sub: user.id,
+      email: user.email,
+      deviceId,
+      tokenType: AUTH_TOKEN_TYPE.ACCESS,
+    });
+    return { token, expiresIn: this.secondsUntilExpiry(token) };
+  }
+
+  private signRefreshToken(
+    user: User,
+    deviceId: string,
+  ): { token: string; expiresIn: number } {
+    const token = this.jwtService.sign(
+      {
+        sub: user.id,
+        email: user.email,
+        deviceId,
+        tokenType: AUTH_TOKEN_TYPE.REFRESH,
+      },
+      {
+        secret: this.config.refreshSecret,
+        expiresIn: this.config.refreshExpiration as any,
+        jwtid: crypto.randomUUID(),
+      },
+    );
+    return { token, expiresIn: this.secondsUntilExpiry(token) };
+  }
+
+  private verifyRefreshToken(token: string): AuthJwtPayload | null {
+    try {
+      const payload = this.jwtService.verify<AuthJwtPayload>(token, {
+        secret: this.config.refreshSecret,
+      });
+      return payload.tokenType === AUTH_TOKEN_TYPE.REFRESH && payload.deviceId
+        ? payload
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private decodeIgnoringExpiry(
+    token: string | undefined,
+    secret: string,
+  ): AuthJwtPayload | null {
+    if (!token) {
+      return null;
+    }
+    try {
+      return this.jwtService.verify<AuthJwtPayload>(token, {
+        secret,
+        ignoreExpiration: true,
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  private secondsUntilExpiry(token: string): number {
+    const { exp } = this.jwtService.decode(token) as { exp: number };
+    return Math.max(exp - Math.floor(Date.now() / 1000), 1);
+  }
+
+  private hasDevice(user: User, deviceId: string): boolean {
+    try {
+      const devices = JSON.parse(user.loggedInDevices || '[]');
+      return (
+        Array.isArray(devices) && devices.some((d) => d.deviceId === deviceId)
+      );
+    } catch {
+      return false;
     }
   }
 
@@ -373,7 +533,7 @@ export class AuthService {
     reqDeviceId?: string,
     userAgent?: string,
     ip?: string,
-  ): Promise<{ userId: string; email: string; deviceId?: string }> {
+  ): Promise<AuthenticatedUser> {
     const payload = await this.validateToken(token);
 
     if (!payload.deviceId) {

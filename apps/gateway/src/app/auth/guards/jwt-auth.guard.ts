@@ -4,36 +4,35 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import type { Request } from 'express';
 
+import { AuthCookieService } from '../services/auth-cookie.service';
 import { AuthService } from '../services/auth.service';
 
+/** Authenticates REST calls from the signed access-token cookie. */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly cookieService: AuthCookieService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest();
-    const authHeader = request.headers.authorization;
-    if (!authHeader) {
-      throw new UnauthorizedException('❌ Authorization header missing');
-    }
-
-    const [type, token] = authHeader.split(' ');
-    if (type !== 'Bearer' || !token) {
-      throw new UnauthorizedException('❌ Invalid token format');
+    const request = context
+      .switchToHttp()
+      .getRequest<Request & { user?: unknown }>();
+    const token = this.cookieService.getAccessToken(request);
+    if (!token) {
+      throw new UnauthorizedException('❌ Not authenticated');
     }
 
     try {
-      const reqDeviceId = request.headers['x-device-id'] as string;
-      const userAgent = request.headers['user-agent'] as string;
-      const ip = request.ip;
-      const payload = await this.authService.validateTokenAndSession(
+      request.user = await this.authService.validateTokenAndSession(
         token,
-        reqDeviceId,
-        userAgent,
-        ip,
-      );
-      request.user = payload; // { userId, email, deviceId }
+        request.headers['x-device-id'] as string,
+        request.headers['user-agent'] as string,
+        request.ip,
+      ); // { userId, email, deviceId }
       return true;
     } catch (error) {
       if (error instanceof UnauthorizedException) {

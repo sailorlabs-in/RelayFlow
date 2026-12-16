@@ -20,10 +20,13 @@ import {
   ConnectedSocket,
   type OnGatewayConnection,
   type OnGatewayDisconnect,
+  type OnGatewayInit,
 } from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
+import { Namespace, Server, Socket } from 'socket.io';
 
+import { AuthCookieService } from '../../auth/services/auth-cookie.service';
 import { AuthService } from '../../auth/services/auth.service';
+import { corsOrigin } from '../../common/utils/cors.util';
 import { ChatService } from '../../chat/services/chat.service';
 import { UsersService } from '../../users/services/users.service';
 import { GroupsService } from '../../groups/services/groups.service';
@@ -61,11 +64,15 @@ function isUserMentioned(content: string, user: any): boolean {
 }
 
 @WebSocketGateway({
-  cors: { origin: '*' },
+  cors: { origin: corsOrigin, credentials: true },
   namespace: 'chat',
 })
 export class RealtimeGateway
-  implements OnGatewayConnection, OnGatewayDisconnect, OnModuleInit
+  implements
+    OnGatewayInit,
+    OnGatewayConnection,
+    OnGatewayDisconnect,
+    OnModuleInit
 {
   private readonly logger = new Logger(RealtimeGateway.name);
 
@@ -74,6 +81,7 @@ export class RealtimeGateway
 
   constructor(
     private readonly authService: AuthService,
+    private readonly cookieService: AuthCookieService,
     private readonly chatService: ChatService,
     private readonly redisService: RedisService,
     private readonly usersService: UsersService,
@@ -157,36 +165,41 @@ export class RealtimeGateway
     }
   }
 
+  /**
+   * Authenticates every handshake from the signed access-token cookie before
+   * the connection is accepted, so clients get a connect_error they can act
+   * on (refresh the session, then retry).
+   */
+  afterInit(server: Namespace): void {
+    server.use(async (socket, next) => {
+      const token = this.cookieService.getAccessTokenFromHeader(
+        socket.handshake.headers.cookie,
+      );
+      if (!token) {
+        next(new Error('unauthorized'));
+        return;
+      }
+      try {
+        socket.data.auth = await this.authService.validateTokenAndSession(
+          token,
+          undefined,
+          socket.handshake.headers['user-agent'] as string,
+          socket.handshake.address,
+        );
+        next();
+      } catch {
+        next(new Error('unauthorized'));
+      }
+    });
+  }
+
   async handleConnection(socket: Socket): Promise<void> {
     try {
-      let authHeader = socket.handshake.headers['authorization'];
-
-      // Fallback to auth token or query parameters for browser WebSocket handshake compatibilities
-      if (!authHeader) {
-        const tokenVal =
-          socket.handshake.auth?.token ||
-          socket.handshake.auth?.Authorization ||
-          socket.handshake.query?.token;
-        if (typeof tokenVal === 'string') {
-          authHeader = tokenVal;
-        }
-      }
-
-      if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        this.logger.warn(
-          `❌ Socket connection rejected: Missing authorization header`,
-        );
+      const payload = socket.data.auth;
+      if (!payload?.userId) {
         socket.disconnect(true);
         return;
       }
-
-      const token = authHeader.split(' ')[1];
-      const payload = await this.authService.validateTokenAndSession(
-        token,
-        undefined,
-        socket.handshake.headers['user-agent'] as string,
-        socket.handshake.address,
-      );
 
       // Bind connection identity
       socket.data.userId = payload.userId;

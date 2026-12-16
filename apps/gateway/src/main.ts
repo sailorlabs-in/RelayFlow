@@ -28,6 +28,8 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger as PinoLogger } from 'nestjs-pino';
 
 import { AppModule } from './app/app.module';
+import { AUTH_COOKIES } from './app/auth/constants/auth.constants';
+import { corsOrigin } from './app/common/utils/cors.util';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
@@ -39,7 +41,9 @@ async function bootstrap(): Promise<void> {
   app.setGlobalPrefix(globalPrefix);
 
   // Enable CORS for frontend integrations
-  app.enableCors();
+  // Auth lives in signed httpOnly cookies, so CORS must name the allowed
+  // origins explicitly and allow credentials.
+  app.enableCors({ origin: corsOrigin, credentials: true });
 
   // Request ID injection middleware
   app.use(new RequestIdMiddleware().use);
@@ -63,14 +67,14 @@ async function bootstrap(): Promise<void> {
   // Swagger Documentation Setup (Locked with Basic Auth)
   // -------------------------------------------------------------
   const adminUser =
+    process.env.SWAGGER_USERNAME ||
     process.env.ADMIN_USERNAME ||
     process.env.ADMIN_DOCS_USERNAME ||
-    process.env.BULL_BOARD_USERNAME ||
     'admin';
   const adminPass =
+    process.env.SWAGGER_PASSWORD ||
     process.env.ADMIN_PASSWORD ||
     process.env.ADMIN_DOCS_PASSWORD ||
-    process.env.BULL_BOARD_PASSWORD ||
     'admin';
 
   app.use(
@@ -104,15 +108,15 @@ async function bootstrap(): Promise<void> {
       'Stateless HTTP Gateway and REST boundaries for RelayFlow realtime platform',
     )
     .setVersion('1.0')
-    .addBearerAuth({
-      type: 'http',
-      scheme: 'bearer',
-      bearerFormat: 'JWT',
+    .addCookieAuth(AUTH_COOKIES.ACCESS_TOKEN, {
+      type: 'apiKey',
+      in: 'cookie',
       description:
-        'Input your Bearer JWT token to access authenticated REST routes',
+        'Signed httpOnly session cookie, set by POST /api/auth/login (encrypt the password first with POST /api/crypto/encrypt in non-production)',
     })
     .addTag('System Health', 'API health status endpoints')
-    .addTag('Authentication', 'User authentication and tokens')
+    .addTag('Authentication', 'Login, cookie sessions, refresh and logout')
+    .addTag('Crypto', 'Public key for password encryption')
     .addTag('Users', 'User profile and friend management')
     .addTag('Groups (Channels & Members)', 'Group and channel operations')
     .addTag(
