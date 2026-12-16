@@ -270,7 +270,7 @@ export const resetPassword = createAsyncThunk(
       const response = await ApiRequest(
         '/auth/reset-password',
         'post',
-        payload,
+        { ...payload, password: await encryptPassword(payload.password) },
         false,
       );
       return response.data;
@@ -278,6 +278,7 @@ export const resetPassword = createAsyncThunk(
       const errorMsg =
         error.response?.data?.error?.message ||
         error.response?.data?.message ||
+        (!error.response && error.message) ||
         'Reset failed. The token is invalid or has expired.';
       return rejectWithValue(errorMsg);
     }
@@ -337,17 +338,17 @@ export const updateUserProfile = createAsyncThunk(
     { rejectWithValue },
   ) => {
     try {
-      const response = await ApiRequest(
-        '/users/profile',
-        'patch',
-        payload,
-        true,
-      );
+      // A new password is RSA-encrypted like on login and sign-up.
+      const body = payload.password
+        ? { ...payload, password: await encryptPassword(payload.password) }
+        : payload;
+      const response = await ApiRequest('/users/profile', 'patch', body, true);
       return response.data;
     } catch (error: any) {
       const errorMsg =
         error.response?.data?.error?.message ||
         error.response?.data?.message ||
+        (!error.response && error.message) ||
         'Failed to update profile settings.';
       return rejectWithValue(errorMsg);
     }
