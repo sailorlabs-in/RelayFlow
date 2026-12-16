@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import type { ProfileSubPage } from '@/features/mobile/types';
 import { useAppDispatch, useAppSelector } from '@/store';
@@ -13,6 +13,47 @@ import { socketUpdateUserStatus } from '@/store/slices/chatSlice';
 import { socketManager } from '@/store/socketManager';
 import { showToast } from '@/utils/toast';
 import { ProfileSettingsContent } from '@/app/profile/page';
+import { gsap, useMotion } from '@/components/motion/gsap';
+import { useGhostExit } from '@/components/motion/ghost';
+
+/**
+ * A settings page pushed over the list: it slides in from the right and,
+ * when it closes, a copy slides back out while the list returns. The copy
+ * stays inside <main>, under the floating tab bar.
+ */
+const SubPageScreen = ({
+  children,
+}: {
+  children: React.ReactNode;
+}): React.JSX.Element => {
+  const ref = useRef<HTMLDivElement>(null);
+  useMotion(
+    (page) => {
+      gsap.from(page, {
+        xPercent: 100,
+        duration: 0.42,
+        ease: 'power4.out',
+        clearProps: 'transform',
+      });
+    },
+    { scope: ref },
+  );
+  useGhostExit(
+    ref,
+    (ghost, tl) => {
+      tl.to(ghost, { xPercent: 100, duration: 0.34, ease: 'power3.out' });
+    },
+    { host: () => ref.current?.closest('main') ?? null, zIndex: 20 },
+  );
+  return (
+    <div
+      ref={ref}
+      className="h-full flex flex-col overflow-hidden px-3 pt-2 pb-(--tabbar-space)"
+    >
+      {children}
+    </div>
+  );
+};
 
 const IconClock = (): React.JSX.Element => (
   <svg
@@ -151,6 +192,29 @@ export const MobileProfileTab = ({
   const dispatch = useAppDispatch();
   const { user } = useAppSelector((s) => s.auth);
 
+  // Coming back from a sub-page, the list eases in from the left (a pop).
+  const rootRef = useRef<HTMLDivElement>(null);
+  const lastPage = useRef(profileSubPage);
+  useMotion(
+    (root) => {
+      if (profileSubPage === 'root' && lastPage.current !== 'root') {
+        gsap.from(root, {
+          xPercent: -22,
+          opacity: 0.4,
+          duration: 0.4,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+        });
+      }
+    },
+    { scope: rootRef, dependencies: [profileSubPage] },
+  );
+  // Recorded after the motion (layout) effect has read it, and even while
+  // the list is not mounted.
+  useEffect(() => {
+    lastPage.current = profileSubPage;
+  }, [profileSubPage]);
+
   const handleUpdateStatus = async (statusId: string) => {
     if (!user) {
       return;
@@ -179,7 +243,7 @@ export const MobileProfileTab = ({
 
   if (profileSubPage !== 'root') {
     return (
-      <div className="h-full flex flex-col overflow-hidden px-3 pt-2 pb-(--tabbar-space)">
+      <SubPageScreen>
         <ProfileSettingsContent
           isModal={false}
           isMobileView={true}
@@ -188,12 +252,15 @@ export const MobileProfileTab = ({
           onClose={() => setProfileSubPage('root')}
           onSaveSuccess={() => setProfileSubPage('root')}
         />
-      </div>
+      </SubPageScreen>
     );
   }
 
   return (
-    <div className="native-scroll h-full px-4 pb-(--tabbar-space)">
+    <div
+      ref={rootRef}
+      className="native-scroll h-full px-4 pb-(--tabbar-space)"
+    >
       {/* Identity */}
       <div className="flex flex-col items-center text-center pt-2 pb-6">
         <div className="hero-avatar">

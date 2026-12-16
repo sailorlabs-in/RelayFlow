@@ -43,6 +43,8 @@ export function MobileActionSheet({
       onClose();
       return;
     }
+    // This sheet animates itself out; MotionDirector must not replay it.
+    sheet.dataset.motionExited = '1';
     gsap.to(backdropRef.current, { opacity: 0, duration: 0.25 });
     gsap.to(sheet, {
       yPercent: 100,

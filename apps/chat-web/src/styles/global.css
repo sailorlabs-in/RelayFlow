@@ -703,6 +703,36 @@ html[data-gsap] .animate-slide-up {
   animation: none;
 }
 
+/* Exit copies (components/motion/ghost.ts): a clone would otherwise replay
+   its CSS entrance (fade-in backdrops) before GSAP takes it out. */
+[data-motion-ghost],
+[data-motion-ghost] * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Full-screen modal backdrops only fade. fadeIn's 8px slide would move the
+   whole blurred layer, and the modal with it, every frame. */
+@keyframes overlayIn {
+  from {
+    opacity: 0;
+  }
+}
+.fixed.inset-0.animate-fade-in {
+  animation-name: overlayIn;
+  animation-duration: 0.2s;
+}
+
+/* On phones, a backdrop blur over the whole screen is the most expensive
+   thing a modal does, and it repaints while the modal animates in. The
+   backdrops are already dark enough to read the same without it. */
+@media (pointer: coarse) {
+  .fixed.inset-0[class*='backdrop-blur'] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 /* Outgoing message bubble */
 @utility msg-bubble-out {
   background: linear-gradient(
