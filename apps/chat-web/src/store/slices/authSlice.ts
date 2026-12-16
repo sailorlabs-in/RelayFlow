@@ -48,6 +48,8 @@ export interface AuthState {
   requires2FA: boolean;
   verificationEmail: string | null;
   temp2FAUserId: string | null;
+  /** "Keep me signed in" from the login form, sent again by the 2FA / email step. */
+  keepMeSignedIn: boolean;
 }
 
 const isBrowser = typeof window !== 'undefined';
@@ -86,6 +88,7 @@ const initialState: AuthState = {
   requires2FA: false,
   verificationEmail: null,
   temp2FAUserId: null,
+  keepMeSignedIn: false,
 };
 
 // Async Thunk for User Registration
@@ -123,7 +126,12 @@ export const registerUser = createAsyncThunk(
 export const loginUser = createAsyncThunk(
   'auth/login',
   async (
-    payload: { email: string; password: string; deviceId?: string },
+    payload: {
+      email: string;
+      password: string;
+      deviceId?: string;
+      keepMeSignedIn?: boolean;
+    },
     { rejectWithValue },
   ) => {
     try {
@@ -135,6 +143,7 @@ export const loginUser = createAsyncThunk(
           ...payload,
           password: await encryptPassword(payload.password),
           deviceId,
+          keepMeSignedIn: payload.keepMeSignedIn === true,
         },
         false,
       );
@@ -155,14 +164,15 @@ export const verifyEmailOtp = createAsyncThunk(
   'auth/verifyEmail',
   async (
     payload: { email: string; otp: string; deviceId?: string },
-    { rejectWithValue },
+    { rejectWithValue, getState },
   ) => {
     try {
       const deviceId = payload.deviceId || getOrCreateDeviceToken();
+      const { keepMeSignedIn } = (getState() as { auth: AuthState }).auth;
       const response = await ApiRequest(
         '/auth/verify-email',
         'post',
-        { ...payload, deviceId },
+        { ...payload, deviceId, keepMeSignedIn },
         false,
       );
       return response.data;
@@ -186,14 +196,15 @@ export const verify2FaOtp = createAsyncThunk(
       deviceId?: string;
       rememberDevice?: boolean;
     },
-    { rejectWithValue },
+    { rejectWithValue, getState },
   ) => {
     try {
       const deviceId = payload.deviceId || getOrCreateDeviceToken();
+      const { keepMeSignedIn } = (getState() as { auth: AuthState }).auth;
       const response = await ApiRequest(
         '/auth/verify-2fa',
         'post',
-        { ...payload, deviceId },
+        { ...payload, deviceId, keepMeSignedIn },
         false,
       );
       return response.data;
@@ -649,6 +660,7 @@ const authSlice = createSlice({
       .addCase(registerUser.pending, (state) => {
         state.status = 'loading';
         state.error = null;
+        state.keepMeSignedIn = false;
       })
       .addCase(registerUser.fulfilled, (state, action) => {
         state.status = 'succeeded';
@@ -665,9 +677,10 @@ const authSlice = createSlice({
 
     // Login
     builder
-      .addCase(loginUser.pending, (state) => {
+      .addCase(loginUser.pending, (state, action) => {
         state.status = 'loading';
         state.error = null;
+        state.keepMeSignedIn = action.meta.arg.keepMeSignedIn === true;
       })
       .addCase(loginUser.fulfilled, (state, action) => {
         state.error = null;

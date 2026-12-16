@@ -26,6 +26,7 @@ export const LoginForm = ({
   const [email, setEmail] = useState(prefilledEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [keepMeSignedIn, setKeepMeSignedIn] = useState(false);
 
   useEffect(() => {
     setEmail(prefilledEmail);
@@ -34,7 +35,7 @@ export const LoginForm = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const token = deviceId || getOrCreateDeviceToken();
-    dispatch(loginUser({ email, password, deviceId: token }));
+    dispatch(loginUser({ email, password, deviceId: token, keepMeSignedIn }));
   };
 
   return (
@@ -102,6 +103,22 @@ export const LoginForm = ({
               {showPassword ? <IconEyeOff /> : <IconEye />}
             </button>
           </div>
+        </div>
+
+        <div className="flex items-center gap-2 select-none">
+          <input
+            id="keep-signed-in-checkbox"
+            type="checkbox"
+            className="w-4 h-4 rounded border-[var(--glass-border)] text-[var(--accent-primary)] focus:ring-[var(--accent-ring)] cursor-pointer"
+            checked={keepMeSignedIn}
+            onChange={(e) => setKeepMeSignedIn(e.target.checked)}
+          />
+          <label
+            htmlFor="keep-signed-in-checkbox"
+            className="text-[13px] text-[var(--text-secondary)] cursor-pointer ml-1"
+          >
+            Keep me signed in
+          </label>
         </div>
 
         <button
