@@ -1,13 +1,14 @@
+import { ErrorCodes } from '@chat-app/shared-constants';
 import {
   CanActivate,
   ExecutionContext,
   Injectable,
-  HttpException,
-  HttpStatus,
   Logger,
 } from '@nestjs/common';
 import { RedisService } from '@chat-app/redis';
 import type { Socket } from 'socket.io';
+
+import { CustomExceptionFactory } from '../../common/exceptions/custom-exception.factory';
 
 @Injectable()
 export class RateLimitGuard implements CanActivate {
@@ -56,10 +57,7 @@ export class RateLimitGuard implements CanActivate {
           `🛑 Rate limit exceeded for key: ${key} (count: ${current})`,
         );
         if (type === 'http') {
-          throw new HttpException(
-            'Too many requests. Please slow down.',
-            HttpStatus.TOO_MANY_REQUESTS,
-          );
+          throw CustomExceptionFactory.create(ErrorCodes.TOO_MANY_REQUESTS);
         } else {
           const client = context.switchToWs().getClient<Socket>();
           client.emit('error', { message: 'Spam warning: Please slow down.' });

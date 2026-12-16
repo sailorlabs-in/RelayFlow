@@ -11,16 +11,12 @@ import {
   GroupSection,
   GroupOwnershipTransfer,
 } from '@chat-app/database';
-import {
-  Injectable,
-  NotFoundException,
-  ForbiddenException,
-  ConflictException,
-  BadRequestException,
-} from '@nestjs/common';
+import { ErrorCodes } from '@chat-app/shared-constants';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import * as crypto from 'crypto';
+import { CustomExceptionFactory } from '../../common/exceptions/custom-exception.factory';
 import { EmailService } from '../../email/services/email.service';
 
 @Injectable()
@@ -342,7 +338,7 @@ export class GroupsService {
   ): Promise<any> {
     const group = await this.groupRepo.findOne({ where: { id: groupId } });
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
 
     const hasPerm = await this.hasPermission(
@@ -351,7 +347,8 @@ export class GroupsService {
       'manage_group',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'Only group owners, admins, or members with manage group permission can update group settings',
       );
     }
@@ -401,14 +398,14 @@ export class GroupsService {
   ): Promise<any[]> {
     const group = await this.groupRepo.findOne({ where: { id: groupId } });
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
 
     const requesterMembership = await this.groupMemberRepo.findOne({
       where: { groupId, userId: requesterId },
     });
     if (!requesterMembership) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
 
     // Get all channels in the group
@@ -458,7 +455,7 @@ export class GroupsService {
   ): Promise<{ groupName: string; kickerRole: string }> {
     const group = await this.groupRepo.findOne({ where: { id: groupId } });
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
 
     const targetUser = await this.groupRepo.manager.findOne(User, {
@@ -472,11 +469,13 @@ export class GroupsService {
     const requesterIsPlatformAdmin = requesterUser?.role === 'admin';
 
     if (targetIsPlatformAdmin && !requesterIsPlatformAdmin) {
-      throw new ForbiddenException('Cannot remove a platform-wide admin');
+      throw CustomExceptionFactory.create(
+        ErrorCodes.CANNOT_REMOVE_PLATFORM_ADMIN,
+      );
     }
 
     if (targetUserId === group.ownerId && !requesterIsPlatformAdmin) {
-      throw new ForbiddenException('Cannot remove the group owner');
+      throw CustomExceptionFactory.create(ErrorCodes.CANNOT_REMOVE_GROUP_OWNER);
     }
 
     let kickerRole = 'Member';
@@ -487,14 +486,15 @@ export class GroupsService {
         where: { groupId, userId: requesterId },
       });
       if (!requesterMembership) {
-        throw new ForbiddenException('You are not a member of this group');
+        throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
       }
 
       const targetMembership = await this.groupMemberRepo.findOne({
         where: { groupId, userId: targetUserId },
       });
       if (!targetMembership) {
-        throw new NotFoundException(
+        throw CustomExceptionFactory.create(
+          ErrorCodes.GROUP_MEMBER_NOT_FOUND,
           'Target user is not a member of this group',
         );
       }
@@ -507,7 +507,8 @@ export class GroupsService {
           'kick_members',
         );
         if (!hasPerm) {
-          throw new ForbiddenException(
+          throw CustomExceptionFactory.create(
+            ErrorCodes.GROUP_PERMISSION_DENIED,
             'Only group owners, admins, or members with kick permissions can remove members',
           );
         }
@@ -517,7 +518,8 @@ export class GroupsService {
             targetMembership.role === GroupMemberRole.ADMIN) &&
           requesterMembership.role !== GroupMemberRole.OWNER
         ) {
-          throw new ForbiddenException(
+          throw CustomExceptionFactory.create(
+            ErrorCodes.GROUP_OWNER_ONLY,
             'Only the group owner can remove admins or owners',
           );
         }
@@ -582,7 +584,7 @@ export class GroupsService {
       where: { groupId, userId: requesterId },
     });
     if (!membership) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
 
     // Check for duplicate channel name
@@ -590,7 +592,8 @@ export class GroupsService {
       where: { groupId, name: name.trim().toLowerCase().replace(/\s+/g, '-') },
     });
     if (existing) {
-      throw new ConflictException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.CHANNEL_ALREADY_EXISTS,
         `Channel #${name} already exists in this group`,
       );
     }
@@ -650,14 +653,14 @@ export class GroupsService {
   ): Promise<Conversation> {
     const group = await this.groupRepo.findOne({ where: { id: groupId } });
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
 
     const requesterMembership = await this.groupMemberRepo.findOne({
       where: { groupId, userId: requesterId },
     });
     if (!requesterMembership) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
 
     const hasPerm = await this.hasPermission(
@@ -666,7 +669,8 @@ export class GroupsService {
       'manage_channels',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'Only group owners, admins, or members with manage channels permission can edit channels',
       );
     }
@@ -675,7 +679,7 @@ export class GroupsService {
       where: { id: channelId, groupId, type: ConversationType.CHANNEL },
     });
     if (!channel) {
-      throw new NotFoundException('Channel not found in this group');
+      throw CustomExceptionFactory.create(ErrorCodes.CHANNEL_NOT_FOUND);
     }
 
     channel.name = name.trim().toLowerCase().replace(/\s+/g, '-');
@@ -723,14 +727,14 @@ export class GroupsService {
   ): Promise<void> {
     const group = await this.groupRepo.findOne({ where: { id: groupId } });
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
 
     const requesterMembership = await this.groupMemberRepo.findOne({
       where: { groupId, userId: requesterId },
     });
     if (!requesterMembership) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
 
     const hasPerm = await this.hasPermission(
@@ -739,7 +743,8 @@ export class GroupsService {
       'manage_channels',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'Only group owners, admins, or members with manage channels permission can delete channels',
       );
     }
@@ -748,7 +753,7 @@ export class GroupsService {
       where: { id: channelId, groupId, type: ConversationType.CHANNEL },
     });
     if (!channel) {
-      throw new NotFoundException('Channel not found in this group');
+      throw CustomExceptionFactory.create(ErrorCodes.CHANNEL_NOT_FOUND);
     }
 
     // Delete message history
@@ -765,11 +770,14 @@ export class GroupsService {
   async deleteGroup(groupId: string, requesterId: string): Promise<void> {
     const group = await this.groupRepo.findOne({ where: { id: groupId } });
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
     const isPlatformAdmin = await this.isPlatformAdmin(requesterId);
     if (group.ownerId !== requesterId && !isPlatformAdmin) {
-      throw new ForbiddenException('Only the group owner can delete the group');
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_OWNER_ONLY,
+        'Only the group owner can delete the group',
+      );
     }
 
     // Delete all channel messages + memberships
@@ -800,7 +808,7 @@ export class GroupsService {
       where: { groupId, userId },
     });
     if (!member) {
-      throw new NotFoundException('Member not found in group');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_MEMBER_NOT_FOUND);
     }
     member.notificationPref = notificationPref;
     member.isMuted = notificationPref === 'none';
@@ -1188,7 +1196,7 @@ export class GroupsService {
       where: { groupId, userId: requesterId },
     });
     if (!member) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
     const hasPerm = await this.hasPermission(
       groupId,
@@ -1196,14 +1204,15 @@ export class GroupsService {
       'manage_roles',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'Only group owners, admins, or members with manage roles permission can manage roles',
       );
     }
 
     const group = await this.groupRepo.findOne({ where: { id: groupId } });
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
 
     // Permission hierarchy checks
@@ -1214,7 +1223,8 @@ export class GroupsService {
         member,
       );
       if (hierarchyPriority !== undefined && hierarchyPriority <= reqPriority) {
-        throw new ForbiddenException(
+        throw CustomExceptionFactory.create(
+          ErrorCodes.ROLE_HIERARCHY_VIOLATION,
           'You cannot create a role with equal or higher authority than your own highest role',
         );
       }
@@ -1222,7 +1232,8 @@ export class GroupsService {
         for (const perm of permissions) {
           const hasPerm = await this.hasPermission(groupId, requesterId, perm);
           if (!hasPerm) {
-            throw new ForbiddenException(
+            throw CustomExceptionFactory.create(
+              ErrorCodes.PERMISSION_NOT_HELD,
               `You cannot assign the permission "${perm}" because you do not have it`,
             );
           }
@@ -1276,7 +1287,7 @@ export class GroupsService {
       where: { groupId, userId: requesterId },
     });
     if (!member) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
     const hasPerm = await this.hasPermission(
       groupId,
@@ -1284,7 +1295,8 @@ export class GroupsService {
       'manage_roles',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'Only group owners, admins, or members with manage roles permission can manage roles',
       );
     }
@@ -1293,12 +1305,12 @@ export class GroupsService {
       where: { id: roleId, groupId },
     });
     if (!role) {
-      throw new NotFoundException('Role not found');
+      throw CustomExceptionFactory.create(ErrorCodes.ROLE_NOT_FOUND);
     }
 
     const group = await this.groupRepo.findOne({ where: { id: groupId } });
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
 
     // Permission hierarchy checks
@@ -1309,23 +1321,29 @@ export class GroupsService {
         member,
       );
       if (role.hierarchyPriority <= reqPriority) {
-        throw new ForbiddenException(
+        throw CustomExceptionFactory.create(
+          ErrorCodes.ROLE_HIERARCHY_VIOLATION,
           'You cannot edit a role with equal or higher authority than your own highest role',
         );
       }
       if (hierarchyPriority !== undefined && hierarchyPriority <= reqPriority) {
-        throw new ForbiddenException(
+        throw CustomExceptionFactory.create(
+          ErrorCodes.ROLE_HIERARCHY_VIOLATION,
           'You cannot set a role priority equal to or higher authority than your own highest role',
         );
       }
       if (member.roleIds && member.roleIds.includes(roleId)) {
-        throw new ForbiddenException('You cannot edit your own assigned roles');
+        throw CustomExceptionFactory.create(
+          ErrorCodes.OWN_ROLE_LOCKED,
+          'You cannot edit your own assigned roles',
+        );
       }
       if (permissions !== undefined) {
         for (const perm of permissions) {
           const hasPerm = await this.hasPermission(groupId, requesterId, perm);
           if (!hasPerm) {
-            throw new ForbiddenException(
+            throw CustomExceptionFactory.create(
+              ErrorCodes.PERMISSION_NOT_HELD,
               `You cannot assign the permission "${perm}" because you do not have it`,
             );
           }
@@ -1359,7 +1377,7 @@ export class GroupsService {
       where: { groupId, userId: requesterId },
     });
     if (!member) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
     const hasPerm = await this.hasPermission(
       groupId,
@@ -1367,7 +1385,8 @@ export class GroupsService {
       'manage_roles',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'Only group owners, admins, or members with manage roles permission can manage roles',
       );
     }
@@ -1376,12 +1395,12 @@ export class GroupsService {
       where: { id: roleId, groupId },
     });
     if (!role) {
-      throw new NotFoundException('Role not found');
+      throw CustomExceptionFactory.create(ErrorCodes.ROLE_NOT_FOUND);
     }
 
     const group = await this.groupRepo.findOne({ where: { id: groupId } });
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
 
     // Permission hierarchy checks
@@ -1392,12 +1411,14 @@ export class GroupsService {
         member,
       );
       if (role.hierarchyPriority <= reqPriority) {
-        throw new ForbiddenException(
+        throw CustomExceptionFactory.create(
+          ErrorCodes.ROLE_HIERARCHY_VIOLATION,
           'You cannot delete a role with equal or higher authority than your own highest role',
         );
       }
       if (member.roleIds && member.roleIds.includes(roleId)) {
-        throw new ForbiddenException(
+        throw CustomExceptionFactory.create(
+          ErrorCodes.OWN_ROLE_LOCKED,
           'You cannot delete your own assigned roles',
         );
       }
@@ -1435,7 +1456,7 @@ export class GroupsService {
       where: { groupId, userId: requesterId },
     });
     if (!member) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
     const hasPerm = await this.hasPermission(
       groupId,
@@ -1443,7 +1464,8 @@ export class GroupsService {
       'manage_roles',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'Only group owners, admins, or members with manage roles permission can manage roles',
       );
     }
@@ -1452,7 +1474,7 @@ export class GroupsService {
     const roleMap = new Map(roles.map((r) => [r.id, r]));
     const invalidId = roleIds.some((id) => !roleMap.has(id));
     if (invalidId) {
-      throw new BadRequestException('Invalid role IDs provided');
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_ROLE_IDS);
     }
 
     const isPlatformAdmin = await this.isPlatformAdmin(requesterId);
@@ -1467,7 +1489,8 @@ export class GroupsService {
           const oldIndex = oldRoleIds.indexOf(role.id);
           const newIndex = roleIds.indexOf(role.id);
           if (newIndex !== oldIndex) {
-            throw new ForbiddenException(
+            throw CustomExceptionFactory.create(
+              ErrorCodes.ROLE_HIERARCHY_VIOLATION,
               `You cannot reorder roles at or above your own highest role's priority`,
             );
           }
@@ -1501,7 +1524,7 @@ export class GroupsService {
       where: { groupId, userId: requesterId },
     });
     if (!member) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
     const hasPerm = await this.hasPermission(
       groupId,
@@ -1509,14 +1532,15 @@ export class GroupsService {
       'manage_roles',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'Only group owners, admins, or members with manage roles permission can manage roles',
       );
     }
 
     const group = await this.groupRepo.findOne({ where: { id: groupId } });
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
 
     const roles = await this.getGroupRoles(groupId);
@@ -1524,7 +1548,7 @@ export class GroupsService {
 
     const invalidId = rolesData.some((rd) => !roleMap.has(rd.id));
     if (invalidId) {
-      throw new BadRequestException('Invalid role IDs provided');
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_ROLE_IDS);
     }
 
     const isPlatformAdmin = await this.isPlatformAdmin(requesterId);
@@ -1545,7 +1569,8 @@ export class GroupsService {
 
           if (hasHierarchyChanged || hasColorChanged) {
             if (role.hierarchyPriority <= reqPriority) {
-              throw new ForbiddenException(
+              throw CustomExceptionFactory.create(
+                ErrorCodes.ROLE_HIERARCHY_VIOLATION,
                 `You cannot edit a role with equal or higher priority (${role.hierarchyPriority}) than your own highest role's priority (${reqPriority})`,
               );
             }
@@ -1553,7 +1578,8 @@ export class GroupsService {
               rd.hierarchyPriority !== undefined &&
               rd.hierarchyPriority <= reqPriority
             ) {
-              throw new ForbiddenException(
+              throw CustomExceptionFactory.create(
+                ErrorCodes.ROLE_HIERARCHY_VIOLATION,
                 `You cannot set a role hierarchy priority equal to or higher than your own highest role's priority`,
               );
             }
@@ -1600,7 +1626,7 @@ export class GroupsService {
       where: { groupId, userId: requesterId },
     });
     if (!requester) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
     const hasPerm = await this.hasPermission(
       groupId,
@@ -1608,7 +1634,8 @@ export class GroupsService {
       'manage_roles',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'Only group owners, admins, or members with manage roles permission can assign roles',
       );
     }
@@ -1617,7 +1644,7 @@ export class GroupsService {
       where: { groupId, userId: targetUserId },
     });
     if (!target) {
-      throw new NotFoundException('Group member not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_MEMBER_NOT_FOUND);
     }
 
     // Permission hierarchy checks
@@ -1647,7 +1674,8 @@ export class GroupsService {
           Math.max(role.hierarchyPriority ?? role.priority ?? 1, 1) <=
             reqPriority
         ) {
-          throw new ForbiddenException(
+          throw CustomExceptionFactory.create(
+            ErrorCodes.ROLE_HIERARCHY_VIOLATION,
             'You cannot assign a role with equal or higher authority than your own highest role',
           );
         }
@@ -1660,7 +1688,8 @@ export class GroupsService {
           Math.max(role.hierarchyPriority ?? role.priority ?? 1, 1) <=
             reqPriority
         ) {
-          throw new ForbiddenException(
+          throw CustomExceptionFactory.create(
+            ErrorCodes.ROLE_HIERARCHY_VIOLATION,
             'You cannot remove a role with equal or higher authority than your own highest role',
           );
         }
@@ -1684,11 +1713,12 @@ export class GroupsService {
   ): Promise<any> {
     const group = await this.groupRepo.findOne({ where: { id: groupId } });
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
     const isPlatformAdmin = await this.isPlatformAdmin(requesterId);
     if (group.ownerId !== requesterId && !isPlatformAdmin) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_OWNER_ONLY,
         'Only the group owner can transfer ownership',
       );
     }
@@ -1697,11 +1727,14 @@ export class GroupsService {
       where: { groupId, userId: newOwnerId },
     });
     if (!newOwnerMember) {
-      throw new NotFoundException('Target user is not a member of this group');
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_MEMBER_NOT_FOUND,
+        'Target user is not a member of this group',
+      );
     }
 
     if (requesterId === newOwnerId) {
-      throw new BadRequestException('You are already the owner of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.ALREADY_GROUP_OWNER);
     }
 
     // Load new owner user details to get Name & email
@@ -1709,7 +1742,7 @@ export class GroupsService {
       where: { id: newOwnerId },
     });
     if (!newOwnerUser) {
-      throw new NotFoundException('Target user profile not found');
+      throw CustomExceptionFactory.create(ErrorCodes.USER_NOT_FOUND);
     }
 
     // Remove any existing transfers for this group to avoid duplication
@@ -1749,29 +1782,30 @@ export class GroupsService {
       where: { token },
     });
     if (!transfer) {
-      throw new BadRequestException('Invalid or expired transfer request');
+      throw CustomExceptionFactory.create(ErrorCodes.TRANSFER_INVALID);
     }
 
     if (transfer.expiresAt < new Date()) {
       await this.groupOwnershipTransferRepo.delete({ id: transfer.id });
-      throw new BadRequestException('This transfer request has expired');
+      throw CustomExceptionFactory.create(ErrorCodes.TRANSFER_EXPIRED);
     }
 
     if (transfer.newOwnerId !== userId) {
-      throw new ForbiddenException(
-        'You are not authorized to accept this transfer',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.TRANSFER_NOT_RECIPIENT);
     }
 
     const group = await this.groupRepo.findOne({
       where: { id: transfer.groupId },
     });
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
 
     if (group.ownerId !== transfer.currentOwnerId) {
-      throw new BadRequestException('The transfer request is no longer valid');
+      throw CustomExceptionFactory.create(
+        ErrorCodes.TRANSFER_INVALID,
+        'The transfer request is no longer valid',
+      );
     }
 
     // Perform ownership transfer
@@ -1817,14 +1851,14 @@ export class GroupsService {
   ): Promise<GroupInvite> {
     const group = await this.getGroup(groupId);
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
 
     const membership = await this.groupMemberRepo.findOne({
       where: { groupId, userId: creatorId },
     });
     if (!membership) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
     const hasPerm = await this.hasPermission(
       groupId,
@@ -1832,7 +1866,8 @@ export class GroupsService {
       'invite_members',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'You do not have permission to invite members',
       );
     }
@@ -1873,7 +1908,7 @@ export class GroupsService {
       where: { groupId, userId: requesterId },
     });
     if (!membership) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
     const hasPerm = await this.hasPermission(
       groupId,
@@ -1881,7 +1916,8 @@ export class GroupsService {
       'invite_members',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'You do not have permission to view invite links',
       );
     }
@@ -1897,12 +1933,12 @@ export class GroupsService {
       where: { id: inviteId },
     });
     if (!invite) {
-      throw new NotFoundException('Invite link not found');
+      throw CustomExceptionFactory.create(ErrorCodes.INVITE_NOT_FOUND);
     }
 
     const group = await this.getGroup(invite.groupId);
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
 
     const isPlatformAdmin = await this.isPlatformAdmin(requesterId);
@@ -1910,7 +1946,7 @@ export class GroupsService {
       where: { groupId: invite.groupId, userId: requesterId },
     });
     if (!membership && !isPlatformAdmin) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
 
     // Only allow group owner or creator of the link to delete/revoke it
@@ -1919,7 +1955,8 @@ export class GroupsService {
       invite.createdBy !== requesterId &&
       !isPlatformAdmin
     ) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_OWNER_ONLY,
         'Only the group owner or invite creator can revoke this link',
       );
     }
@@ -1930,20 +1967,16 @@ export class GroupsService {
   async resolveInvite(token: string): Promise<Group> {
     const invite = await this.groupInviteRepo.findOne({ where: { token } });
     if (!invite) {
-      throw new BadRequestException(
-        '❌ This invite link is invalid or has expired',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.INVITE_INVALID);
     }
 
     if (invite.expiresAt && invite.expiresAt < new Date()) {
-      throw new BadRequestException(
-        '❌ This invite link is invalid or has expired',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.INVITE_INVALID);
     }
 
     const group = await this.getGroup(invite.groupId);
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
 
     return group;
@@ -2001,7 +2034,7 @@ export class GroupsService {
       where: { groupId, userId: requesterId },
     });
     if (!member) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
     const hasPerm = await this.hasPermission(
       groupId,
@@ -2009,7 +2042,8 @@ export class GroupsService {
       'manage_channels',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'Only group owners, admins, or members with manage channels permission can manage categories',
       );
     }
@@ -2034,7 +2068,7 @@ export class GroupsService {
       where: { groupId, userId: requesterId },
     });
     if (!member) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
     const hasPerm = await this.hasPermission(
       groupId,
@@ -2042,7 +2076,8 @@ export class GroupsService {
       'manage_channels',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'Only group owners, admins, or members with manage channels permission can manage categories',
       );
     }
@@ -2051,7 +2086,7 @@ export class GroupsService {
       where: { id: sectionId, groupId },
     });
     if (!section) {
-      throw new NotFoundException('Category not found');
+      throw CustomExceptionFactory.create(ErrorCodes.CATEGORY_NOT_FOUND);
     }
 
     if (name !== undefined) {
@@ -2076,7 +2111,7 @@ export class GroupsService {
       where: { groupId, userId: requesterId },
     });
     if (!member) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
     const hasPerm = await this.hasPermission(
       groupId,
@@ -2084,7 +2119,8 @@ export class GroupsService {
       'manage_channels',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'Only group owners, admins, or members with manage channels permission can manage categories',
       );
     }
@@ -2093,7 +2129,7 @@ export class GroupsService {
       where: { id: sectionId, groupId },
     });
     if (!section) {
-      throw new NotFoundException('Category not found');
+      throw CustomExceptionFactory.create(ErrorCodes.CATEGORY_NOT_FOUND);
     }
 
     // Set section_id of all channels in this section to NULL
@@ -2155,7 +2191,7 @@ export class GroupsService {
       where: { groupId, userId: requesterId },
     });
     if (!member) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
     const hasPerm = await this.hasPermission(
       groupId,
@@ -2163,7 +2199,8 @@ export class GroupsService {
       'manage_channels',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'Only group owners, admins, or members with manage channels permission can manage categories',
       );
     }
@@ -2193,7 +2230,7 @@ export class GroupsService {
       where: { groupId, userId: requesterId },
     });
     if (!member) {
-      throw new ForbiddenException('You are not a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
     }
     const hasPerm = await this.hasPermission(
       groupId,
@@ -2201,7 +2238,8 @@ export class GroupsService {
       'manage_channels',
     );
     if (!hasPerm) {
-      throw new ForbiddenException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.GROUP_PERMISSION_DENIED,
         'Only group owners, admins, or members with manage channels permission can manage channels',
       );
     }
@@ -2227,14 +2265,14 @@ export class GroupsService {
   async toggleGhostMode(groupId: string, userId: string): Promise<GroupMember> {
     const isPlatformAdmin = await this.isPlatformAdmin(userId);
     if (!isPlatformAdmin) {
-      throw new ForbiddenException('Only platform admins can set ghost mode');
+      throw CustomExceptionFactory.create(ErrorCodes.GHOST_MODE_ADMIN_ONLY);
     }
 
     const member = await this.groupMemberRepo.findOne({
       where: { groupId, userId },
     });
     if (!member) {
-      throw new NotFoundException('Member not found in this group');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_MEMBER_NOT_FOUND);
     }
 
     member.isGhost = !member.isGhost;
@@ -2255,14 +2293,14 @@ export class GroupsService {
   async directAddMember(groupId: string, userId: string): Promise<any> {
     const group = await this.groupRepo.findOne({ where: { id: groupId } });
     if (!group) {
-      throw new NotFoundException('Group not found');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
     }
 
     const existing = await this.groupMemberRepo.findOne({
       where: { groupId, userId },
     });
     if (existing) {
-      throw new BadRequestException('User is already a member of this group');
+      throw CustomExceptionFactory.create(ErrorCodes.ALREADY_GROUP_MEMBER);
     }
 
     const member = this.groupMemberRepo.create({

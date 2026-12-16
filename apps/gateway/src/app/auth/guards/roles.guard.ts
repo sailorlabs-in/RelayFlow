@@ -1,10 +1,7 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  Injectable,
-  ForbiddenException,
-} from '@nestjs/common';
+import { ErrorCodes } from '@chat-app/shared-constants';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { CustomExceptionFactory } from '../../common/exceptions/custom-exception.factory';
 import { GroupsService } from '../../groups/services/groups.service';
 import { ChatService } from '../../chat/services/chat.service';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
@@ -49,7 +46,7 @@ export class RolesGuard implements CanActivate {
     }
 
     if (!userId) {
-      throw new ForbiddenException('❌ Authentication required');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_AUTHENTICATED);
     }
 
     if (!groupId && channelId) {
@@ -60,7 +57,7 @@ export class RolesGuard implements CanActivate {
     }
 
     if (!groupId) {
-      throw new ForbiddenException('❌ Group context not specified');
+      throw CustomExceptionFactory.create(ErrorCodes.GROUP_CONTEXT_MISSING);
     }
 
     for (const permission of requiredPermissions) {
@@ -70,8 +67,9 @@ export class RolesGuard implements CanActivate {
         permission,
       );
       if (!hasPerm) {
-        throw new ForbiddenException(
-          `❌ You lack the required permission: ${permission}`,
+        throw CustomExceptionFactory.create(
+          ErrorCodes.GROUP_PERMISSION_DENIED,
+          `You lack the required permission: ${permission}`,
         );
       }
     }

@@ -49,7 +49,7 @@ import ApiRequest from '@/utils/ApiRequest';
 function ChatDashboardContent() {
   const dispatch = useAppDispatch();
 
-  const { user, accessToken } = useAppSelector((s) => s.auth);
+  const { user, isAuthenticated } = useAppSelector((s) => s.auth);
   const { activeConversationId } = useAppSelector((s) => s.chat);
   const {
     groups: rawGroups,
@@ -152,7 +152,7 @@ function ChatDashboardContent() {
   useEffect(() => {
     dispatch(restoreSession());
     const token =
-      typeof window !== 'undefined' ? localStorage.getItem('chat_token') : null;
+      typeof window !== 'undefined' ? localStorage.getItem('chat_user') : null;
     if (token) {
       dispatch(fetchCurrentUser());
     }
@@ -197,12 +197,12 @@ function ChatDashboardContent() {
 
   // ---- Socket + conversations + groups fetch on login ----
   useEffect(() => {
-    if (accessToken && user) {
+    if (isAuthenticated && user) {
       dispatch(fetchConversations(user.id));
       dispatch(fetchGroups());
       dispatch(fetchFriends());
       dispatch(fetchPendingRequests());
-      socketManager.connect(accessToken);
+      socketManager.connect();
 
       // Check for unseen update notes
       (async () => {
@@ -236,7 +236,7 @@ function ChatDashboardContent() {
       };
     }
     return undefined;
-  }, [accessToken, user, dispatch]);
+  }, [isAuthenticated, user, dispatch]);
 
   // When a group is activated, switch from DM mode.
   useEffect(() => {
@@ -273,7 +273,7 @@ function ChatDashboardContent() {
 
   // ---- Inactivity detection: auto-away after 2 minutes, auto-offline after another 10 minutes ----
   useEffect(() => {
-    if (!accessToken || !user) {
+    if (!isAuthenticated || !user) {
       return;
     }
 
@@ -368,7 +368,7 @@ function ChatDashboardContent() {
       );
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [accessToken, user?.id, manualStatus]);
+  }, [isAuthenticated, user?.id, manualStatus]);
 
   // In group mode, the active conversation is the selected channel
   const effectiveActiveConversationId = isDMMode
@@ -384,7 +384,7 @@ function ChatDashboardContent() {
 
   // If user is already logged in, purge/replace any prior login page from browser history
   useEffect(() => {
-    if (accessToken && user && typeof window !== 'undefined') {
+    if (isAuthenticated && user && typeof window !== 'undefined') {
       const state = window.history.state;
       if (!state || !state.rfMobile) {
         window.history.replaceState(
@@ -394,14 +394,14 @@ function ChatDashboardContent() {
         );
       }
     }
-  }, [accessToken, user]);
+  }, [isAuthenticated, user]);
 
   // ── RENDER: Hydration & Auth Gate ──
   if (!isHydrated) {
     return <div className="bg-theme-primary h-screen w-screen" />;
   }
 
-  if (!accessToken || !user) {
+  if (!isAuthenticated || !user) {
     return <AuthGate />;
   }
 

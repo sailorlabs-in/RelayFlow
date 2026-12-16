@@ -16,7 +16,7 @@ import {
   ApiBody,
   ApiQuery,
   ApiParam,
-  ApiBearerAuth,
+  ApiCookieAuth,
 } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
@@ -27,7 +27,7 @@ import { UsersService } from '../../users/services/users.service';
 import { ChatService } from '../../chat/services/chat.service';
 
 @ApiTags('Chat & Conversations')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @UseGuards(JwtAuthGuard)
 @Controller('chat')
 export class ChatController {

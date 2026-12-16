@@ -14,6 +14,7 @@ import {
   AdminController,
   AuthController,
   ChatController,
+  CryptoController,
   GroupsController,
   UsersController,
 } from './controllers';
@@ -41,6 +42,7 @@ import {
     ChatController,
     GroupsController,
     AdminController,
+    CryptoController,
   ],
 })
 export class RestModule {}

@@ -16,7 +16,7 @@ function AcceptTransferContent() {
   const token = searchParams.get('token');
   const dispatch = useAppDispatch();
 
-  const { accessToken } = useAppSelector((s) => s.auth);
+  const { isAuthenticated } = useAppSelector((s) => s.auth);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -25,7 +25,7 @@ function AcceptTransferContent() {
   useEffect(() => {
     dispatch(restoreSession());
     const savedToken =
-      typeof window !== 'undefined' ? localStorage.getItem('chat_token') : null;
+      typeof window !== 'undefined' ? localStorage.getItem('chat_user') : null;
     if (savedToken) {
       dispatch(fetchCurrentUser());
     }
@@ -33,7 +33,7 @@ function AcceptTransferContent() {
   }, [dispatch]);
 
   const handleAccept = async () => {
-    if (!accessToken || !token) {
+    if (!isAuthenticated || !token) {
       return;
     }
     setIsProcessing(true);
@@ -61,7 +61,7 @@ function AcceptTransferContent() {
     }
   };
 
-  if (!accessToken) {
+  if (!isAuthenticated) {
     return <AuthGate />;
   }
 

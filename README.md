@@ -48,7 +48,8 @@ src/
 ├── main.ts
 └── app/
     ├── app.module.ts
-    ├── auth/             # AuthService, guards/, decorators/, utils/crypto.util.ts
+    ├── auth/             # AuthService, cookie + refresh-session services, guards/, decorators/
+    ├── crypto/           # CryptoService (RSA-OAEP password decryption)
     ├── users/            # UsersService (profiles, friends, search)
     ├── chat/             # ChatService, NotificationService
     ├── groups/           # GroupsService (groups, roles, sections, invites)
@@ -84,6 +85,48 @@ libs/
 └── persistence/
     └── database/      # @chat-app/database: TypeORM module, entities, migrations
 ```
+
+### Authentication
+
+- **Cookie sessions.** The gateway issues two signed httpOnly cookies:
+  - `rf_at`: the short-lived access token (15 minutes).
+  - `rf_rt`: the refresh token, sent only to `/api/auth`.
+
+  Both are `HttpOnly`, `Priority=High`, with configurable `Secure`, `SameSite` and `Domain`.
+
+  The browser sends them automatically, both to REST endpoints and to the Socket.IO handshake. No token is kept in `localStorage`.
+
+- **Keep me signed in.** With the box checked on the login form, the session lasts 7 days and the cookies survive a browser restart. Unchecked, it is a short-term session: 12 hours, and the cookies are cleared when the browser closes.
+- **Refresh rotation.** `POST /api/auth/refresh` issues a new refresh token each time it is called, without extending the session past its original expiry. An old token still works for 10 seconds; after that, reusing it revokes the session. `POST /api/auth/logout` ends the session on the server.
+- **Encrypted passwords.** On login and sign-up the client encrypts the password with the gateway's RSA public key (`GET /api/crypto/public-key`, RSA-OAEP SHA-256), and the gateway decrypts it with the private key.
+- **Configuration.** All of these keys are documented in `.env.example`:
+  - `JWT_REFRESH_SECRET`
+  - `JWT_ACCESS_EXPIRATION`, `JWT_REFRESH_EXPIRATION` and `JWT_REFRESH_EXPIRATION_SHORT_TERM`
+  - `COOKIE_SECRET` and `COOKIE_SECURE` (set `COOKIE_SECURE=true` behind HTTPS)
+  - `COOKIE_SAME_SITE` and `COOKIE_DOMAIN`
+  - `CORS_ORIGINS`
+  - `RSA_PRIVATE_KEY` and `RSA_PUBLIC_KEY` (required in production)
+  - `SWAGGER_USERNAME` and `SWAGGER_PASSWORD`
+
+### API responses
+
+Successful calls return `{ "success": true, "data": ..., "timestamp": ... }`. Every error has the same shape:
+
+```json
+{
+  "success": false,
+  "statusCode": 401,
+  "errorCode": "auth.invalid-credentials",
+  "message": "Invalid email/username or password",
+  "path": "/api/auth/login",
+  "timestamp": "2026-12-16T04:52:06.500Z",
+  "correlationId": "ce6a521c-9a84-421f-b92b-90028c421cc2"
+}
+```
+
+- `errorCode` is a stable code from the `ErrorCodes` catalog in `@chat-app/shared-constants`. Its format is `<domain>.<reason>`, for example `group.not-a-member` or `common.too-many-requests`.
+- Validation failures also include `errors: [{ field, message }]`.
+- `correlationId` matches the `x-request-id` response header and the server log entry for that request.
 
 ---
 

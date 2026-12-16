@@ -129,9 +129,7 @@ export const fetchConversations = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to load conversations.',
+        error.response?.data?.message || 'Failed to load conversations.',
       );
     }
   },
@@ -155,9 +153,7 @@ export const fetchMessages = createAsyncThunk(
       return { conversationId, messages: response.data };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to retrieve chat history.',
+        error.response?.data?.message || 'Failed to retrieve chat history.',
       );
     }
   },
@@ -180,9 +176,7 @@ export const createConversation = createAsyncThunk(
       return { conversation: response.data, recipient: payload.recipient };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to start conversation.',
+        error.response?.data?.message || 'Failed to start conversation.',
       );
     }
   },
@@ -202,9 +196,7 @@ export const searchUsers = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'User lookup failed.',
+        error.response?.data?.message || 'User lookup failed.',
       );
     }
   },
@@ -223,9 +215,7 @@ export const searchFriendUsers = createAsyncThunk(
       return response.data; // array of users
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Friend search failed.',
+        error.response?.data?.message || 'Friend search failed.',
       );
     }
   },
@@ -240,9 +230,7 @@ export const fetchUserProfile = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to fetch user profile.',
+        error.response?.data?.message || 'Failed to fetch user profile.',
       );
     }
   },
@@ -262,9 +250,7 @@ export const deleteConversation = createAsyncThunk(
       return conversationId;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to delete conversation.',
+        error.response?.data?.message || 'Failed to delete conversation.',
       );
     }
   },
@@ -279,9 +265,7 @@ export const fetchFriends = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to load friends.',
+        error.response?.data?.message || 'Failed to load friends.',
       );
     }
   },
@@ -301,9 +285,7 @@ export const fetchPendingRequests = createAsyncThunk(
       return response.data; // { incoming, outgoing }
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to load friend requests.',
+        error.response?.data?.message || 'Failed to load friend requests.',
       );
     }
   },
@@ -323,9 +305,7 @@ export const sendFriendRequest = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to send friend request.',
+        error.response?.data?.message || 'Failed to send friend request.',
       );
     }
   },
@@ -345,9 +325,7 @@ export const acceptFriendRequest = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to accept friend request.',
+        error.response?.data?.message || 'Failed to accept friend request.',
       );
     }
   },
@@ -367,9 +345,7 @@ export const declineFriendRequest = createAsyncThunk(
       return requestId;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to decline friend request.',
+        error.response?.data?.message || 'Failed to decline friend request.',
       );
     }
   },
@@ -384,9 +360,7 @@ export const removeFriend = createAsyncThunk(
       return friendId;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to remove friend.',
+        error.response?.data?.message || 'Failed to remove friend.',
       );
     }
   },

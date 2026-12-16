@@ -1,14 +1,11 @@
 import { QueueNames } from '@chat-app/queues';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 
 import { RealtimeGateway } from '../gateways/realtime.gateway';
 
 @Processor(QueueNames.REALTIME_TASKS)
 export class PresenceCleanupProcessor extends WorkerHost {
-  private readonly logger = new Logger(PresenceCleanupProcessor.name);
-
   constructor(private readonly realtimeGateway: RealtimeGateway) {
     super();
   }

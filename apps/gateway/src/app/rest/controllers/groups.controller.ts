@@ -17,7 +17,7 @@ import {
   ApiResponse,
   ApiBody,
   ApiParam,
-  ApiBearerAuth,
+  ApiCookieAuth,
 } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
@@ -36,7 +36,7 @@ import {
 import { GroupsService } from '../../groups/services/groups.service';
 
 @ApiTags('Groups (Servers)')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('groups')
 export class GroupsController {
@@ -334,7 +334,7 @@ export class GroupsController {
 
   @Put(':id/notification-pref')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({
     summary: 'Update group notification preference for current user',
   })
@@ -352,7 +352,7 @@ export class GroupsController {
 
   @Put(':id/ghost')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({
     summary: 'Toggle ghost mode in a group for platform admin',
   })

@@ -1,16 +1,25 @@
+import { authConfig } from '@chat-app/config';
 import { User } from '@chat-app/database';
-import {
-  Injectable,
-  UnauthorizedException,
-  NotFoundException,
-  BadRequestException,
-} from '@nestjs/common';
+import { ErrorCodes } from '@chat-app/shared-constants';
+import { Inject, Injectable } from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as crypto from 'crypto';
 
+import { CustomExceptionFactory } from '../../common/exceptions/custom-exception.factory';
+import { CryptoService } from '../../crypto/services/crypto.service';
+import { PasswordHash } from '../../crypto/utils/password-hash.util';
 import { UsersService } from '../../users/services/users.service';
 import { EmailService } from '../../email/services/email.service';
-import { CryptoUtil } from '../utils/crypto.util';
+import { AUTH_TOKEN_TYPE, REFRESH_ROTATION } from '../constants/auth.constants';
+import type {
+  AuthenticatedUser,
+  AuthJwtPayload,
+  AuthResult,
+  SessionContext,
+  SessionTokens,
+} from '../types/auth.types';
+import { AuthSessionService } from './auth-session.service';
 
 @Injectable()
 export class AuthService {
@@ -18,15 +27,20 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly emailService: EmailService,
+    private readonly cryptoService: CryptoService,
+    private readonly sessionService: AuthSessionService,
+    @Inject(authConfig.KEY)
+    private readonly config: ConfigType<typeof authConfig>,
   ) {}
 
   async register(
     email: string,
-    password: string,
+    encryptedPassword: string,
     displayName?: string,
     username?: string,
   ): Promise<User> {
-    const passwordHash = CryptoUtil.hashPassword(password);
+    const password = this.cryptoService.requirePassword(encryptedPassword);
+    const passwordHash = await PasswordHash.hash(password);
     const user = await this.usersService.create(
       email,
       passwordHash,
@@ -59,26 +73,26 @@ export class AuthService {
 
   async login(
     email: string,
-    password: string,
-    deviceId?: string,
-    userAgent?: string,
-    ip?: string,
-  ): Promise<{
-    accessToken?: string;
-    user?: User;
-    requiresVerification?: boolean;
-    requires2FA?: boolean;
-    userId?: string;
-    email?: string;
-  }> {
+    encryptedPassword: string,
+    context: SessionContext,
+  ): Promise<AuthResult> {
+    const { deviceId } = context;
+    // An undecryptable password is answered exactly like a wrong one.
+    const password = this.cryptoService.decryptPassword(encryptedPassword);
     const user = await this.usersService.findByEmailOrUsername(email);
-    if (!user) {
-      throw new UnauthorizedException('❌ Invalid email/username or password');
+    if (!user || !password) {
+      await PasswordHash.verifyDummy(password || '');
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_CREDENTIALS);
     }
 
-    const isMatch = CryptoUtil.verifyPassword(password, user.passwordHash);
-    if (!isMatch) {
-      throw new UnauthorizedException('❌ Invalid email/username or password');
+    const check = await PasswordHash.verify(password, user.passwordHash);
+    if (!check.valid) {
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_CREDENTIALS);
+    }
+    if (check.needsRehash) {
+      // Upgrade legacy SHA-256 (or outdated Argon2) hashes on a correct login.
+      user.passwordHash = await PasswordHash.hash(password);
+      await this.usersService.updatePasswordHash(user.id, user.passwordHash);
     }
 
     // 1) Verify account verification state
@@ -88,8 +102,9 @@ export class AuthService {
       if (isExpired) {
         // Delete user
         await this.usersService.deleteUser(user.id);
-        throw new UnauthorizedException(
-          '❌ Account verification expired. The unverified account has been removed. Please sign up again.',
+        throw CustomExceptionFactory.create(
+          ErrorCodes.VERIFICATION_EXPIRED,
+          'Account verification expired. The unverified account has been removed. Please sign up again.',
         );
       }
 
@@ -148,46 +163,22 @@ export class AuthService {
     }
 
     // Normal successful login
-    if (deviceId) {
-      await this.usersService.registerLoggedInDevice(user.id, {
-        deviceId,
-        userAgent: userAgent || 'Unknown',
-        ip: ip || 'Unknown',
-      });
-    }
-    const payload = { sub: user.id, email: user.email, deviceId };
-    const accessToken = this.jwtService.sign(payload);
-
-    return {
-      accessToken,
-      user,
-    };
+    return this.startSession(user, context);
   }
 
   async verifyEmail(
     email: string,
     otp: string,
-    deviceId?: string,
-    userAgent?: string,
-    ip?: string,
-  ): Promise<{ accessToken: string; user: User }> {
+    context: SessionContext,
+  ): Promise<AuthResult> {
     const user = await this.usersService.findByEmail(email);
     if (!user) {
-      throw new NotFoundException('❌ User not found');
+      throw CustomExceptionFactory.create(ErrorCodes.USER_NOT_FOUND);
     }
 
     if (user.isVerified) {
       // Already verified, just log them in
-      if (deviceId) {
-        await this.usersService.registerLoggedInDevice(user.id, {
-          deviceId,
-          userAgent: userAgent || 'Unknown',
-          ip: ip || 'Unknown',
-        });
-      }
-      const payload = { sub: user.id, email: user.email, deviceId };
-      const accessToken = this.jwtService.sign(payload);
-      return { accessToken, user };
+      return this.startSession(user, context);
     }
 
     // Check expiry
@@ -195,44 +186,25 @@ export class AuthService {
     if (!storedOtp) {
       // Delete user
       await this.usersService.deleteUser(user.id);
-      throw new BadRequestException(
-        '❌ Verification code expired. Account has been deleted. Please register again.',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.VERIFICATION_EXPIRED);
     }
 
     if (storedOtp !== otp) {
-      throw new BadRequestException('❌ Invalid verification code');
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_VERIFICATION_CODE);
     }
 
     const verifiedUser = await this.usersService.verifyUserEmail(user.id);
-    if (deviceId) {
-      await this.usersService.registerLoggedInDevice(verifiedUser.id, {
-        deviceId,
-        userAgent: userAgent || 'Unknown',
-        ip: ip || 'Unknown',
-      });
-    }
-    const payload = {
-      sub: verifiedUser.id,
-      email: verifiedUser.email,
-      deviceId,
-    };
-    const accessToken = this.jwtService.sign(payload);
-
-    return {
-      accessToken,
-      user: verifiedUser,
-    };
+    return this.startSession(verifiedUser, context);
   }
 
   async resendVerification(email: string): Promise<{ success: boolean }> {
     const user = await this.usersService.findByEmail(email);
     if (!user) {
-      throw new NotFoundException('❌ User not found');
+      throw CustomExceptionFactory.create(ErrorCodes.USER_NOT_FOUND);
     }
 
     if (user.isVerified) {
-      throw new BadRequestException('❌ Email is already verified');
+      throw CustomExceptionFactory.create(ErrorCodes.EMAIL_ALREADY_VERIFIED);
     }
 
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
@@ -253,26 +225,23 @@ export class AuthService {
   async verify2Fa(
     userId: string,
     otp: string,
-    deviceId?: string,
-    rememberDevice?: boolean,
-    userAgent?: string,
-    ip?: string,
-  ): Promise<{ accessToken: string; user: User }> {
+    rememberDevice: boolean | undefined,
+    context: SessionContext,
+  ): Promise<AuthResult> {
+    const { deviceId } = context;
     const user = await this.usersService.findById(userId);
     if (!user) {
-      throw new NotFoundException('❌ User not found');
+      throw CustomExceptionFactory.create(ErrorCodes.USER_NOT_FOUND);
     }
 
     // Check expiry
     const storedOtp = await this.usersService.getTwoFactorOtp(user.id);
     if (!storedOtp) {
-      throw new BadRequestException(
-        '❌ 2FA code expired. Please log in again.',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.TWO_FACTOR_CODE_EXPIRED);
     }
 
     if (storedOtp !== otp) {
-      throw new BadRequestException('❌ Invalid 2FA code');
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_TWO_FACTOR_CODE);
     }
 
     // Clear OTP
@@ -287,21 +256,7 @@ export class AuthService {
       );
     }
 
-    if (deviceId) {
-      updatedUser = await this.usersService.registerLoggedInDevice(user.id, {
-        deviceId,
-        userAgent: userAgent || 'Unknown',
-        ip: ip || 'Unknown',
-      });
-    }
-
-    const payload = { sub: updatedUser.id, email: updatedUser.email, deviceId };
-    const accessToken = this.jwtService.sign(payload);
-
-    return {
-      accessToken,
-      user: updatedUser,
-    };
+    return this.startSession(updatedUser, context);
   }
 
   async forgotPassword(email: string): Promise<{ success: boolean }> {
@@ -331,40 +286,280 @@ export class AuthService {
 
   async resetPassword(
     token: string,
-    password: string,
+    encryptedPassword: string,
   ): Promise<{ success: boolean }> {
+    const password = this.cryptoService.requirePassword(encryptedPassword);
     const user = await this.usersService.findByResetToken(token);
     if (!user) {
-      throw new BadRequestException('❌ Invalid or expired reset link');
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_RESET_LINK);
     }
 
     const isExpired =
       !user.resetPasswordExpiresAt ||
       new Date() > new Date(user.resetPasswordExpiresAt);
     if (isExpired) {
-      throw new BadRequestException(
-        '❌ Reset link has expired. Please request a new one.',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.RESET_LINK_EXPIRED);
     }
 
-    const passwordHash = CryptoUtil.hashPassword(password);
+    const passwordHash = await PasswordHash.hash(password);
     await this.usersService.resetUserPassword(user.id, passwordHash);
 
     return { success: true };
   }
 
-  async validateToken(
-    token: string,
-  ): Promise<{ userId: string; email: string; deviceId?: string }> {
+  async validateToken(token: string): Promise<AuthenticatedUser> {
+    let payload: AuthJwtPayload;
     try {
-      const payload = await this.jwtService.verifyAsync(token);
-      return {
-        userId: payload.sub,
-        email: payload.email,
-        deviceId: payload.deviceId,
-      };
+      payload = await this.jwtService.verifyAsync<AuthJwtPayload>(token);
     } catch {
-      throw new UnauthorizedException('❌ Invalid or expired token');
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_ACCESS_TOKEN);
+    }
+    if (payload.tokenType !== AUTH_TOKEN_TYPE.ACCESS) {
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_ACCESS_TOKEN);
+    }
+    return {
+      userId: payload.sub,
+      email: payload.email,
+      deviceId: payload.deviceId,
+    };
+  }
+
+  /**
+   * Exchanges a refresh token for a new session. Refresh tokens are single
+   * use: a rotated token presented again (outside a short grace window for
+   * parallel tabs) revokes the whole device session.
+   */
+  async refresh(refreshToken: string | undefined): Promise<SessionTokens> {
+    const payload = refreshToken ? this.verifyRefreshToken(refreshToken) : null;
+    if (!refreshToken || !payload) {
+      throw CustomExceptionFactory.create(ErrorCodes.SESSION_EXPIRED);
+    }
+
+    const user = await this.usersService
+      .findById(payload.sub)
+      .catch(() => null);
+    if (!user || !this.hasDevice(user, payload.deviceId)) {
+      await this.sessionService.revoke(payload.sub, payload.deviceId);
+      throw CustomExceptionFactory.create(ErrorCodes.SESSION_REVOKED);
+    }
+
+    // Rotation never extends a session: the new refresh token expires when
+    // the one from login would have, and keeps its "Keep me signed in" choice.
+    const keepMeSignedIn = payload.keepMeSignedIn === true;
+    const sessionRemaining = this.secondsUntil(payload.exp);
+    const next = this.signRefreshToken(
+      user,
+      payload.deviceId,
+      keepMeSignedIn,
+      sessionRemaining,
+    );
+    const rotation = await this.sessionService.rotate(
+      user.id,
+      payload.deviceId,
+      refreshToken,
+      next.token,
+      next.expiresIn,
+    );
+
+    if (rotation === REFRESH_ROTATION.REUSED) {
+      await this.sessionService.revoke(user.id, payload.deviceId);
+      throw CustomExceptionFactory.create(ErrorCodes.SESSION_REVOKED);
+    }
+    if (rotation === REFRESH_ROTATION.MISSING) {
+      throw CustomExceptionFactory.create(ErrorCodes.SESSION_EXPIRED);
+    }
+
+    const access = this.signAccessToken(
+      user,
+      payload.deviceId,
+      sessionRemaining,
+    );
+    if (rotation === REFRESH_ROTATION.GRACE) {
+      // Another tab already rotated; the browser holds the new refresh cookie.
+      return {
+        persistent: keepMeSignedIn,
+        accessToken: access.token,
+        accessTokenExpiresIn: access.expiresIn,
+      };
+    }
+    return {
+      persistent: keepMeSignedIn,
+      accessToken: access.token,
+      accessTokenExpiresIn: access.expiresIn,
+      refreshToken: next.token,
+      refreshTokenExpiresIn: next.expiresIn,
+    };
+  }
+
+  /**
+   * Ends the device session named by either cookie (expired tokens are fine)
+   * and returns it so callers can also drop its sockets.
+   */
+  async logout(
+    accessToken?: string,
+    refreshToken?: string,
+  ): Promise<{ userId: string; deviceId: string } | null> {
+    const session =
+      this.decodeIgnoringExpiry(accessToken, this.config.jwtSecret) ||
+      this.decodeIgnoringExpiry(refreshToken, this.config.refreshSecret);
+    if (!session?.sub || !session.deviceId) {
+      return null;
+    }
+    await this.sessionService.revoke(session.sub, session.deviceId);
+    await this.usersService
+      .logoutDevice(session.sub, session.deviceId)
+      .catch(() => undefined);
+    return { userId: session.sub, deviceId: session.deviceId };
+  }
+
+  /**
+   * Registers the device and issues an access + refresh token pair. The
+   * refresh token's lifetime is the session length: long with "Keep me
+   * signed in", short-term otherwise.
+   */
+  private async startSession(
+    user: User,
+    { deviceId, userAgent, ip, keepMeSignedIn }: SessionContext,
+  ): Promise<AuthResult> {
+    const sessionDeviceId = deviceId || crypto.randomUUID();
+    const registered = await this.usersService.registerLoggedInDevice(user.id, {
+      deviceId: sessionDeviceId,
+      userAgent: userAgent || 'Unknown',
+      ip: ip || 'Unknown',
+    });
+
+    const refresh = this.signRefreshToken(
+      user,
+      sessionDeviceId,
+      keepMeSignedIn,
+    );
+    const access = this.signAccessToken(
+      user,
+      sessionDeviceId,
+      refresh.expiresIn,
+    );
+    await this.sessionService.create(
+      user.id,
+      sessionDeviceId,
+      refresh.token,
+      refresh.expiresIn,
+    );
+
+    return {
+      user: registered,
+      session: {
+        persistent: keepMeSignedIn,
+        accessToken: access.token,
+        accessTokenExpiresIn: access.expiresIn,
+        refreshToken: refresh.token,
+        refreshTokenExpiresIn: refresh.expiresIn,
+      },
+    };
+  }
+
+  /**
+   * Short-lived access token (JWT_ACCESS_EXPIRATION), never outliving the
+   * session it belongs to.
+   */
+  private signAccessToken(
+    user: User,
+    deviceId: string,
+    sessionRemainingSeconds: number,
+  ): { token: string; expiresIn: number } {
+    const payload = {
+      sub: user.id,
+      email: user.email,
+      deviceId,
+      tokenType: AUTH_TOKEN_TYPE.ACCESS,
+    };
+    let token = this.jwtService.sign(payload);
+    if (this.secondsUntilExpiry(token) > sessionRemainingSeconds) {
+      token = this.jwtService.sign(payload, {
+        expiresIn: sessionRemainingSeconds,
+      });
+    }
+    return { token, expiresIn: this.secondsUntilExpiry(token) };
+  }
+
+  /**
+   * At login the lifetime comes from the "Keep me signed in" choice; on
+   * rotation the caller passes the time left so the session end is fixed.
+   */
+  private signRefreshToken(
+    user: User,
+    deviceId: string,
+    keepMeSignedIn: boolean,
+    expiresInSeconds?: number,
+  ): { token: string; expiresIn: number } {
+    const lifetime =
+      expiresInSeconds ??
+      (keepMeSignedIn
+        ? this.config.refreshExpiration
+        : this.config.refreshExpirationShortTerm);
+    const token = this.jwtService.sign(
+      {
+        sub: user.id,
+        email: user.email,
+        deviceId,
+        tokenType: AUTH_TOKEN_TYPE.REFRESH,
+        keepMeSignedIn,
+      },
+      {
+        secret: this.config.refreshSecret,
+        expiresIn: lifetime as any,
+        jwtid: crypto.randomUUID(),
+      },
+    );
+    return { token, expiresIn: this.secondsUntilExpiry(token) };
+  }
+
+  private verifyRefreshToken(token: string): AuthJwtPayload | null {
+    try {
+      const payload = this.jwtService.verify<AuthJwtPayload>(token, {
+        secret: this.config.refreshSecret,
+      });
+      return payload.tokenType === AUTH_TOKEN_TYPE.REFRESH && payload.deviceId
+        ? payload
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private decodeIgnoringExpiry(
+    token: string | undefined,
+    secret: string,
+  ): AuthJwtPayload | null {
+    if (!token) {
+      return null;
+    }
+    try {
+      return this.jwtService.verify<AuthJwtPayload>(token, {
+        secret,
+        ignoreExpiration: true,
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  private secondsUntilExpiry(token: string): number {
+    const { exp } = this.jwtService.decode(token) as { exp: number };
+    return this.secondsUntil(exp);
+  }
+
+  private secondsUntil(exp: number): number {
+    return Math.max(exp - Math.floor(Date.now() / 1000), 1);
+  }
+
+  private hasDevice(user: User, deviceId: string): boolean {
+    try {
+      const devices = JSON.parse(user.loggedInDevices || '[]');
+      return (
+        Array.isArray(devices) && devices.some((d) => d.deviceId === deviceId)
+      );
+    } catch {
+      return false;
     }
   }
 
@@ -373,13 +568,11 @@ export class AuthService {
     reqDeviceId?: string,
     userAgent?: string,
     ip?: string,
-  ): Promise<{ userId: string; email: string; deviceId?: string }> {
+  ): Promise<AuthenticatedUser> {
     const payload = await this.validateToken(token);
 
     if (!payload.deviceId) {
-      throw new UnauthorizedException(
-        '❌ Session token is missing device identification. Please log in again.',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_ACCESS_TOKEN);
     }
 
     const user = await this.usersService.findById(payload.userId);
@@ -398,9 +591,7 @@ export class AuthService {
 
     const deviceExists = devices.some((d) => d.deviceId === payload.deviceId);
     if (!deviceExists) {
-      throw new UnauthorizedException(
-        '❌ Device session has been logged out/revoked',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.SESSION_REVOKED);
     }
 
     // Update last active time and IP/UA for token's device session

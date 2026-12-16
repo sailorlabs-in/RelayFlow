@@ -4,14 +4,19 @@ import { BullBoardModule } from '@bull-board/nestjs';
 import { ExpressAdapter } from '@bull-board/express';
 import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 import { QueueNames, DEFAULT_QUEUE_JOB_OPTIONS } from '@chat-app/queues';
-import * as jwt from 'jsonwebtoken';
+import type { NextFunction, Request, Response } from 'express';
 
-import { ConfigModule } from '@chat-app/config';
 import { ConfigService } from '@nestjs/config';
+
+import { AuthModule } from '../auth/auth.module';
+import { AuthCookieService } from '../auth/services/auth-cookie.service';
+import { AuthService } from '../auth/services/auth.service';
+import { UsersService } from '../users/services/users.service';
+import { UsersModule } from '../users/users.module';
 
 /**
  * Registers the BullMQ queues and mounts the Bull Board dashboard at
- * /admin/queues (basic auth or an admin JWT).
+ * /admin/queues (basic auth, or a signed-in platform admin's session cookie).
  */
 @Module({
   imports: [
@@ -30,32 +35,51 @@ import { ConfigService } from '@nestjs/config';
       },
     ),
     BullBoardModule.forRootAsync({
-      imports: [ConfigModule],
-      useFactory: (configService: ConfigService) => {
+      imports: [AuthModule, UsersModule],
+      inject: [ConfigService, AuthService, AuthCookieService, UsersService],
+      useFactory: (
+        configService: ConfigService,
+        authService: AuthService,
+        cookieService: AuthCookieService,
+        usersService: UsersService,
+      ) => {
         const expectedUser =
-          configService.get<string>('ADMIN_USERNAME') ||
-          configService.get<string>('ADMIN_DOCS_USERNAME') ||
           configService.get<string>('BULL_BOARD_USERNAME') ||
+          configService.get<string>('ADMIN_USERNAME') ||
           'admin';
         const expectedPass =
-          configService.get<string>('ADMIN_PASSWORD') ||
-          configService.get<string>('ADMIN_DOCS_PASSWORD') ||
           configService.get<string>('BULL_BOARD_PASSWORD') ||
+          configService.get<string>('ADMIN_PASSWORD') ||
           'admin';
-        const jwtSecret =
-          configService.get<string>('auth.jwtSecret') ||
-          configService.get<string>('JWT_SECRET') ||
-          'relayflow-super-secret-key-12345';
+
+        const isPlatformAdminSession = async (
+          req: Request,
+        ): Promise<boolean> => {
+          const token = cookieService.getAccessToken(req);
+          if (!token) {
+            return false;
+          }
+          try {
+            const session = await authService.validateTokenAndSession(token);
+            const user = await usersService.findById(session.userId);
+            return user?.role === 'admin';
+          } catch {
+            return false;
+          }
+        };
 
         return {
           route: '/admin/queues',
           adapter: ExpressAdapter,
-          middleware: (req: any, res: any, next: any) => {
+          middleware: async (
+            req: Request,
+            res: Response,
+            next: NextFunction,
+          ) => {
             const authHeader = req.headers['authorization'];
             if (authHeader && authHeader.startsWith('Basic ')) {
-              const base64Credentials = authHeader.split(' ')[1];
               const credentials = Buffer.from(
-                base64Credentials,
+                authHeader.split(' ')[1],
                 'base64',
               ).toString('utf-8');
               const [username, password] = credentials.split(':');
@@ -64,20 +88,9 @@ import { ConfigService } from '@nestjs/config';
               }
             }
 
-            const token =
-              (authHeader && authHeader.startsWith('Bearer ')
-                ? authHeader.split(' ')[1]
-                : null) || req.query?.token;
-
-            if (token) {
-              try {
-                const decoded: any = jwt.verify(token, jwtSecret);
-                if (decoded && (decoded.role === 'admin' || decoded.userId)) {
-                  return next();
-                }
-              } catch {
-                // Fall through to basic auth challenge
-              }
+            // A signed-in platform admin can open the dashboard directly.
+            if (await isPlatformAdminSession(req)) {
+              return next();
             }
 
             res.setHeader(
@@ -88,7 +101,6 @@ import { ConfigService } from '@nestjs/config';
           },
         };
       },
-      inject: [ConfigService],
     }),
     BullBoardModule.forFeature(
       {

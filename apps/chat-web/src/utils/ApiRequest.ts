@@ -3,10 +3,37 @@ import axios from 'axios';
 
 import { API_URL } from '@/constants/config';
 import { store } from '@/store';
-import { logoutUser } from '@/store/slices/authSlice';
+import { sessionEnded } from '@/store/slices/authSlice';
 import { getOrCreateDeviceToken } from './deviceToken';
 
 const activeControllers = new Map<string, AbortController>();
+
+export type RefreshOutcome = 'ok' | 'unauthorized' | 'error';
+
+let refreshInFlight: Promise<RefreshOutcome> | null = null;
+
+/**
+ * Rotates the session cookies via POST /auth/refresh. Concurrent callers share
+ * one request, because refresh tokens are single use. 'unauthorized' means the
+ * session is gone; 'error' means the server could not be reached.
+ */
+export function refreshSession(): Promise<RefreshOutcome> {
+  if (!refreshInFlight) {
+    refreshInFlight = axios
+      .post(`${API_URL}/auth/refresh`, {}, { withCredentials: true })
+      .then((): RefreshOutcome => 'ok')
+      .catch(
+        (error): RefreshOutcome =>
+          error?.response?.status === 401 ? 'unauthorized' : 'error',
+      )
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+}
+
+const isAuthEndpoint = (url: string): boolean => /\/auth\//.test(url);
 
 const ApiRequest = async (
   url: string,
@@ -14,6 +41,7 @@ const ApiRequest = async (
   data: any = {},
   isUseAccessToken = true,
   signal?: AbortSignal,
+  isRetry = false,
 ): Promise<any> => {
   const reqKey = `${method.toUpperCase()}:${url}`;
 
@@ -30,16 +58,6 @@ const ApiRequest = async (
     requestSignal = signal || controller.signal;
   }
 
-  // Retrieve auth token from state or localStorage
-  let token: string | null = null;
-  if (isUseAccessToken) {
-    const state = store.getState() as { auth: { accessToken: string | null } };
-    token = state.auth?.accessToken;
-    if (!token && typeof window !== 'undefined') {
-      token = localStorage.getItem('chat_token');
-    }
-  }
-
   const deviceId =
     typeof window !== 'undefined' ? getOrCreateDeviceToken() : null;
 
@@ -52,9 +70,10 @@ const ApiRequest = async (
     data: method.toLowerCase() === 'get' ? undefined : data,
     params: method.toLowerCase() === 'get' ? data : undefined,
     headers: {
-      Authorization: token ? `Bearer ${token}` : undefined,
       'x-device-id': deviceId || undefined,
     },
+    // The session lives in httpOnly cookies set by the gateway.
+    withCredentials: true,
     responseType: 'json',
     signal: requestSignal,
   };
@@ -80,9 +99,22 @@ const ApiRequest = async (
       throw new Error('Request cancelled');
     }
 
-    // Global response interceptor logic for 401 Unauthorized errors
-    if (error.response?.status === 401 && isUseAccessToken) {
-      store.dispatch(logoutUser());
+    // Expired access cookie: refresh the session once, then retry.
+    if (
+      error.response?.status === 401 &&
+      isUseAccessToken &&
+      !isRetry &&
+      !isAuthEndpoint(url)
+    ) {
+      const outcome = await refreshSession();
+      if (outcome === 'ok') {
+        return ApiRequest(url, method, data, isUseAccessToken, signal, true);
+      }
+      if (outcome === 'unauthorized') {
+        store.dispatch(sessionEnded());
+      }
+    } else if (error.response?.status === 401 && isUseAccessToken) {
+      store.dispatch(sessionEnded());
     }
 
     throw error;

@@ -1,4 +1,5 @@
 import { User, UpdateNote } from '@chat-app/database';
+import { ErrorCodes } from '@chat-app/shared-constants';
 import {
   Controller,
   Get,
@@ -10,9 +11,6 @@ import {
   Post,
   Delete,
   Logger,
-  NotFoundException,
-  InternalServerErrorException,
-  BadRequestException,
   Req,
 } from '@nestjs/common';
 import {
@@ -21,7 +19,7 @@ import {
   ApiResponse,
   ApiQuery,
   ApiParam,
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiBody,
 } from '@nestjs/swagger';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -30,9 +28,12 @@ import { QueueNames } from '@chat-app/queues';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, MoreThan, Not } from 'typeorm';
 
+import { CustomExceptionFactory } from '../../common/exceptions/custom-exception.factory';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 
+import { AuthSessionService } from '../../auth/services/auth-session.service';
+import { CryptoService } from '../../crypto/services/crypto.service';
 import { UsersService } from '../../users/services/users.service';
 import { FriendSearchResponseDto } from '../dtos/response/friend-search-response.dto';
 import { RealtimeGateway } from '../../realtime/gateways/realtime.gateway';
@@ -44,6 +45,8 @@ export class UsersController {
 
   constructor(
     private readonly usersService: UsersService,
+    private readonly sessionService: AuthSessionService,
+    private readonly cryptoService: CryptoService,
     private readonly realtimeGateway: RealtimeGateway,
     @InjectQueue(QueueNames.NOTIFICATIONS)
     private readonly notificationsQueue: Queue,
@@ -71,7 +74,7 @@ export class UsersController {
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Get current authenticated user profile' })
   @ApiResponse({
     status: 200,
@@ -84,7 +87,7 @@ export class UsersController {
 
   @Get('check-username')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Check if a username is available' })
   @ApiQuery({
     name: 'username',
@@ -104,7 +107,7 @@ export class UsersController {
 
   @Patch('profile')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Update user profile settings' })
   @ApiBody({
     schema: {
@@ -112,7 +115,11 @@ export class UsersController {
       properties: {
         displayName: { type: 'string', example: 'Umang' },
         username: { type: 'string', example: 'umang' },
-        password: { type: 'string', example: 'newsecurepassword123' },
+        password: {
+          type: 'string',
+          description:
+            'New password as RSA-OAEP (SHA-256) ciphertext, base64 (see GET /api/crypto/public-key)',
+        },
         themeMode: { type: 'string', example: 'dark' },
         themeSchema: { type: 'string', example: 'emerald' },
         timeFormat: { type: 'string', example: '12h' },
@@ -196,9 +203,13 @@ export class UsersController {
       retentionMessageDays?: number;
     },
   ): Promise<User> {
+    // A new password arrives RSA-encrypted, like on login and sign-up.
+    const password = body.password
+      ? this.cryptoService.requirePassword(body.password)
+      : undefined;
     const updatedUser = await this.usersService.updateProfile(
       currentUser.userId,
-      body,
+      { ...body, password },
     );
 
     // Broadcast update to all other devices/sessions owned by this user
@@ -240,7 +251,7 @@ export class UsersController {
 
   @Get('search-friend')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({
     summary: 'Search for email or username match to add as a friend',
   })
@@ -276,7 +287,7 @@ export class UsersController {
 
   @Post('friends/request')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Send a friend request by email or username' })
   @ApiBody({
     schema: {
@@ -367,7 +378,7 @@ export class UsersController {
 
   @Get('friends/requests')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'List all pending friend requests' })
   async getPendingRequests(@CurrentUser() currentUser: { userId: string }) {
     return this.usersService.getPendingRequests(currentUser.userId);
@@ -375,7 +386,7 @@ export class UsersController {
 
   @Post('friends/requests/:id/accept')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Accept a friend request' })
   @ApiParam({ name: 'id', description: 'Friend request ID' })
   async acceptFriendRequest(
@@ -399,7 +410,7 @@ export class UsersController {
 
   @Post('friends/requests/:id/decline')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Decline a friend request' })
   @ApiParam({ name: 'id', description: 'Friend request ID' })
   async declineFriendRequest(
@@ -423,7 +434,7 @@ export class UsersController {
 
   @Get('friends')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Get accepted friends list' })
   async getFriends(@CurrentUser() currentUser: { userId: string }) {
     return this.usersService.listFriends(currentUser.userId);
@@ -431,7 +442,7 @@ export class UsersController {
 
   @Delete('friends/:friendId')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Remove a friend' })
   @ApiParam({ name: 'friendId', description: 'Friend User ID' })
   async removeFriend(
@@ -452,7 +463,7 @@ export class UsersController {
 
   @Get('devices')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Get list of logged-in devices' })
   async getDevices(
     @CurrentUser() currentUser: { userId: string },
@@ -471,7 +482,7 @@ export class UsersController {
 
   @Post('devices/register')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Register or refresh an active device session' })
   async registerDevice(
     @CurrentUser() currentUser: { userId: string },
@@ -479,7 +490,10 @@ export class UsersController {
     @Req() req: any,
   ): Promise<any> {
     if (!deviceId) {
-      throw new BadRequestException('Device ID / Token is required');
+      throw CustomExceptionFactory.create(
+        ErrorCodes.FIELD_REQUIRED,
+        'Device ID / Token is required',
+      );
     }
     const userAgent = req.headers['user-agent'] || 'Unknown Device';
     const ip =
@@ -500,20 +514,21 @@ export class UsersController {
 
   @Post('devices/:deviceId/logout')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Log out from a specific device' })
   async logoutDevice(
     @CurrentUser() currentUser: { userId: string },
     @Param('deviceId') deviceId: string,
   ): Promise<any> {
     await this.usersService.logoutDevice(currentUser.userId, deviceId);
+    await this.sessionService.revoke(currentUser.userId, deviceId);
     await this.realtimeGateway.disconnectDevice(currentUser.userId, deviceId);
     return { success: true };
   }
 
   @Patch('devices/:deviceId/notification')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({
     summary: 'Toggle notification settings for a specific device',
   })
@@ -532,7 +547,7 @@ export class UsersController {
 
   @Post('devices/:deviceId/test-notification')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @ApiOperation({
     summary: 'Send a test push notification to a specific device',
   })
@@ -568,9 +583,7 @@ export class UsersController {
         `Failed to queue test notification for user ${currentUser.userId} device ${deviceId}: ${error?.message || error}`,
         error?.stack || error,
       );
-      throw new InternalServerErrorException(
-        error?.message || 'Failed to queue test notification.',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.NOTIFICATION_QUEUE_FAILED);
     }
   }
 
@@ -649,7 +662,7 @@ export class UsersController {
   ) {
     const note = await this.updateNoteRepo.findOne({ where: { id: noteId } });
     if (!note) {
-      throw new NotFoundException('Update note not found');
+      throw CustomExceptionFactory.create(ErrorCodes.UPDATE_NOTE_NOT_FOUND);
     }
 
     console.log('MARKING SEEN: user =', currentUser.userId, 'note =', noteId);

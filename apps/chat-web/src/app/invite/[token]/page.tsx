@@ -20,7 +20,7 @@ function InvitePageContent() {
   const token = params.token as string;
   const dispatch = useAppDispatch();
 
-  const { accessToken } = useAppSelector((s) => s.auth);
+  const { isAuthenticated } = useAppSelector((s) => s.auth);
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +35,7 @@ function InvitePageContent() {
   useEffect(() => {
     dispatch(restoreSession());
     const token =
-      typeof window !== 'undefined' ? localStorage.getItem('chat_token') : null;
+      typeof window !== 'undefined' ? localStorage.getItem('chat_user') : null;
     if (token) {
       dispatch(fetchCurrentUser());
     }
@@ -43,7 +43,7 @@ function InvitePageContent() {
 
   // Load invite details if logged in
   useEffect(() => {
-    if (!accessToken) {
+    if (!isAuthenticated) {
       setIsLoading(false);
       return;
     }
@@ -62,10 +62,10 @@ function InvitePageContent() {
     };
 
     loadInviteDetails();
-  }, [accessToken, token]);
+  }, [isAuthenticated, token]);
 
   const handleJoin = async () => {
-    if (!accessToken || !groupDetails) {
+    if (!isAuthenticated || !groupDetails) {
       return;
     }
     setIsJoining(true);
@@ -85,7 +85,7 @@ function InvitePageContent() {
     }
   };
 
-  if (!accessToken) {
+  if (!isAuthenticated) {
     return <AuthGate />;
   }
 

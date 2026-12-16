@@ -1,13 +1,8 @@
 import { ConversationType, GroupMemberRole } from '@chat-app/database';
 import { RedisService } from '@chat-app/redis';
-import {
-  Logger,
-  ForbiddenException,
-  NotFoundException,
-  BadRequestException,
-  UseGuards,
-  OnModuleInit,
-} from '@nestjs/common';
+import { ErrorCodes } from '@chat-app/shared-constants';
+import { Logger, UseGuards, OnModuleInit } from '@nestjs/common';
+import { CustomExceptionFactory } from '../../common/exceptions/custom-exception.factory';
 import { RateLimitGuard } from '../guards/rate-limit.guard';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -20,10 +15,13 @@ import {
   ConnectedSocket,
   type OnGatewayConnection,
   type OnGatewayDisconnect,
+  type OnGatewayInit,
 } from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
+import { Namespace, Server, Socket } from 'socket.io';
 
+import { AuthCookieService } from '../../auth/services/auth-cookie.service';
 import { AuthService } from '../../auth/services/auth.service';
+import { corsOrigin } from '../../common/utils/cors.util';
 import { ChatService } from '../../chat/services/chat.service';
 import { UsersService } from '../../users/services/users.service';
 import { GroupsService } from '../../groups/services/groups.service';
@@ -61,11 +59,15 @@ function isUserMentioned(content: string, user: any): boolean {
 }
 
 @WebSocketGateway({
-  cors: { origin: '*' },
+  cors: { origin: corsOrigin, credentials: true },
   namespace: 'chat',
 })
 export class RealtimeGateway
-  implements OnGatewayConnection, OnGatewayDisconnect, OnModuleInit
+  implements
+    OnGatewayInit,
+    OnGatewayConnection,
+    OnGatewayDisconnect,
+    OnModuleInit
 {
   private readonly logger = new Logger(RealtimeGateway.name);
 
@@ -74,6 +76,7 @@ export class RealtimeGateway
 
   constructor(
     private readonly authService: AuthService,
+    private readonly cookieService: AuthCookieService,
     private readonly chatService: ChatService,
     private readonly redisService: RedisService,
     private readonly usersService: UsersService,
@@ -157,36 +160,41 @@ export class RealtimeGateway
     }
   }
 
+  /**
+   * Authenticates every handshake from the signed access-token cookie before
+   * the connection is accepted, so clients get a connect_error they can act
+   * on (refresh the session, then retry).
+   */
+  afterInit(server: Namespace): void {
+    server.use(async (socket, next) => {
+      const token = this.cookieService.getAccessTokenFromHeader(
+        socket.handshake.headers.cookie,
+      );
+      if (!token) {
+        next(new Error('unauthorized'));
+        return;
+      }
+      try {
+        socket.data.auth = await this.authService.validateTokenAndSession(
+          token,
+          undefined,
+          socket.handshake.headers['user-agent'] as string,
+          socket.handshake.address,
+        );
+        next();
+      } catch {
+        next(new Error('unauthorized'));
+      }
+    });
+  }
+
   async handleConnection(socket: Socket): Promise<void> {
     try {
-      let authHeader = socket.handshake.headers['authorization'];
-
-      // Fallback to auth token or query parameters for browser WebSocket handshake compatibilities
-      if (!authHeader) {
-        const tokenVal =
-          socket.handshake.auth?.token ||
-          socket.handshake.auth?.Authorization ||
-          socket.handshake.query?.token;
-        if (typeof tokenVal === 'string') {
-          authHeader = tokenVal;
-        }
-      }
-
-      if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        this.logger.warn(
-          `❌ Socket connection rejected: Missing authorization header`,
-        );
+      const payload = socket.data.auth;
+      if (!payload?.userId) {
         socket.disconnect(true);
         return;
       }
-
-      const token = authHeader.split(' ')[1];
-      const payload = await this.authService.validateTokenAndSession(
-        token,
-        undefined,
-        socket.handshake.headers['user-agent'] as string,
-        socket.handshake.address,
-      );
 
       // Bind connection identity
       socket.data.userId = payload.userId;
@@ -529,7 +537,7 @@ export class RealtimeGateway
 
     const conversation = await this.chatService.getConversation(targetConvoId);
     if (!conversation) {
-      throw new NotFoundException('Conversation not found');
+      throw CustomExceptionFactory.create(ErrorCodes.CONVERSATION_NOT_FOUND);
     }
 
     if (conversation.groupId) {
@@ -539,9 +547,7 @@ export class RealtimeGateway
         userId,
       );
       if (!hasAccess) {
-        throw new ForbiddenException(
-          '❌ You do not have permission to access this channel.',
-        );
+        throw CustomExceptionFactory.create(ErrorCodes.CHANNEL_ACCESS_DENIED);
       }
     }
 
@@ -703,7 +709,7 @@ export class RealtimeGateway
 
     const conversation = await this.chatService.getConversation(conversationId);
     if (!conversation) {
-      throw new NotFoundException('Conversation not found');
+      throw CustomExceptionFactory.create(ErrorCodes.CONVERSATION_NOT_FOUND);
     }
 
     if (conversation.groupId) {
@@ -713,9 +719,7 @@ export class RealtimeGateway
         userId,
       );
       if (!hasAccess) {
-        throw new ForbiddenException(
-          '❌ You do not have permission to access this channel.',
-        );
+        throw CustomExceptionFactory.create(ErrorCodes.CHANNEL_ACCESS_DENIED);
       }
 
       const canSend = await this.groupsService.hasPermission(
@@ -724,8 +728,9 @@ export class RealtimeGateway
         'send_messages',
       );
       if (!canSend) {
-        throw new ForbiddenException(
-          '❌ You do not have permission to send messages in this group.',
+        throw CustomExceptionFactory.create(
+          ErrorCodes.SEND_MESSAGES_FORBIDDEN,
+          'You do not have permission to send messages in this group.',
         );
       }
 
@@ -735,8 +740,9 @@ export class RealtimeGateway
         userId,
       );
       if (!canWriteChannel) {
-        throw new ForbiddenException(
-          '❌ You do not have permission to send messages in this channel.',
+        throw CustomExceptionFactory.create(
+          ErrorCodes.SEND_MESSAGES_FORBIDDEN,
+          'You do not have permission to send messages in this channel.',
         );
       }
 
@@ -747,8 +753,8 @@ export class RealtimeGateway
           'attach_files',
         );
         if (!canAttach) {
-          throw new ForbiddenException(
-            '❌ You do not have permission to attach files in this group.',
+          throw CustomExceptionFactory.create(
+            ErrorCodes.ATTACH_FILES_FORBIDDEN,
           );
         }
       }
@@ -765,8 +771,9 @@ export class RealtimeGateway
           recipient.userId,
         );
         if (!isFriend) {
-          throw new ForbiddenException(
-            '❌ You can only send DM messages to accepted friends.',
+          throw CustomExceptionFactory.create(
+            ErrorCodes.DM_FRIENDS_ONLY,
+            'You can only send DM messages to accepted friends.',
           );
         }
       }
@@ -1181,7 +1188,7 @@ export class RealtimeGateway
 
     const message = await this.chatService.getMessage(messageId);
     if (!message) {
-      throw new NotFoundException('Message not found');
+      throw CustomExceptionFactory.create(ErrorCodes.MESSAGE_NOT_FOUND);
     }
     if (message.senderId !== userId) {
       const convo = await this.chatService.getConversation(conversationId);
@@ -1192,19 +1199,20 @@ export class RealtimeGateway
           'delete_other_messages',
         );
         if (!canDeleteOthers) {
-          throw new ForbiddenException(
+          throw CustomExceptionFactory.create(
+            ErrorCodes.MESSAGE_DELETE_FORBIDDEN,
             "You do not have permission to delete someone else's message",
           );
         }
       } else {
-        throw new ForbiddenException(
-          "You cannot delete someone else's message",
+        throw CustomExceptionFactory.create(
+          ErrorCodes.MESSAGE_DELETE_FORBIDDEN,
         );
       }
     }
     if (message.conversationId !== conversationId) {
-      throw new BadRequestException(
-        'Message does not belong to this conversation',
+      throw CustomExceptionFactory.create(
+        ErrorCodes.MESSAGE_NOT_IN_CONVERSATION,
       );
     }
 
@@ -1234,19 +1242,19 @@ export class RealtimeGateway
     const { messageId, conversationId, content } = body;
 
     if (!content || !content.trim()) {
-      throw new BadRequestException('Message content cannot be empty');
+      throw CustomExceptionFactory.create(ErrorCodes.MESSAGE_EMPTY);
     }
 
     const message = await this.chatService.getMessage(messageId);
     if (!message) {
-      throw new NotFoundException('Message not found');
+      throw CustomExceptionFactory.create(ErrorCodes.MESSAGE_NOT_FOUND);
     }
     if (message.senderId !== userId) {
-      throw new ForbiddenException("You cannot edit someone else's message");
+      throw CustomExceptionFactory.create(ErrorCodes.MESSAGE_EDIT_FORBIDDEN);
     }
     if (message.conversationId !== conversationId) {
-      throw new BadRequestException(
-        'Message does not belong to this conversation',
+      throw CustomExceptionFactory.create(
+        ErrorCodes.MESSAGE_NOT_IN_CONVERSATION,
       );
     }
 
@@ -1278,17 +1286,17 @@ export class RealtimeGateway
     const { messageId, conversationId, emoji } = body;
 
     if (!emoji) {
-      throw new BadRequestException('Emoji cannot be empty');
+      throw CustomExceptionFactory.create(ErrorCodes.EMOJI_REQUIRED);
     }
 
     const message = await this.chatService.getMessage(messageId);
     if (!message) {
-      throw new NotFoundException('Message not found');
+      throw CustomExceptionFactory.create(ErrorCodes.MESSAGE_NOT_FOUND);
     }
 
     if (message.conversationId !== conversationId) {
-      throw new BadRequestException(
-        'Message does not belong to this conversation',
+      throw CustomExceptionFactory.create(
+        ErrorCodes.MESSAGE_NOT_IN_CONVERSATION,
       );
     }
 
@@ -1711,23 +1719,24 @@ export class RealtimeGateway
       );
 
       if (targetUserId === requesterId) {
-        throw new BadRequestException('You cannot force disconnect yourself.');
+        throw CustomExceptionFactory.create(ErrorCodes.CANNOT_DISCONNECT_SELF);
       }
 
       const group = await this.groupsService.getGroup(groupId);
       if (!group) {
-        throw new NotFoundException('Group not found');
+        throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
       }
 
       const members = await this.groupsService.getGroupMembers(groupId);
       const member = members.find((x) => x.userId === requesterId);
       if (!member) {
-        throw new ForbiddenException('You are not a member of this group');
+        throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
       }
 
       const targetMember = members.find((x) => x.userId === targetUserId);
       if (!targetMember) {
-        throw new NotFoundException(
+        throw CustomExceptionFactory.create(
+          ErrorCodes.GROUP_MEMBER_NOT_FOUND,
           'Target user is not a member of this group',
         );
       }
@@ -1746,8 +1755,9 @@ export class RealtimeGateway
       );
 
       if (!isOwner && !isAdmin && !hasManageRoles && !hasManageGroup) {
-        throw new ForbiddenException(
-          '❌ You do not have permission to disconnect users from voice channels.',
+        throw CustomExceptionFactory.create(
+          ErrorCodes.GROUP_PERMISSION_DENIED,
+          'You do not have permission to disconnect users from voice channels.',
         );
       }
 
@@ -1768,8 +1778,9 @@ export class RealtimeGateway
         );
 
         if (requesterRank >= targetRank) {
-          throw new ForbiddenException(
-            '❌ You cannot disconnect a member with equal or higher permissions than your own.',
+          throw CustomExceptionFactory.create(
+            ErrorCodes.ROLE_HIERARCHY_VIOLATION,
+            'You cannot disconnect a member with equal or higher permissions than your own.',
           );
         }
       }
