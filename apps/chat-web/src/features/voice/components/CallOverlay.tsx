@@ -4,6 +4,7 @@ import { acceptCall, endCall } from '@/store/slices/chatSlice';
 import { socketManager } from '@/store/socketManager';
 import { Avatar } from '@/components/Avatar';
 import { showToast } from '@/utils/toast';
+import { gsap, useMotion } from '@/components/motion/gsap';
 
 export function CallOverlay(): React.ReactElement | null {
   const dispatch = useAppDispatch();
@@ -358,6 +359,42 @@ export function CallOverlay(): React.ReactElement | null {
     return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
   };
 
+  // Ringing: the avatar pops in and wobbles like a ringing phone, and the
+  // accept button breathes until the call is answered.
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const callStatus = activeCall?.status;
+  useMotion(
+    () => {
+      if (callStatus !== 'incoming' && callStatus !== 'calling') {
+        return;
+      }
+      gsap.from('[data-call-avatar]', {
+        scale: 0,
+        rotation: -90,
+        duration: 0.8,
+        ease: 'back.out(2)',
+      });
+      gsap.to('[data-call-avatar]', {
+        keyframes: { rotation: [0, -14, 12, -10, 8, -4, 0] },
+        duration: 0.7,
+        ease: 'none',
+        repeat: -1,
+        repeatDelay: 0.9,
+        delay: 0.8,
+      });
+      // Its Tailwind transition would otherwise smear every frame.
+      gsap.set('[data-call-accept]', { transition: 'none' });
+      gsap.to('[data-call-accept]', {
+        scale: 1.14,
+        duration: 0.6,
+        ease: 'sine.inOut',
+        repeat: -1,
+        yoyo: true,
+      });
+    },
+    { scope: overlayRef, dependencies: [callStatus], revertOnUpdate: true },
+  );
+
   if (!activeCall) {
     return null;
   }
@@ -380,7 +417,10 @@ export function CallOverlay(): React.ReactElement | null {
     activeCall.status === 'connected' && (hasLocalVideo || hasRemoteVideo);
 
   return (
-    <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-[rgba(4,6,12,0.92)] backdrop-blur-lg p-4">
+    <div
+      ref={overlayRef}
+      className="fixed inset-0 z-[1200] flex items-center justify-center bg-[rgba(4,6,12,0.92)] backdrop-blur-lg p-4"
+    >
       {/* Invisible remote audio output when video is not displayed */}
       {!hasRemoteVideo && remoteStream && (
         <audio
@@ -568,7 +608,10 @@ export function CallOverlay(): React.ReactElement | null {
                   <div className="absolute inset-2 rounded-full bg-(--accent-primary) opacity-30 animate-pulse" />
                 </>
               )}
-              <div className="w-20 h-20 rounded-full border-2 border-glass overflow-hidden flex items-center justify-center bg-theme-sidebar/50">
+              <div
+                data-call-avatar
+                className="w-20 h-20 rounded-full border-2 border-glass overflow-hidden flex items-center justify-center bg-theme-sidebar/50"
+              >
                 <Avatar
                   letter={otherLetter}
                   url={
@@ -595,6 +638,7 @@ export function CallOverlay(): React.ReactElement | null {
               {activeCall.status === 'incoming' ? (
                 <>
                   <button
+                    data-call-accept
                     onClick={handleAccept}
                     className="w-12 h-12 rounded-full flex items-center justify-center bg-green-500 hover:bg-green-600 active:scale-95 transition-all text-white border-none cursor-pointer shadow-lg shadow-green-500/20"
                     title="Accept"

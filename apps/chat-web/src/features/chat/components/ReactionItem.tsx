@@ -1,5 +1,7 @@
 import React, { useState, useRef } from 'react';
 
+import { gsap, useMotion } from '@/components/motion/gsap';
+
 interface ReactionItemProps {
   react: { emoji: string; userIds: string[] };
   hasReacted: boolean;
@@ -18,6 +20,35 @@ export const ReactionItem: React.FC<ReactionItemProps> = ({
     'center',
   );
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const emojiRef = useRef<HTMLSpanElement>(null);
+  const count = react.userIds.length;
+
+  // The emoji jumps whenever the count or your own reaction changes, not
+  // when the row first renders.
+  const shownState = useRef<string | null>(null);
+  useMotion(
+    (emoji) => {
+      const state = `${count}:${hasReacted}`;
+      const previous = shownState.current;
+      shownState.current = state;
+      if (previous === null || previous === state) {
+        return;
+      }
+      gsap.fromTo(
+        emoji,
+        { scale: 1.9, rotation: hasReacted ? -25 : 25, y: -6 },
+        {
+          scale: 1,
+          rotation: 0,
+          y: 0,
+          duration: 0.7,
+          ease: 'elastic.out(1, 0.4)',
+          clearProps: 'transform',
+        },
+      );
+    },
+    { scope: emojiRef, dependencies: [count, hasReacted] },
+  );
 
   const handleMouseEnter = () => {
     if (buttonRef.current) {
@@ -70,7 +101,9 @@ export const ReactionItem: React.FC<ReactionItemProps> = ({
           : 'bg-theme-input/50 border-glass/40 text-theme-secondary hover:bg-theme-input hover:border-glass hover:scale-105'
       }`}
     >
-      <span className="leading-none text-[17px]">{react.emoji}</span>
+      <span ref={emojiRef} className="leading-none text-[17px] inline-block">
+        {react.emoji}
+      </span>
       {react.userIds.length > 1 && (
         <span className="text-[12px] font-medium leading-none">
           {react.userIds.length}
