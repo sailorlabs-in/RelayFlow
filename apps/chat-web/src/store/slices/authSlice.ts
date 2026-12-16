@@ -113,7 +113,6 @@ export const registerUser = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
         error.response?.data?.message ||
         (!error.response && error.message) ||
         'Registration failed. Please try again.';
@@ -150,7 +149,6 @@ export const loginUser = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
         error.response?.data?.message ||
         (!error.response && error.message) ||
         'Login failed. Invalid email or password.';
@@ -178,7 +176,6 @@ export const verifyEmailOtp = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
         error.response?.data?.message ||
         'Verification failed. Invalid or expired OTP.';
       return rejectWithValue(errorMsg);
@@ -210,7 +207,6 @@ export const verify2FaOtp = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
         error.response?.data?.message ||
         '2FA verification failed. Invalid or expired OTP.';
       return rejectWithValue(errorMsg);
@@ -232,9 +228,7 @@ export const resendVerificationCode = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to resend verification code.';
+        error.response?.data?.message || 'Failed to resend verification code.';
       return rejectWithValue(errorMsg);
     }
   },
@@ -254,9 +248,7 @@ export const forgotPassword = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to request reset link.';
+        error.response?.data?.message || 'Failed to request reset link.';
       return rejectWithValue(errorMsg);
     }
   },
@@ -276,7 +268,6 @@ export const resetPassword = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
         error.response?.data?.message ||
         (!error.response && error.message) ||
         'Reset failed. The token is invalid or has expired.';
@@ -299,9 +290,7 @@ export const checkUsernameAvailability = createAsyncThunk(
       return response; // returns { available: boolean }
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to check username.';
+        error.response?.data?.message || 'Failed to check username.';
       return rejectWithValue(errorMsg);
     }
   },
@@ -346,7 +335,6 @@ export const updateUserProfile = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
         error.response?.data?.message ||
         (!error.response && error.message) ||
         'Failed to update profile settings.';
@@ -364,9 +352,7 @@ export const fetchCurrentUser = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to fetch user profile.';
+        error.response?.data?.message || 'Failed to fetch user profile.';
       return rejectWithValue(errorMsg);
     }
   },
@@ -381,9 +367,7 @@ export const fetchDevices = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to fetch active devices.';
+        error.response?.data?.message || 'Failed to fetch active devices.';
       return rejectWithValue(errorMsg);
     }
   },
@@ -402,9 +386,7 @@ export const logoutDevice = createAsyncThunk(
       return { deviceId, data: response.data };
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to logout device.';
+        error.response?.data?.message || 'Failed to logout device.';
       return rejectWithValue(errorMsg);
     }
   },
@@ -430,7 +412,6 @@ export const toggleDeviceNotification = createAsyncThunk(
       };
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
         error.response?.data?.message ||
         'Failed to toggle device notification.';
       return rejectWithValue(errorMsg);
@@ -451,9 +432,7 @@ export const sendTestNotification = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to send test notification.';
+        error.response?.data?.message || 'Failed to send test notification.';
       return rejectWithValue(errorMsg);
     }
   },
@@ -472,9 +451,7 @@ export const registerDeviceSession = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to register device session.';
+        error.response?.data?.message || 'Failed to register device session.';
       return rejectWithValue(errorMsg);
     }
   },
