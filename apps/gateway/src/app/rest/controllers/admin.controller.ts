@@ -1,3 +1,4 @@
+import { ErrorCodes } from '@chat-app/shared-constants';
 import {
   Body,
   Controller,
@@ -7,9 +8,6 @@ import {
   Delete,
   Param,
   UseGuards,
-  NotFoundException,
-  BadRequestException,
-  ForbiddenException,
   Request,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -19,6 +17,7 @@ import { Queue } from 'bullmq';
 import { QueueNames } from '@chat-app/queues';
 import { User, Group, GroupMember, UpdateNote } from '@chat-app/database';
 import { RedisService } from '@chat-app/redis';
+import { CustomExceptionFactory } from '../../common/exceptions/custom-exception.factory';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { PlatformAdminGuard } from '../../auth/guards/platform-admin.guard';
 import { UsersService } from '../../users/services/users.service';
@@ -55,7 +54,10 @@ export class AdminController {
   @Post('bootstrap')
   async bootstrap(@Body('email') email: string) {
     if (!email || !email.trim()) {
-      throw new BadRequestException('Email is required');
+      throw CustomExceptionFactory.create(
+        ErrorCodes.FIELD_REQUIRED,
+        'Email is required',
+      );
     }
 
     // Check whether any admin already exists
@@ -63,16 +65,17 @@ export class AdminController {
       where: { role: 'admin' },
     });
     if (existingAdmin) {
-      throw new ForbiddenException(
-        'Bootstrap is disabled: a platform admin already exists. Use the admin panel to manage roles.',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.BOOTSTRAP_DISABLED);
     }
 
     const user = await this.userRepo.findOne({
       where: { email: email.trim().toLowerCase() },
     });
     if (!user) {
-      throw new NotFoundException(`No user found with email: ${email}`);
+      throw CustomExceptionFactory.create(
+        ErrorCodes.USER_NOT_FOUND,
+        `No user found with email: ${email}`,
+      );
     }
 
     user.role = 'admin';
@@ -147,12 +150,15 @@ export class AdminController {
     @Body('message') message: string,
   ) {
     if (!message || message.trim() === '') {
-      throw new BadRequestException('Warning message is required');
+      throw CustomExceptionFactory.create(
+        ErrorCodes.FIELD_REQUIRED,
+        'Warning message is required',
+      );
     }
 
     const user = await this.userRepo.findOne({ where: { id: userId } });
     if (!user) {
-      throw new NotFoundException('User not found');
+      throw CustomExceptionFactory.create(ErrorCodes.USER_NOT_FOUND);
     }
 
     const warnings = user.warnings || [];
@@ -179,12 +185,12 @@ export class AdminController {
     @Body('role') role: string,
   ) {
     if (role !== 'user' && role !== 'admin') {
-      throw new BadRequestException('Invalid role specified');
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_PLATFORM_ROLE);
     }
 
     const user = await this.userRepo.findOne({ where: { id: userId } });
     if (!user) {
-      throw new NotFoundException('User not found');
+      throw CustomExceptionFactory.create(ErrorCodes.USER_NOT_FOUND);
     }
 
     user.role = role;
@@ -268,7 +274,10 @@ export class AdminController {
     @Body('userId') userId: string,
   ) {
     if (!userId) {
-      throw new BadRequestException('User ID is required');
+      throw CustomExceptionFactory.create(
+        ErrorCodes.FIELD_REQUIRED,
+        'User ID is required',
+      );
     }
 
     const addedMember = await this.groupsService.directAddMember(
@@ -301,7 +310,7 @@ export class AdminController {
   async resetUserDevice(@Param('userId') userId: string) {
     const user = await this.userRepo.findOne({ where: { id: userId } });
     if (!user) {
-      throw new NotFoundException('User not found');
+      throw CustomExceptionFactory.create(ErrorCodes.USER_NOT_FOUND);
     }
 
     // Determine target recipient devices
@@ -400,17 +409,17 @@ export class AdminController {
   ) {
     const adminUserId = req.user?.userId;
     if (!adminUserId) {
-      throw new ForbiddenException('Admin user context not found');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_AUTHENTICATED);
     }
 
     const targetUser = await this.userRepo.findOne({
       where: { id: targetUserId },
     });
     if (!targetUser) {
-      throw new NotFoundException('Target user not found');
+      throw CustomExceptionFactory.create(ErrorCodes.USER_NOT_FOUND);
     }
     if (targetUserId === adminUserId) {
-      throw new BadRequestException('Cannot send friend request to yourself');
+      throw CustomExceptionFactory.create(ErrorCodes.FRIEND_REQUEST_TO_SELF);
     }
 
     const friendship = await this.usersService.sendFriendRequest(
@@ -451,19 +460,21 @@ export class AdminController {
     },
   ) {
     if (!body.reason || body.reason.trim() === '') {
-      throw new BadRequestException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.FIELD_REQUIRED,
         'A reason is required when modifying user identity.',
       );
     }
     if (!body.username && !body.displayName) {
-      throw new BadRequestException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.FIELD_REQUIRED,
         'At least one of username or displayName must be provided.',
       );
     }
 
     const user = await this.userRepo.findOne({ where: { id: targetUserId } });
     if (!user) {
-      throw new NotFoundException('User not found');
+      throw CustomExceptionFactory.create(ErrorCodes.USER_NOT_FOUND);
     }
 
     const changes: string[] = [];
@@ -480,7 +491,8 @@ export class AdminController {
         where: { username: trimmedUsername },
       });
       if (existing && existing.id !== targetUserId) {
-        throw new BadRequestException(
+        throw CustomExceptionFactory.create(
+          ErrorCodes.USERNAME_TAKEN,
           `Username "${trimmedUsername}" is already taken by another user.`,
         );
       }
@@ -613,10 +625,16 @@ export class AdminController {
     @Request() req: any,
   ) {
     if (!body.title?.trim()) {
-      throw new BadRequestException('Title is required');
+      throw CustomExceptionFactory.create(
+        ErrorCodes.FIELD_REQUIRED,
+        'Title is required',
+      );
     }
     if (!body.content?.trim()) {
-      throw new BadRequestException('Content is required');
+      throw CustomExceptionFactory.create(
+        ErrorCodes.FIELD_REQUIRED,
+        'Content is required',
+      );
     }
 
     const note = this.updateNoteRepo.create({
@@ -676,11 +694,12 @@ export class AdminController {
   ) {
     const note = await this.updateNoteRepo.findOne({ where: { id: noteId } });
     if (!note) {
-      throw new NotFoundException('Update note not found');
+      throw CustomExceptionFactory.create(ErrorCodes.UPDATE_NOTE_NOT_FOUND);
     }
 
     if (!body.title?.trim() && !body.content?.trim()) {
-      throw new BadRequestException(
+      throw CustomExceptionFactory.create(
+        ErrorCodes.FIELD_REQUIRED,
         'At least one of title or content must be provided',
       );
     }
@@ -704,7 +723,7 @@ export class AdminController {
   async deleteUpdateNote(@Param('noteId') noteId: string) {
     const note = await this.updateNoteRepo.findOne({ where: { id: noteId } });
     if (!note) {
-      throw new NotFoundException('Update note not found');
+      throw CustomExceptionFactory.create(ErrorCodes.UPDATE_NOTE_NOT_FOUND);
     }
 
     await this.updateNoteRepo.remove(note);

@@ -1,25 +1,17 @@
 import { authConfig } from '@chat-app/config';
 import { User } from '@chat-app/database';
-import {
-  Inject,
-  Injectable,
-  UnauthorizedException,
-  NotFoundException,
-  BadRequestException,
-} from '@nestjs/common';
+import { ErrorCodes } from '@chat-app/shared-constants';
+import { Inject, Injectable } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as crypto from 'crypto';
 
+import { CustomExceptionFactory } from '../../common/exceptions/custom-exception.factory';
 import { CryptoService } from '../../crypto/services/crypto.service';
 import { PasswordHash } from '../../crypto/utils/password-hash.util';
 import { UsersService } from '../../users/services/users.service';
 import { EmailService } from '../../email/services/email.service';
-import {
-  AUTH_TOKEN_TYPE,
-  INVALID_CREDENTIALS_MESSAGE,
-  REFRESH_ROTATION,
-} from '../constants/auth.constants';
+import { AUTH_TOKEN_TYPE, REFRESH_ROTATION } from '../constants/auth.constants';
 import type {
   AuthenticatedUser,
   AuthJwtPayload,
@@ -90,12 +82,12 @@ export class AuthService {
     const user = await this.usersService.findByEmailOrUsername(email);
     if (!user || !password) {
       await PasswordHash.verifyDummy(password || '');
-      throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_CREDENTIALS);
     }
 
     const check = await PasswordHash.verify(password, user.passwordHash);
     if (!check.valid) {
-      throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_CREDENTIALS);
     }
     if (check.needsRehash) {
       // Upgrade legacy SHA-256 (or outdated Argon2) hashes on a correct login.
@@ -110,8 +102,9 @@ export class AuthService {
       if (isExpired) {
         // Delete user
         await this.usersService.deleteUser(user.id);
-        throw new UnauthorizedException(
-          '❌ Account verification expired. The unverified account has been removed. Please sign up again.',
+        throw CustomExceptionFactory.create(
+          ErrorCodes.VERIFICATION_EXPIRED,
+          'Account verification expired. The unverified account has been removed. Please sign up again.',
         );
       }
 
@@ -180,7 +173,7 @@ export class AuthService {
   ): Promise<AuthResult> {
     const user = await this.usersService.findByEmail(email);
     if (!user) {
-      throw new NotFoundException('❌ User not found');
+      throw CustomExceptionFactory.create(ErrorCodes.USER_NOT_FOUND);
     }
 
     if (user.isVerified) {
@@ -193,13 +186,11 @@ export class AuthService {
     if (!storedOtp) {
       // Delete user
       await this.usersService.deleteUser(user.id);
-      throw new BadRequestException(
-        '❌ Verification code expired. Account has been deleted. Please register again.',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.VERIFICATION_EXPIRED);
     }
 
     if (storedOtp !== otp) {
-      throw new BadRequestException('❌ Invalid verification code');
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_VERIFICATION_CODE);
     }
 
     const verifiedUser = await this.usersService.verifyUserEmail(user.id);
@@ -209,11 +200,11 @@ export class AuthService {
   async resendVerification(email: string): Promise<{ success: boolean }> {
     const user = await this.usersService.findByEmail(email);
     if (!user) {
-      throw new NotFoundException('❌ User not found');
+      throw CustomExceptionFactory.create(ErrorCodes.USER_NOT_FOUND);
     }
 
     if (user.isVerified) {
-      throw new BadRequestException('❌ Email is already verified');
+      throw CustomExceptionFactory.create(ErrorCodes.EMAIL_ALREADY_VERIFIED);
     }
 
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
@@ -240,19 +231,17 @@ export class AuthService {
     const { deviceId } = context;
     const user = await this.usersService.findById(userId);
     if (!user) {
-      throw new NotFoundException('❌ User not found');
+      throw CustomExceptionFactory.create(ErrorCodes.USER_NOT_FOUND);
     }
 
     // Check expiry
     const storedOtp = await this.usersService.getTwoFactorOtp(user.id);
     if (!storedOtp) {
-      throw new BadRequestException(
-        '❌ 2FA code expired. Please log in again.',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.TWO_FACTOR_CODE_EXPIRED);
     }
 
     if (storedOtp !== otp) {
-      throw new BadRequestException('❌ Invalid 2FA code');
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_TWO_FACTOR_CODE);
     }
 
     // Clear OTP
@@ -302,16 +291,14 @@ export class AuthService {
     const password = this.cryptoService.requirePassword(encryptedPassword);
     const user = await this.usersService.findByResetToken(token);
     if (!user) {
-      throw new BadRequestException('❌ Invalid or expired reset link');
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_RESET_LINK);
     }
 
     const isExpired =
       !user.resetPasswordExpiresAt ||
       new Date() > new Date(user.resetPasswordExpiresAt);
     if (isExpired) {
-      throw new BadRequestException(
-        '❌ Reset link has expired. Please request a new one.',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.RESET_LINK_EXPIRED);
     }
 
     const passwordHash = await PasswordHash.hash(password);
@@ -325,10 +312,10 @@ export class AuthService {
     try {
       payload = await this.jwtService.verifyAsync<AuthJwtPayload>(token);
     } catch {
-      throw new UnauthorizedException('❌ Invalid or expired token');
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_ACCESS_TOKEN);
     }
     if (payload.tokenType !== AUTH_TOKEN_TYPE.ACCESS) {
-      throw new UnauthorizedException('❌ Invalid or expired token');
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_ACCESS_TOKEN);
     }
     return {
       userId: payload.sub,
@@ -345,9 +332,7 @@ export class AuthService {
   async refresh(refreshToken: string | undefined): Promise<SessionTokens> {
     const payload = refreshToken ? this.verifyRefreshToken(refreshToken) : null;
     if (!refreshToken || !payload) {
-      throw new UnauthorizedException(
-        '❌ Session expired. Please log in again.',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.SESSION_EXPIRED);
     }
 
     const user = await this.usersService
@@ -355,7 +340,7 @@ export class AuthService {
       .catch(() => null);
     if (!user || !this.hasDevice(user, payload.deviceId)) {
       await this.sessionService.revoke(payload.sub, payload.deviceId);
-      throw new UnauthorizedException('❌ Session has been logged out.');
+      throw CustomExceptionFactory.create(ErrorCodes.SESSION_REVOKED);
     }
 
     // Rotation never extends a session: the new refresh token expires when
@@ -378,12 +363,10 @@ export class AuthService {
 
     if (rotation === REFRESH_ROTATION.REUSED) {
       await this.sessionService.revoke(user.id, payload.deviceId);
-      throw new UnauthorizedException('❌ Session has been revoked.');
+      throw CustomExceptionFactory.create(ErrorCodes.SESSION_REVOKED);
     }
     if (rotation === REFRESH_ROTATION.MISSING) {
-      throw new UnauthorizedException(
-        '❌ Session expired. Please log in again.',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.SESSION_EXPIRED);
     }
 
     const access = this.signAccessToken(
@@ -589,9 +572,7 @@ export class AuthService {
     const payload = await this.validateToken(token);
 
     if (!payload.deviceId) {
-      throw new UnauthorizedException(
-        '❌ Session token is missing device identification. Please log in again.',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_ACCESS_TOKEN);
     }
 
     const user = await this.usersService.findById(payload.userId);
@@ -610,9 +591,7 @@ export class AuthService {
 
     const deviceExists = devices.some((d) => d.deviceId === payload.deviceId);
     if (!deviceExists) {
-      throw new UnauthorizedException(
-        '❌ Device session has been logged out/revoked',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.SESSION_REVOKED);
     }
 
     // Update last active time and IP/UA for token's device session

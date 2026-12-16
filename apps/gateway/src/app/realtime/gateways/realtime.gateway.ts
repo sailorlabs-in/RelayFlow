@@ -1,13 +1,8 @@
 import { ConversationType, GroupMemberRole } from '@chat-app/database';
 import { RedisService } from '@chat-app/redis';
-import {
-  Logger,
-  ForbiddenException,
-  NotFoundException,
-  BadRequestException,
-  UseGuards,
-  OnModuleInit,
-} from '@nestjs/common';
+import { ErrorCodes } from '@chat-app/shared-constants';
+import { Logger, UseGuards, OnModuleInit } from '@nestjs/common';
+import { CustomExceptionFactory } from '../../common/exceptions/custom-exception.factory';
 import { RateLimitGuard } from '../guards/rate-limit.guard';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -542,7 +537,7 @@ export class RealtimeGateway
 
     const conversation = await this.chatService.getConversation(targetConvoId);
     if (!conversation) {
-      throw new NotFoundException('Conversation not found');
+      throw CustomExceptionFactory.create(ErrorCodes.CONVERSATION_NOT_FOUND);
     }
 
     if (conversation.groupId) {
@@ -552,9 +547,7 @@ export class RealtimeGateway
         userId,
       );
       if (!hasAccess) {
-        throw new ForbiddenException(
-          '❌ You do not have permission to access this channel.',
-        );
+        throw CustomExceptionFactory.create(ErrorCodes.CHANNEL_ACCESS_DENIED);
       }
     }
 
@@ -716,7 +709,7 @@ export class RealtimeGateway
 
     const conversation = await this.chatService.getConversation(conversationId);
     if (!conversation) {
-      throw new NotFoundException('Conversation not found');
+      throw CustomExceptionFactory.create(ErrorCodes.CONVERSATION_NOT_FOUND);
     }
 
     if (conversation.groupId) {
@@ -726,9 +719,7 @@ export class RealtimeGateway
         userId,
       );
       if (!hasAccess) {
-        throw new ForbiddenException(
-          '❌ You do not have permission to access this channel.',
-        );
+        throw CustomExceptionFactory.create(ErrorCodes.CHANNEL_ACCESS_DENIED);
       }
 
       const canSend = await this.groupsService.hasPermission(
@@ -737,8 +728,9 @@ export class RealtimeGateway
         'send_messages',
       );
       if (!canSend) {
-        throw new ForbiddenException(
-          '❌ You do not have permission to send messages in this group.',
+        throw CustomExceptionFactory.create(
+          ErrorCodes.SEND_MESSAGES_FORBIDDEN,
+          'You do not have permission to send messages in this group.',
         );
       }
 
@@ -748,8 +740,9 @@ export class RealtimeGateway
         userId,
       );
       if (!canWriteChannel) {
-        throw new ForbiddenException(
-          '❌ You do not have permission to send messages in this channel.',
+        throw CustomExceptionFactory.create(
+          ErrorCodes.SEND_MESSAGES_FORBIDDEN,
+          'You do not have permission to send messages in this channel.',
         );
       }
 
@@ -760,8 +753,8 @@ export class RealtimeGateway
           'attach_files',
         );
         if (!canAttach) {
-          throw new ForbiddenException(
-            '❌ You do not have permission to attach files in this group.',
+          throw CustomExceptionFactory.create(
+            ErrorCodes.ATTACH_FILES_FORBIDDEN,
           );
         }
       }
@@ -778,8 +771,9 @@ export class RealtimeGateway
           recipient.userId,
         );
         if (!isFriend) {
-          throw new ForbiddenException(
-            '❌ You can only send DM messages to accepted friends.',
+          throw CustomExceptionFactory.create(
+            ErrorCodes.DM_FRIENDS_ONLY,
+            'You can only send DM messages to accepted friends.',
           );
         }
       }
@@ -1194,7 +1188,7 @@ export class RealtimeGateway
 
     const message = await this.chatService.getMessage(messageId);
     if (!message) {
-      throw new NotFoundException('Message not found');
+      throw CustomExceptionFactory.create(ErrorCodes.MESSAGE_NOT_FOUND);
     }
     if (message.senderId !== userId) {
       const convo = await this.chatService.getConversation(conversationId);
@@ -1205,19 +1199,20 @@ export class RealtimeGateway
           'delete_other_messages',
         );
         if (!canDeleteOthers) {
-          throw new ForbiddenException(
+          throw CustomExceptionFactory.create(
+            ErrorCodes.MESSAGE_DELETE_FORBIDDEN,
             "You do not have permission to delete someone else's message",
           );
         }
       } else {
-        throw new ForbiddenException(
-          "You cannot delete someone else's message",
+        throw CustomExceptionFactory.create(
+          ErrorCodes.MESSAGE_DELETE_FORBIDDEN,
         );
       }
     }
     if (message.conversationId !== conversationId) {
-      throw new BadRequestException(
-        'Message does not belong to this conversation',
+      throw CustomExceptionFactory.create(
+        ErrorCodes.MESSAGE_NOT_IN_CONVERSATION,
       );
     }
 
@@ -1247,19 +1242,19 @@ export class RealtimeGateway
     const { messageId, conversationId, content } = body;
 
     if (!content || !content.trim()) {
-      throw new BadRequestException('Message content cannot be empty');
+      throw CustomExceptionFactory.create(ErrorCodes.MESSAGE_EMPTY);
     }
 
     const message = await this.chatService.getMessage(messageId);
     if (!message) {
-      throw new NotFoundException('Message not found');
+      throw CustomExceptionFactory.create(ErrorCodes.MESSAGE_NOT_FOUND);
     }
     if (message.senderId !== userId) {
-      throw new ForbiddenException("You cannot edit someone else's message");
+      throw CustomExceptionFactory.create(ErrorCodes.MESSAGE_EDIT_FORBIDDEN);
     }
     if (message.conversationId !== conversationId) {
-      throw new BadRequestException(
-        'Message does not belong to this conversation',
+      throw CustomExceptionFactory.create(
+        ErrorCodes.MESSAGE_NOT_IN_CONVERSATION,
       );
     }
 
@@ -1291,17 +1286,17 @@ export class RealtimeGateway
     const { messageId, conversationId, emoji } = body;
 
     if (!emoji) {
-      throw new BadRequestException('Emoji cannot be empty');
+      throw CustomExceptionFactory.create(ErrorCodes.EMOJI_REQUIRED);
     }
 
     const message = await this.chatService.getMessage(messageId);
     if (!message) {
-      throw new NotFoundException('Message not found');
+      throw CustomExceptionFactory.create(ErrorCodes.MESSAGE_NOT_FOUND);
     }
 
     if (message.conversationId !== conversationId) {
-      throw new BadRequestException(
-        'Message does not belong to this conversation',
+      throw CustomExceptionFactory.create(
+        ErrorCodes.MESSAGE_NOT_IN_CONVERSATION,
       );
     }
 
@@ -1724,23 +1719,24 @@ export class RealtimeGateway
       );
 
       if (targetUserId === requesterId) {
-        throw new BadRequestException('You cannot force disconnect yourself.');
+        throw CustomExceptionFactory.create(ErrorCodes.CANNOT_DISCONNECT_SELF);
       }
 
       const group = await this.groupsService.getGroup(groupId);
       if (!group) {
-        throw new NotFoundException('Group not found');
+        throw CustomExceptionFactory.create(ErrorCodes.GROUP_NOT_FOUND);
       }
 
       const members = await this.groupsService.getGroupMembers(groupId);
       const member = members.find((x) => x.userId === requesterId);
       if (!member) {
-        throw new ForbiddenException('You are not a member of this group');
+        throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
       }
 
       const targetMember = members.find((x) => x.userId === targetUserId);
       if (!targetMember) {
-        throw new NotFoundException(
+        throw CustomExceptionFactory.create(
+          ErrorCodes.GROUP_MEMBER_NOT_FOUND,
           'Target user is not a member of this group',
         );
       }
@@ -1759,8 +1755,9 @@ export class RealtimeGateway
       );
 
       if (!isOwner && !isAdmin && !hasManageRoles && !hasManageGroup) {
-        throw new ForbiddenException(
-          '❌ You do not have permission to disconnect users from voice channels.',
+        throw CustomExceptionFactory.create(
+          ErrorCodes.GROUP_PERMISSION_DENIED,
+          'You do not have permission to disconnect users from voice channels.',
         );
       }
 
@@ -1781,8 +1778,9 @@ export class RealtimeGateway
         );
 
         if (requesterRank >= targetRank) {
-          throw new ForbiddenException(
-            '❌ You cannot disconnect a member with equal or higher permissions than your own.',
+          throw CustomExceptionFactory.create(
+            ErrorCodes.ROLE_HIERARCHY_VIOLATION,
+            'You cannot disconnect a member with equal or higher permissions than your own.',
           );
         }
       }

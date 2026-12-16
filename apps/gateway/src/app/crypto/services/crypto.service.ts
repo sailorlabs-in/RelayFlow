@@ -1,10 +1,6 @@
 import { cryptoConfig } from '@chat-app/config';
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { ErrorCodes } from '@chat-app/shared-constants';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import {
   constants,
@@ -15,11 +11,11 @@ import {
   publicEncrypt,
 } from 'crypto';
 
+import { CustomExceptionFactory } from '../../common/exceptions/custom-exception.factory';
 import {
   DEV_RSA_MODULUS_BITS,
   MAX_ENCRYPTED_PASSWORD_LENGTH,
   MIN_RSA_MODULUS_BITS,
-  UNREADABLE_PASSWORD_MESSAGE,
 } from '../constants/crypto.constants';
 
 const OAEP = {
@@ -78,7 +74,7 @@ export class CryptoService {
   requirePassword(encrypted: unknown): string {
     const plain = this.decryptPassword(encrypted);
     if (!plain) {
-      throw new BadRequestException(UNREADABLE_PASSWORD_MESSAGE);
+      throw CustomExceptionFactory.create(ErrorCodes.UNREADABLE_PASSWORD);
     }
     return plain;
   }

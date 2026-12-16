@@ -43,6 +43,3 @@ if previous == ARGV[1] and (tonumber(ARGV[3]) - rotatedAt) <= tonumber(ARGV[4]) 
 end
 return 'reused'
 `;
-
-export const INVALID_CREDENTIALS_MESSAGE =
-  '❌ Invalid email/username or password';

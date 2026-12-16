@@ -1,4 +1,5 @@
 import { User, UpdateNote } from '@chat-app/database';
+import { ErrorCodes } from '@chat-app/shared-constants';
 import {
   Controller,
   Get,
@@ -10,9 +11,6 @@ import {
   Post,
   Delete,
   Logger,
-  NotFoundException,
-  InternalServerErrorException,
-  BadRequestException,
   Req,
 } from '@nestjs/common';
 import {
@@ -30,6 +28,7 @@ import { QueueNames } from '@chat-app/queues';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, MoreThan, Not } from 'typeorm';
 
+import { CustomExceptionFactory } from '../../common/exceptions/custom-exception.factory';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 
@@ -491,7 +490,10 @@ export class UsersController {
     @Req() req: any,
   ): Promise<any> {
     if (!deviceId) {
-      throw new BadRequestException('Device ID / Token is required');
+      throw CustomExceptionFactory.create(
+        ErrorCodes.FIELD_REQUIRED,
+        'Device ID / Token is required',
+      );
     }
     const userAgent = req.headers['user-agent'] || 'Unknown Device';
     const ip =
@@ -581,9 +583,7 @@ export class UsersController {
         `Failed to queue test notification for user ${currentUser.userId} device ${deviceId}: ${error?.message || error}`,
         error?.stack || error,
       );
-      throw new InternalServerErrorException(
-        error?.message || 'Failed to queue test notification.',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.NOTIFICATION_QUEUE_FAILED);
     }
   }
 
@@ -662,7 +662,7 @@ export class UsersController {
   ) {
     const note = await this.updateNoteRepo.findOne({ where: { id: noteId } });
     if (!note) {
-      throw new NotFoundException('Update note not found');
+      throw CustomExceptionFactory.create(ErrorCodes.UPDATE_NOTE_NOT_FOUND);
     }
 
     console.log('MARKING SEEN: user =', currentUser.userId, 'note =', noteId);

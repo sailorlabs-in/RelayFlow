@@ -1,11 +1,14 @@
+import { CustomException } from '@chat-app/common';
+import { ErrorCodes } from '@chat-app/shared-constants';
 import {
   CanActivate,
   ExecutionContext,
+  HttpStatus,
   Injectable,
-  UnauthorizedException,
 } from '@nestjs/common';
 import type { Request } from 'express';
 
+import { CustomExceptionFactory } from '../../common/exceptions/custom-exception.factory';
 import { AuthCookieService } from '../services/auth-cookie.service';
 import { AuthService } from '../services/auth.service';
 
@@ -23,7 +26,7 @@ export class JwtAuthGuard implements CanActivate {
       .getRequest<Request & { user?: unknown }>();
     const token = this.cookieService.getAccessToken(request);
     if (!token) {
-      throw new UnauthorizedException('❌ Not authenticated');
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_AUTHENTICATED);
     }
 
     try {
@@ -35,10 +38,15 @@ export class JwtAuthGuard implements CanActivate {
       ); // { userId, email, deviceId }
       return true;
     } catch (error) {
-      if (error instanceof UnauthorizedException) {
+      // Keep specific session errors (revoked, missing device); anything
+      // else (e.g. the user no longer exists) is an invalid token.
+      if (
+        error instanceof CustomException &&
+        error.getStatus() === HttpStatus.UNAUTHORIZED
+      ) {
         throw error;
       }
-      throw new UnauthorizedException('❌ Invalid or expired token');
+      throw CustomExceptionFactory.create(ErrorCodes.INVALID_ACCESS_TOKEN);
     }
   }
 }

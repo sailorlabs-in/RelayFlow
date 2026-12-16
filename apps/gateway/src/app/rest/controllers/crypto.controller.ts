@@ -1,15 +1,16 @@
+import { ErrorCodes } from '@chat-app/shared-constants';
 import {
   Body,
   Controller,
   Get,
   HttpCode,
   HttpStatus,
-  NotFoundException,
   Post,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 
+import { CustomExceptionFactory } from '../../common/exceptions/custom-exception.factory';
 import { CryptoService } from '../../crypto/services/crypto.service';
 
 @ApiTags('Crypto')
@@ -61,7 +62,7 @@ export class CryptoController {
   })
   encrypt(@Body('password') password: string): { encryptedPassword: string } {
     if (process.env.NODE_ENV === 'production' || typeof password !== 'string') {
-      throw new NotFoundException();
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_FOUND);
     }
     return { encryptedPassword: this.cryptoService.encryptPassword(password) };
   }

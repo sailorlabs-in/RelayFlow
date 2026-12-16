@@ -1,15 +1,11 @@
 import { User, Friendship, FriendshipStatus } from '@chat-app/database';
 import { RedisService } from '@chat-app/redis';
-import {
-  Injectable,
-  ConflictException,
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-} from '@nestjs/common';
+import { ErrorCodes } from '@chat-app/shared-constants';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Not, Brackets, In } from 'typeorm';
 
+import { CustomExceptionFactory } from '../../common/exceptions/custom-exception.factory';
 import { PasswordHash } from '../../crypto/utils/password-hash.util';
 
 @Injectable()
@@ -30,7 +26,7 @@ export class UsersService {
   ): Promise<User> {
     const existing = await this.userRepository.findOne({ where: { email } });
     if (existing) {
-      throw new ConflictException('❌ Email is already registered');
+      throw CustomExceptionFactory.create(ErrorCodes.EMAIL_EXISTS);
     }
 
     if (username) {
@@ -38,7 +34,7 @@ export class UsersService {
         where: { username },
       });
       if (existingUsername) {
-        throw new ConflictException('❌ Username is already registered');
+        throw CustomExceptionFactory.create(ErrorCodes.USERNAME_TAKEN);
       }
     }
 
@@ -83,7 +79,7 @@ export class UsersService {
 
     const user = await this.userRepository.findOne({ where: { id } });
     if (!user) {
-      throw new NotFoundException('❌ User not found');
+      throw CustomExceptionFactory.create(ErrorCodes.USER_NOT_FOUND);
     }
 
     try {
@@ -229,7 +225,7 @@ export class UsersService {
         where: { username: trimmed, id: Not(user.id) },
       });
       if (existing) {
-        throw new ConflictException('❌ Username is already registered.');
+        throw CustomExceptionFactory.create(ErrorCodes.USERNAME_TAKEN);
       }
       user.username = trimmed;
     }
@@ -319,13 +315,14 @@ export class UsersService {
       const allowed = [15, 30, 60, 90];
       if (data.retentionMediaDays === 0) {
         if (user.role !== 'admin') {
-          throw new BadRequestException(
-            '❌ Only platform super admins can set media retention to infinity.',
+          throw CustomExceptionFactory.create(
+            ErrorCodes.RETENTION_INFINITY_NOT_ALLOWED,
           );
         }
       } else if (!allowed.includes(data.retentionMediaDays)) {
-        throw new BadRequestException(
-          '❌ Invalid media retention option. Allowed: 15, 30, 60, 90 days (or infinity for super admin).',
+        throw CustomExceptionFactory.create(
+          ErrorCodes.INVALID_RETENTION_OPTION,
+          'Invalid media retention option. Allowed: 15, 30, 60, 90 days (or infinity for super admin).',
         );
       }
       user.retentionMediaDays = data.retentionMediaDays;
@@ -334,8 +331,9 @@ export class UsersService {
     if (data.retentionMessageDays !== undefined) {
       const allowed = [15, 30, 45, 60, 90, 180, 0];
       if (!allowed.includes(data.retentionMessageDays)) {
-        throw new BadRequestException(
-          '❌ Invalid message retention option. Allowed: 15, 30, 45, 60, 90, 180 days or 0 (infinity).',
+        throw CustomExceptionFactory.create(
+          ErrorCodes.INVALID_RETENTION_OPTION,
+          'Invalid message retention option. Allowed: 15, 30, 45, 60, 90, 180 days or 0 (infinity).',
         );
       }
       user.retentionMessageDays = data.retentionMessageDays;
@@ -431,10 +429,10 @@ export class UsersService {
       where: [{ email: emailOrUsername }, { username: emailOrUsername }],
     });
     if (!addressee) {
-      throw new NotFoundException('❌ User not found');
+      throw CustomExceptionFactory.create(ErrorCodes.USER_NOT_FOUND);
     }
     if (addressee.id === requesterId) {
-      throw new ConflictException('❌ You cannot add yourself as a friend');
+      throw CustomExceptionFactory.create(ErrorCodes.FRIEND_REQUEST_TO_SELF);
     }
 
     // Check if relationship already exists
@@ -447,11 +445,13 @@ export class UsersService {
 
     if (existing) {
       if (existing.status === FriendshipStatus.ACCEPTED) {
-        throw new ConflictException('❌ You are already friends');
+        throw CustomExceptionFactory.create(ErrorCodes.ALREADY_FRIENDS);
       }
       if (existing.status === FriendshipStatus.PENDING) {
         if (existing.requesterId === requesterId) {
-          throw new ConflictException('❌ Friend request already sent');
+          throw CustomExceptionFactory.create(
+            ErrorCodes.FRIEND_REQUEST_ALREADY_SENT,
+          );
         } else {
           // The other person sent a request, auto-accept it!
           existing.status = FriendshipStatus.ACCEPTED;
@@ -499,11 +499,11 @@ export class UsersService {
       where: { id: requestId },
     });
     if (!request) {
-      throw new NotFoundException('❌ Friend request not found');
+      throw CustomExceptionFactory.create(ErrorCodes.FRIEND_REQUEST_NOT_FOUND);
     }
     if (request.addresseeId !== userId) {
-      throw new ForbiddenException(
-        '❌ You can only accept friend requests sent to you',
+      throw CustomExceptionFactory.create(
+        ErrorCodes.FRIEND_REQUEST_NOT_RECIPIENT,
       );
     }
     request.status = FriendshipStatus.ACCEPTED;
@@ -519,12 +519,10 @@ export class UsersService {
       where: { id: requestId },
     });
     if (!request) {
-      throw new NotFoundException('❌ Friend request not found');
+      throw CustomExceptionFactory.create(ErrorCodes.FRIEND_REQUEST_NOT_FOUND);
     }
     if (request.addresseeId !== userId && request.requesterId !== userId) {
-      throw new ForbiddenException(
-        '❌ You do not have permission for this request',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.FRIEND_REQUEST_FORBIDDEN);
     }
     await this.friendshipRepository.delete({ id: requestId });
     return request;
@@ -855,7 +853,7 @@ export class UsersService {
       relations: ['requester', 'addressee'],
     });
     if (!friendship) {
-      throw new NotFoundException('❌ Friendship not found');
+      throw CustomExceptionFactory.create(ErrorCodes.FRIENDSHIP_NOT_FOUND);
     }
     return friendship;
   }

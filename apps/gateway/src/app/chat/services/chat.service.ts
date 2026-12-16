@@ -7,14 +7,12 @@ import {
   GroupMember,
   User,
 } from '@chat-app/database';
-import {
-  Injectable,
-  NotFoundException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { ErrorCodes } from '@chat-app/shared-constants';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, Not, IsNull } from 'typeorm';
 
+import { CustomExceptionFactory } from '../../common/exceptions/custom-exception.factory';
 import { UsersService } from '../../users/services/users.service';
 
 @Injectable()
@@ -38,8 +36,9 @@ export class ChatService {
 
       const isFriend = await this.usersService.isFriend(userA, userB);
       if (!isFriend) {
-        throw new ForbiddenException(
-          '❌ You can only start DM conversations with accepted friends.',
+        throw CustomExceptionFactory.create(
+          ErrorCodes.DM_FRIENDS_ONLY,
+          'You can only start DM conversations with accepted friends.',
         );
       }
 
@@ -295,9 +294,7 @@ export class ChatService {
       where: { conversationId, userId: senderId },
     });
     if (!isMember) {
-      throw new NotFoundException(
-        '❌ Conversation not found or user is not a member',
-      );
+      throw CustomExceptionFactory.create(ErrorCodes.CONVERSATION_NOT_FOUND);
     }
 
     const message = this.messageRepository.create({
@@ -486,10 +483,10 @@ export class ChatService {
       where: { id: messageId },
     });
     if (!message) {
-      throw new NotFoundException('Message not found');
+      throw CustomExceptionFactory.create(ErrorCodes.MESSAGE_NOT_FOUND);
     }
     if (message.senderId !== senderId) {
-      throw new ForbiddenException("You cannot edit someone else's message");
+      throw CustomExceptionFactory.create(ErrorCodes.MESSAGE_EDIT_FORBIDDEN);
     }
 
     message.content = content;
@@ -506,7 +503,7 @@ export class ChatService {
   ): Promise<Message> {
     const message = await this.getMessage(messageId);
     if (!message) {
-      throw new NotFoundException('Message not found');
+      throw CustomExceptionFactory.create(ErrorCodes.MESSAGE_NOT_FOUND);
     }
 
     let reactions = message.reactions || [];

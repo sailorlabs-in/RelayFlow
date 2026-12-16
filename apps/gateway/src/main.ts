@@ -24,15 +24,22 @@ import {
 } from '@chat-app/common';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger as PinoLogger } from 'nestjs-pino';
 
 import { AppModule } from './app/app.module';
 import { AUTH_COOKIES } from './app/auth/constants/auth.constants';
+import { bodyParserErrorHandler } from './app/common/utils/body-parser-error.util';
 import { corsOrigin } from './app/common/utils/cors.util';
+import { validationExceptionFactory } from './app/common/utils/validation-exception.util';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  // Body parsers are registered below, followed by their error handler.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+    bodyParser: false,
+  });
 
   // Use Pino logger globally
   app.useLogger(app.get(PinoLogger));
@@ -47,6 +54,11 @@ async function bootstrap(): Promise<void> {
 
   // Request ID injection middleware
   app.use(new RequestIdMiddleware().use);
+  // Nest's default parsers, then invalid JSON / oversized bodies ->
+  // common.invalid-json / common.payload-too-large
+  app.useBodyParser('json');
+  app.useBodyParser('urlencoded', { extended: true });
+  app.use(bodyParserErrorHandler);
 
   // Global payload validation configurations
   app.useGlobalPipes(
@@ -54,6 +66,8 @@ async function bootstrap(): Promise<void> {
       transform: true,
       whitelist: true,
       forbidNonWhitelisted: true,
+      // common.validation-error with a field-level `errors` list
+      exceptionFactory: validationExceptionFactory,
     }),
   );
 
