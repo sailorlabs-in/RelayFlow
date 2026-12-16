@@ -1,6 +1,7 @@
 import '@/styles/global.css';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import { MotionDirector } from '@/components/motion/MotionDirector';
 import { PWARegister } from '@/components/PWARegister';
 
 export const dynamic = 'force-dynamic';
@@ -47,6 +48,7 @@ export default function RootLayout({
       </head>
       <body className="font-sans">
         <PWARegister />
+        <MotionDirector />
         {children}
         <ToastContainer
           position="top-right"

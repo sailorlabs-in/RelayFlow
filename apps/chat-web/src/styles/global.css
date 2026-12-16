@@ -535,6 +535,11 @@ body {
   animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* MotionDirector animates these surfaces with GSAP while it is active */
+html[data-gsap] .animate-slide-up {
+  animation: none;
+}
+
 /* Outgoing message bubble */
 @utility msg-bubble-out {
   background: linear-gradient(
