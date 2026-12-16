@@ -139,7 +139,9 @@ self.addEventListener('notificationclick', (event) => {
               if (clientUrl.pathname === '/') {
                 return; // already on home page, in-memory route suffices
               }
-            } catch {}
+            } catch {
+              // Unparseable client URL: fall through and navigate explicitly
+            }
 
             if ('navigate' in client) {
               return client.navigate(absoluteUrl);
@@ -221,7 +223,9 @@ self.addEventListener('fetch', (event) => {
                 .then((cache) => cache.put(event.request, networkResponse));
             }
           })
-          .catch(() => {});
+          .catch(() => {
+            // Offline: keep serving the cached response
+          });
         return cachedResponse;
       }
 

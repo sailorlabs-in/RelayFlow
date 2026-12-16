@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import ApiRequest from '../../utils/ApiRequest';
-import { getOrCreateDeviceToken } from '../../utils/deviceToken';
+import ApiRequest, { cachedGet } from '@/utils/ApiRequest';
+import { encryptPassword } from '@/utils/passwordEncryption';
+import { getOrCreateDeviceToken } from '@/utils/deviceToken';
 
 export interface User {
   id: string;
@@ -36,7 +37,8 @@ export interface User {
 
 export interface AuthState {
   user: User | null;
-  accessToken: string | null;
+  /** True while a cookie session exists; tokens never reach JavaScript. */
+  isAuthenticated: boolean;
   status: 'idle' | 'loading' | 'succeeded' | 'failed';
   error: string | null;
   themeMode: 'dark' | 'light' | 'system';
@@ -46,6 +48,8 @@ export interface AuthState {
   requires2FA: boolean;
   verificationEmail: string | null;
   temp2FAUserId: string | null;
+  /** "Keep me signed in" from the login form, sent again by the 2FA / email step. */
+  keepMeSignedIn: boolean;
 }
 
 const isBrowser = typeof window !== 'undefined';
@@ -74,7 +78,7 @@ const syncHotReactionsStorage = (hotReactions?: string, userId?: string) => {
 
 const initialState: AuthState = {
   user: null,
-  accessToken: null,
+  isAuthenticated: false,
   status: 'idle',
   error: null,
   themeMode: 'system',
@@ -84,6 +88,7 @@ const initialState: AuthState = {
   requires2FA: false,
   verificationEmail: null,
   temp2FAUserId: null,
+  keepMeSignedIn: false,
 };
 
 // Async Thunk for User Registration
@@ -102,14 +107,14 @@ export const registerUser = createAsyncThunk(
       const response = await ApiRequest(
         '/auth/register',
         'post',
-        payload,
+        { ...payload, password: await encryptPassword(payload.password) },
         false,
       );
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
         error.response?.data?.message ||
+        (!error.response && error.message) ||
         'Registration failed. Please try again.';
       return rejectWithValue(errorMsg);
     }
@@ -120,7 +125,12 @@ export const registerUser = createAsyncThunk(
 export const loginUser = createAsyncThunk(
   'auth/login',
   async (
-    payload: { email: string; password: string; deviceId?: string },
+    payload: {
+      email: string;
+      password: string;
+      deviceId?: string;
+      keepMeSignedIn?: boolean;
+    },
     { rejectWithValue },
   ) => {
     try {
@@ -128,14 +138,19 @@ export const loginUser = createAsyncThunk(
       const response = await ApiRequest(
         '/auth/login',
         'post',
-        { ...payload, deviceId },
+        {
+          ...payload,
+          password: await encryptPassword(payload.password),
+          deviceId,
+          keepMeSignedIn: payload.keepMeSignedIn === true,
+        },
         false,
       );
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
         error.response?.data?.message ||
+        (!error.response && error.message) ||
         'Login failed. Invalid email or password.';
       return rejectWithValue(errorMsg);
     }
@@ -147,20 +162,20 @@ export const verifyEmailOtp = createAsyncThunk(
   'auth/verifyEmail',
   async (
     payload: { email: string; otp: string; deviceId?: string },
-    { rejectWithValue },
+    { rejectWithValue, getState },
   ) => {
     try {
       const deviceId = payload.deviceId || getOrCreateDeviceToken();
+      const { keepMeSignedIn } = (getState() as { auth: AuthState }).auth;
       const response = await ApiRequest(
         '/auth/verify-email',
         'post',
-        { ...payload, deviceId },
+        { ...payload, deviceId, keepMeSignedIn },
         false,
       );
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
         error.response?.data?.message ||
         'Verification failed. Invalid or expired OTP.';
       return rejectWithValue(errorMsg);
@@ -178,20 +193,20 @@ export const verify2FaOtp = createAsyncThunk(
       deviceId?: string;
       rememberDevice?: boolean;
     },
-    { rejectWithValue },
+    { rejectWithValue, getState },
   ) => {
     try {
       const deviceId = payload.deviceId || getOrCreateDeviceToken();
+      const { keepMeSignedIn } = (getState() as { auth: AuthState }).auth;
       const response = await ApiRequest(
         '/auth/verify-2fa',
         'post',
-        { ...payload, deviceId },
+        { ...payload, deviceId, keepMeSignedIn },
         false,
       );
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
         error.response?.data?.message ||
         '2FA verification failed. Invalid or expired OTP.';
       return rejectWithValue(errorMsg);
@@ -213,9 +228,7 @@ export const resendVerificationCode = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to resend verification code.';
+        error.response?.data?.message || 'Failed to resend verification code.';
       return rejectWithValue(errorMsg);
     }
   },
@@ -235,9 +248,7 @@ export const forgotPassword = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to request reset link.';
+        error.response?.data?.message || 'Failed to request reset link.';
       return rejectWithValue(errorMsg);
     }
   },
@@ -251,14 +262,14 @@ export const resetPassword = createAsyncThunk(
       const response = await ApiRequest(
         '/auth/reset-password',
         'post',
-        payload,
+        { ...payload, password: await encryptPassword(payload.password) },
         false,
       );
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
         error.response?.data?.message ||
+        (!error.response && error.message) ||
         'Reset failed. The token is invalid or has expired.';
       return rejectWithValue(errorMsg);
     }
@@ -279,9 +290,7 @@ export const checkUsernameAvailability = createAsyncThunk(
       return response; // returns { available: boolean }
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to check username.';
+        error.response?.data?.message || 'Failed to check username.';
       return rejectWithValue(errorMsg);
     }
   },
@@ -318,17 +327,16 @@ export const updateUserProfile = createAsyncThunk(
     { rejectWithValue },
   ) => {
     try {
-      const response = await ApiRequest(
-        '/users/profile',
-        'patch',
-        payload,
-        true,
-      );
+      // A new password is RSA-encrypted like on login and sign-up.
+      const body = payload.password
+        ? { ...payload, password: await encryptPassword(payload.password) }
+        : payload;
+      const response = await ApiRequest('/users/profile', 'patch', body, true);
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
         error.response?.data?.message ||
+        (!error.response && error.message) ||
         'Failed to update profile settings.';
       return rejectWithValue(errorMsg);
     }
@@ -340,13 +348,11 @@ export const fetchCurrentUser = createAsyncThunk(
   'auth/fetchCurrentUser',
   async (_, { rejectWithValue }) => {
     try {
-      const response = await ApiRequest('/users/me', 'get', {}, true);
+      const response = await cachedGet('/users/me');
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to fetch user profile.';
+        error.response?.data?.message || 'Failed to fetch user profile.';
       return rejectWithValue(errorMsg);
     }
   },
@@ -361,9 +367,7 @@ export const fetchDevices = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to fetch active devices.';
+        error.response?.data?.message || 'Failed to fetch active devices.';
       return rejectWithValue(errorMsg);
     }
   },
@@ -382,9 +386,7 @@ export const logoutDevice = createAsyncThunk(
       return { deviceId, data: response.data };
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to logout device.';
+        error.response?.data?.message || 'Failed to logout device.';
       return rejectWithValue(errorMsg);
     }
   },
@@ -410,7 +412,6 @@ export const toggleDeviceNotification = createAsyncThunk(
       };
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
         error.response?.data?.message ||
         'Failed to toggle device notification.';
       return rejectWithValue(errorMsg);
@@ -431,9 +432,7 @@ export const sendTestNotification = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to send test notification.';
+        error.response?.data?.message || 'Failed to send test notification.';
       return rejectWithValue(errorMsg);
     }
   },
@@ -452,9 +451,7 @@ export const registerDeviceSession = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       const errorMsg =
-        error.response?.data?.error?.message ||
-        error.response?.data?.message ||
-        'Failed to register device session.';
+        error.response?.data?.message || 'Failed to register device session.';
       return rejectWithValue(errorMsg);
     }
   },
@@ -466,17 +463,22 @@ const authSlice = createSlice({
   reducers: {
     restoreSession: (state) => {
       if (isBrowser) {
-        const token = localStorage.getItem('chat_token');
+        // Tokens used to live in localStorage; drop any left behind.
+        localStorage.removeItem('chat_token');
+        localStorage.removeItem('access_token');
+
         const userVal = localStorage.getItem('chat_user');
         const theme = localStorage.getItem('rf-theme') || 'system';
         const schema =
           localStorage.getItem('rf-theme-schema') || 'arctic_glass';
         const timeFormat = localStorage.getItem('rf-time-format') || '12h';
 
-        if (token && userVal) {
+        // The cached profile only restores the UI optimistically; the session
+        // itself is the httpOnly cookie, checked by the first API/socket call.
+        if (userVal) {
           try {
-            state.accessToken = token;
             const parsedUser = JSON.parse(userVal);
+            state.isAuthenticated = true;
             state.user = parsedUser;
             state.themeMode = theme as 'dark' | 'light' | 'system';
             state.themeSchema = schema;
@@ -486,15 +488,15 @@ const authSlice = createSlice({
               syncHotReactionsStorage(parsedUser.hotReactions, parsedUser.id);
             }
           } catch (_) {
-            localStorage.removeItem('chat_token');
             localStorage.removeItem('chat_user');
           }
         }
       }
     },
-    logoutUser: (state) => {
+    /** Clears local auth state; used when the server session is gone. */
+    sessionEnded: (state) => {
       state.user = null;
-      state.accessToken = null;
+      state.isAuthenticated = false;
       state.status = 'idle';
       state.error = null;
       state.requiresVerification = false;
@@ -502,7 +504,6 @@ const authSlice = createSlice({
       state.verificationEmail = null;
       state.temp2FAUserId = null;
       if (isBrowser) {
-        localStorage.removeItem('chat_token');
         localStorage.removeItem('chat_user');
       }
     },
@@ -637,6 +638,7 @@ const authSlice = createSlice({
       .addCase(registerUser.pending, (state) => {
         state.status = 'loading';
         state.error = null;
+        state.keepMeSignedIn = false;
       })
       .addCase(registerUser.fulfilled, (state, action) => {
         state.status = 'succeeded';
@@ -653,9 +655,10 @@ const authSlice = createSlice({
 
     // Login
     builder
-      .addCase(loginUser.pending, (state) => {
+      .addCase(loginUser.pending, (state, action) => {
         state.status = 'loading';
         state.error = null;
+        state.keepMeSignedIn = action.meta.arg.keepMeSignedIn === true;
       })
       .addCase(loginUser.fulfilled, (state, action) => {
         state.error = null;
@@ -671,7 +674,7 @@ const authSlice = createSlice({
           state.verificationEmail = action.payload.email;
         } else {
           state.status = 'succeeded';
-          state.accessToken = action.payload.accessToken;
+          state.isAuthenticated = true;
           state.user = action.payload.user;
 
           const userTheme = action.payload.user?.themeMode || 'system';
@@ -682,7 +685,6 @@ const authSlice = createSlice({
           state.timeFormat = userTimeFormat;
 
           if (isBrowser) {
-            localStorage.setItem('chat_token', action.payload.accessToken);
             localStorage.setItem(
               'chat_user',
               JSON.stringify(action.payload.user),
@@ -712,7 +714,7 @@ const authSlice = createSlice({
       })
       .addCase(verifyEmailOtp.fulfilled, (state, action) => {
         state.status = 'succeeded';
-        state.accessToken = action.payload.accessToken;
+        state.isAuthenticated = true;
         state.user = action.payload.user;
         state.requiresVerification = false;
         state.verificationEmail = null;
@@ -726,7 +728,6 @@ const authSlice = createSlice({
         state.timeFormat = userTimeFormat;
 
         if (isBrowser) {
-          localStorage.setItem('chat_token', action.payload.accessToken);
           localStorage.setItem(
             'chat_user',
             JSON.stringify(action.payload.user),
@@ -749,7 +750,7 @@ const authSlice = createSlice({
       })
       .addCase(verify2FaOtp.fulfilled, (state, action) => {
         state.status = 'succeeded';
-        state.accessToken = action.payload.accessToken;
+        state.isAuthenticated = true;
         state.user = action.payload.user;
         state.requires2FA = false;
         state.temp2FAUserId = null;
@@ -764,7 +765,6 @@ const authSlice = createSlice({
         state.timeFormat = userTimeFormat;
 
         if (isBrowser) {
-          localStorage.setItem('chat_token', action.payload.accessToken);
           localStorage.setItem(
             'chat_user',
             JSON.stringify(action.payload.user),
@@ -844,7 +844,7 @@ const authSlice = createSlice({
 });
 
 export const {
-  logoutUser,
+  sessionEnded,
   clearAuthError,
   cancelVerification,
   setThemeMode,
@@ -859,4 +859,21 @@ export const {
   setLocalHotReactions,
   syncCurrentUser,
 } = authSlice.actions;
+
+/**
+ * Signs out: ends the device session on the server (revokes the refresh
+ * token and clears the cookies), then clears local state even if the server
+ * could not be reached.
+ */
+export const logoutUser = createAsyncThunk(
+  'auth/logout',
+  async (_, { dispatch }) => {
+    try {
+      await ApiRequest('/auth/logout', 'post', {}, false);
+    } catch {
+      // Local sign-out still proceeds; the cookies expire on their own.
+    }
+    dispatch(sessionEnded());
+  },
+);
 export default authSlice.reducer;

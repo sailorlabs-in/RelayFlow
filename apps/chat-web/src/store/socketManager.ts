@@ -1,18 +1,21 @@
 import type { Socket } from 'socket.io-client';
 import { io } from 'socket.io-client';
 
-import { PrintLog } from '../utils/logger';
-import { showToast } from '../components/toast';
+import { clearApiCache, invalidateForSocketEvent } from '@/utils/apiCache';
+import { refreshSession } from '@/utils/ApiRequest';
+import { PrintLog } from '@/utils/logger';
+import { showToast } from '@/utils/toast';
 
 import {
   logoutUser,
+  sessionEnded,
   addWarning,
   updateRole,
   adminUpdateUserIdentity,
   syncCurrentUser,
   setLocalHotReactions,
 } from './slices/authSlice';
-import { saveStoredHotReactions } from '../components/chat/useHotReactions';
+import { saveStoredHotReactions } from '@/features/chat/hooks/useHotReactions';
 import type { Message } from './slices/chatSlice';
 import {
   socketReceiveMessage,
@@ -64,16 +67,17 @@ import {
   fetchGroups,
 } from './slices/groupsSlice';
 
-import { SOCKET_URL } from '../constants/config';
+import { SOCKET_URL } from '@/constants/config';
 import { store } from './index';
 
 class SocketManager {
   private socket: Socket | null = null;
-  private token: string | null = null;
+  /** True between connect() and disconnect(); the session itself is a cookie. */
+  private active = false;
   private isReconnecting = false;
   private listenersRegistered = false;
 
-  connect(token: string) {
+  connect() {
     if (this.socket) {
       PrintLog('🔌 Socket already connected or connecting.');
       return;
@@ -81,30 +85,32 @@ class SocketManager {
 
     PrintLog('🔌 Connecting to WebSocket server:', SOCKET_URL);
 
-    this.token = token;
+    this.active = true;
     this.registerFocusListeners();
 
-    // Secure custom handshake options for multi-transport (polling and websockets) browser compatibility
-    const bearerToken = `Bearer ${token}`;
+    // The handshake carries the httpOnly session cookie; no token in JS.
     this.socket = io(SOCKET_URL, {
-      extraHeaders: {
-        Authorization: bearerToken,
-      },
-      auth: {
-        token: bearerToken,
-      },
-      query: {
-        token: bearerToken,
-      },
+      withCredentials: true,
       transports: ['polling', 'websocket'],
       reconnection: false, // Control reconnection manually
     });
 
+    // Server events change data the GET cache may hold. Registered before
+    // the specific handlers so a refetch they trigger skips stale entries.
+    this.socket.onAny((event: string) => invalidateForSocketEvent(event));
+
     // -------------------------------------------------------------
     // Register Real-time Listeners
     // -------------------------------------------------------------
+    let hasConnectedBefore = false;
     this.socket.on('connect', () => {
       PrintLog('✔ Socket successfully connected with ID:', this.socket?.id);
+
+      // Events were missed while disconnected, so nothing cached is trusted.
+      if (hasConnectedBefore) {
+        clearApiCache();
+      }
+      hasConnectedBefore = true;
 
       // Auto-broadcast manual status upon connection/reconnection to sync with server presence
       const state = store.getState() as {
@@ -716,7 +722,7 @@ class SocketManager {
     const handleFocusOrVisible = () => {
       PrintLog('👁️ Window focused or became visible. Checking socket state...');
       if (
-        this.token &&
+        this.active &&
         this.socket &&
         !this.socket.connected &&
         !this.isReconnecting
@@ -801,6 +807,18 @@ class SocketManager {
       if (success) {
         PrintLog(`✔ Reconnected successfully on attempt ${attempt}`);
         this.isReconnecting = false;
+        return;
+      }
+
+      // The handshake may have been refused because the access cookie
+      // expired: refresh once and retry. A dead session ends here.
+      const refreshed = await refreshSession();
+      if (refreshed === 'unauthorized') {
+        PrintLog('🔒 Session expired; signing out.');
+        this.isReconnecting = false;
+        this.disconnect();
+        clearApiCache();
+        store.dispatch(sessionEnded());
         return;
       }
 
@@ -1040,7 +1058,7 @@ class SocketManager {
       this.socket.disconnect();
       this.socket = null;
     }
-    this.token = null;
+    this.active = false;
     this.isReconnecting = false;
   }
 }

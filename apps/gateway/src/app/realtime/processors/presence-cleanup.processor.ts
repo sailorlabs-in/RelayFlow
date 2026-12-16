@@ -1,0 +1,18 @@
+import { QueueNames } from '@chat-app/queues';
+import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Job } from 'bullmq';
+
+import { RealtimeGateway } from '../gateways/realtime.gateway';
+
+@Processor(QueueNames.REALTIME_TASKS)
+export class PresenceCleanupProcessor extends WorkerHost {
+  constructor(private readonly realtimeGateway: RealtimeGateway) {
+    super();
+  }
+
+  async process(job: Job): Promise<void> {
+    if (job.name === 'check-stale-presence') {
+      await this.realtimeGateway.checkAndCleanupAwayUsers();
+    }
+  }
+}

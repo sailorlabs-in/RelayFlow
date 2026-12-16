@@ -1,0 +1,3770 @@
+@import 'tailwindcss';
+
+/* ============================================================
+   Tailwind v4 Custom Theme
+   ============================================================ */
+@theme {
+  /* Fonts */
+  --font-sans:
+    'Outfit', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', Roboto, sans-serif;
+
+  /* Brand Colors */
+  --color-indigo-500: var(--accent-primary);
+  --color-indigo-600: var(--accent-primary-hover);
+  --color-indigo-700: var(--accent-primary-hover);
+  --color-violet-500: var(--accent-secondary);
+  --color-violet-600: var(--accent-secondary);
+  --color-violet-700: var(--accent-secondary);
+  --color-emerald-500: #10b981;
+  --color-emerald-600: #059669;
+
+  /* Spacing extras */
+  --spacing-13: 3.25rem;
+  --spacing-18: 4.5rem;
+}
+
+/* ============================================================
+   Dark Theme Variables (default = Arctic Glass Dark)
+   ============================================================ */
+:root,
+[data-theme='dark'] {
+  --bg-primary: #0d1829;
+  --bg-sidebar: rgba(22, 35, 62, 0.8);
+  --bg-chat: rgba(13, 24, 41, 0.9);
+  --bg-input: rgba(255, 255, 255, 0.04);
+  --bg-input-focus: rgba(255, 255, 255, 0.07);
+
+  --glass-bg: rgba(22, 35, 62, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+  --border-muted: rgba(255, 255, 255, 0.06);
+
+  --text-primary: #f8fafc;
+  --text-secondary: #38bdf8;
+  --text-muted: #64748b;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.05);
+  --msg-in-border: rgba(255, 255, 255, 0.03);
+
+  --dropdown-bg: #1a2540;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.22);
+
+  --theme-btn: rgba(56, 189, 248, 0.08);
+  --theme-btn-hover: rgba(56, 189, 248, 0.15);
+  --theme-btn-active: rgba(56, 189, 248, 0.28);
+  --theme-btn-active-text: #7dd3fc;
+
+  --bg-glow-1: rgba(56, 189, 248, 0.07);
+  --bg-glow-2: rgba(125, 211, 252, 0.07);
+
+  --accent-ring: rgba(56, 189, 248, 0.18);
+  --avatar-ring: rgba(56, 189, 248, 0.28);
+  --online-border: #0d1829;
+
+  --accent-primary: #38bdf8;
+  --accent-primary-hover: #0284c7;
+  --accent-secondary: #7dd3fc;
+  --btn-shadow: 0 4px 14px rgba(56, 189, 248, 0.25);
+  --bg-rail: rgba(8, 14, 28, 0.6);
+}
+
+/* ============================================================
+   Light Theme Variables
+   ============================================================ */
+[data-theme='light'] {
+  --bg-primary: #fffdf8;
+  --bg-sidebar: rgba(248, 244, 234, 0.88);
+  --bg-chat: rgba(255, 253, 248, 0.94);
+  --bg-input: rgba(0, 0, 0, 0.04);
+  --bg-input-focus: rgba(0, 0, 0, 0.07);
+
+  --glass-bg: rgba(248, 244, 234, 0.76);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 8px 32px 0 rgba(198, 124, 0, 0.1);
+  --border-muted: rgba(0, 0, 0, 0.07);
+
+  --text-primary: #1e1e1e;
+  --text-secondary: #734c00;
+  --text-muted: #8a7d70;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.92);
+  --msg-in-border: rgba(0, 0, 0, 0.07);
+
+  --dropdown-bg: #f8f4ea;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.2);
+
+  --theme-btn: rgba(0, 0, 0, 0.06);
+  --theme-btn-hover: rgba(0, 0, 0, 0.1);
+  --theme-btn-active: rgba(198, 124, 0, 0.14);
+  --theme-btn-active-text: #c67c00;
+
+  --bg-glow-1: rgba(198, 124, 0, 0.05);
+  --bg-glow-2: rgba(233, 163, 25, 0.05);
+
+  --accent-ring: rgba(198, 124, 0, 0.18);
+  --avatar-ring: rgba(198, 124, 0, 0.28);
+  --online-border: #fffdf8;
+
+  --accent-primary: #c67c00;
+  --accent-primary-hover: #a86200;
+  --accent-secondary: #e9a319;
+  --btn-shadow: 0 4px 14px rgba(198, 124, 0, 0.25);
+  --bg-rail: rgba(230, 224, 212, 0.96);
+}
+
+/* System preference auto */
+@media (prefers-color-scheme: dark) {
+  [data-theme='system'] {
+    --bg-primary: #0d1829;
+    --bg-sidebar: rgba(22, 35, 62, 0.8);
+    --bg-chat: rgba(13, 24, 41, 0.9);
+    --bg-input: rgba(255, 255, 255, 0.04);
+    --bg-input-focus: rgba(255, 255, 255, 0.07);
+
+    --glass-bg: rgba(22, 35, 62, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.06);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+    --border-muted: rgba(255, 255, 255, 0.06);
+
+    --text-primary: #f8fafc;
+    --text-secondary: #38bdf8;
+    --text-muted: #64748b;
+
+    --msg-in-bg: rgba(255, 255, 255, 0.05);
+    --msg-in-border: rgba(255, 255, 255, 0.03);
+
+    --dropdown-bg: #1a2540;
+
+    --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.12);
+    --danger-border: rgba(239, 68, 68, 0.22);
+
+    --theme-btn: rgba(56, 189, 248, 0.08);
+    --theme-btn-hover: rgba(56, 189, 248, 0.15);
+    --theme-btn-active: rgba(56, 189, 248, 0.28);
+    --theme-btn-active-text: #7dd3fc;
+
+    --bg-glow-1: rgba(56, 189, 248, 0.07);
+    --bg-glow-2: rgba(125, 211, 252, 0.07);
+
+    --accent-ring: rgba(56, 189, 248, 0.18);
+    --avatar-ring: rgba(56, 189, 248, 0.28);
+    --online-border: #0d1829;
+
+    --accent-primary: #38bdf8;
+    --accent-primary-hover: #0284c7;
+    --accent-secondary: #7dd3fc;
+    --btn-shadow: 0 4px 14px rgba(56, 189, 248, 0.25);
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  [data-theme='system'] {
+    --bg-primary: #fffdf8;
+    --bg-sidebar: rgba(248, 244, 234, 0.88);
+    --bg-chat: rgba(255, 253, 248, 0.94);
+    --bg-input: rgba(0, 0, 0, 0.04);
+    --bg-input-focus: rgba(0, 0, 0, 0.07);
+    --glass-bg: rgba(248, 244, 234, 0.76);
+    --glass-border: rgba(0, 0, 0, 0.08);
+    --glass-shadow: 0 8px 32px 0 rgba(198, 124, 0, 0.1);
+    --border-muted: rgba(0, 0, 0, 0.07);
+    --text-primary: #1e1e1e;
+    --text-secondary: #734c00;
+    --text-muted: #8a7d70;
+    --msg-in-bg: rgba(255, 255, 255, 0.92);
+    --msg-in-border: rgba(0, 0, 0, 0.07);
+    --dropdown-bg: #f8f4ea;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+    --danger: #dc2626;
+    --danger-bg: rgba(220, 38, 38, 0.08);
+    --danger-border: rgba(220, 38, 38, 0.2);
+    --theme-btn: rgba(0, 0, 0, 0.06);
+    --theme-btn-hover: rgba(0, 0, 0, 0.1);
+    --theme-btn-active: rgba(198, 124, 0, 0.14);
+    --theme-btn-active-text: #c67c00;
+    --bg-glow-1: rgba(198, 124, 0, 0.05);
+    --bg-glow-2: rgba(233, 163, 25, 0.05);
+    --accent-ring: rgba(198, 124, 0, 0.18);
+    --avatar-ring: rgba(198, 124, 0, 0.28);
+    --online-border: #fffdf8;
+    --accent-primary: #c67c00;
+    --accent-primary-hover: #a86200;
+    --accent-secondary: #e9a319;
+    --btn-shadow: 0 4px 14px rgba(198, 124, 0, 0.25);
+  }
+}
+
+/* Fallback/Default for --bg-rail based on the theme's sidebar background */
+[data-theme] {
+  --bg-rail: color-mix(in srgb, var(--bg-sidebar) 88%, black 4%);
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+  background-image:
+    radial-gradient(circle at 10% 20%, var(--bg-glow-1) 0%, transparent 50%),
+    radial-gradient(circle at 90% 80%, var(--bg-glow-2) 0%, transparent 50%),
+    radial-gradient(
+      circle at 50% 50%,
+      color-mix(in srgb, var(--bg-primary) 98%, var(--accent-primary)) 0%,
+      var(--bg-primary) 100%
+    );
+  transition:
+    background-color 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 3.5px;
+  height: 3.5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+/* Focus visible */
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   Animations
+   ============================================================ */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes floatBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes typingBounce {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(-5px);
+    opacity: 1;
+  }
+}
+
+@keyframes pulseDot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ============================================================
+   Tailwind @utility: reusable component classes
+   ============================================================ */
+
+/* Glass panel */
+@utility glass-panel {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 1px rgba(255, 255, 255, 0.05);
+  border-radius: 1.25rem;
+  transition:
+    background 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Text token utilities */
+@utility text-theme-primary {
+  color: var(--text-primary);
+}
+@utility text-theme-secondary {
+  color: var(--text-secondary);
+}
+@utility text-theme-muted {
+  color: var(--text-muted);
+}
+
+/* Background token utilities */
+@utility bg-theme-primary {
+  background-color: var(--bg-primary);
+}
+@utility bg-theme-sidebar {
+  background-color: var(--bg-sidebar);
+}
+@utility bg-theme-chat {
+  background-color: var(--bg-chat);
+}
+@utility bg-theme-input {
+  background-color: var(--bg-input);
+}
+
+/* Border token utilities */
+@utility border-theme {
+  border-color: var(--border-muted);
+}
+@utility border-glass {
+  border-color: var(--glass-border);
+}
+
+/* Avatar */
+.avatar-base {
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    135deg,
+    var(--accent-primary) 0%,
+    var(--accent-secondary) 100%
+  );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+  position: relative;
+  box-shadow:
+    0 0 0 2px var(--avatar-ring),
+    var(--btn-shadow);
+  transition:
+    box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* Hover lift only where a real hover exists; on touch it would stick */
+@media (hover: hover) and (pointer: fine) {
+  .avatar-base:hover {
+    transform: scale(1.04);
+    box-shadow:
+      0 0 0 3px var(--avatar-ring),
+      0 8px 20px rgba(0, 0, 0, 0.15);
+  }
+}
+
+/* Avatar sizes for the mobile screens (.avatar-base outranks utilities) */
+.list-avatar .avatar-base {
+  width: 50px;
+  height: 50px;
+  font-size: 19px;
+}
+.hero-avatar .avatar-base {
+  width: 88px;
+  height: 88px;
+  font-size: 34px;
+}
+
+.avatar-online::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background-color: #10b981;
+  border: 2px solid var(--online-border);
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.5);
+}
+
+/* Gradient text */
+@utility gradient-text {
+  background: linear-gradient(
+    135deg,
+    var(--accent-primary) 0%,
+    var(--accent-secondary) 100%
+  );
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Input base */
+@utility input-base {
+  background: var(--bg-input);
+  border: 1.5px solid var(--glass-border);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+@utility input-focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  background: var(--bg-input-focus);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+/* Send button */
+@utility btn-send {
+  background: linear-gradient(
+    135deg,
+    var(--accent-primary) 0%,
+    var(--accent-secondary) 100%
+  );
+  color: white;
+  border: none;
+  border-radius: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+  box-shadow: var(--btn-shadow);
+}
+
+/* Theme switcher */
+@utility theme-switcher {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--theme-btn);
+  border-radius: 0.625rem;
+  padding: 3px;
+  border: 1px solid var(--glass-border);
+}
+
+@utility theme-btn {
+  background: transparent;
+  border: none;
+  border-radius: 7px;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+}
+
+@utility theme-btn-active {
+  background: var(--theme-btn-active);
+  color: var(--theme-btn-active-text);
+}
+
+/* Typing dot */
+@utility typing-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--text-muted);
+  animation: typingBounce 1.3s infinite ease-in-out;
+}
+
+/* Float animation */
+@utility animate-float {
+  animation: floatBob 4s ease-in-out infinite;
+}
+
+/* fadeIn animation */
+@utility animate-fade-in {
+  animation: fadeIn 0.22s ease-out;
+}
+
+/* slideUp animation */
+@utility animate-slide-up {
+  animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ============================================================
+   Native-feel platform baseline (phones and the installed PWA)
+   ============================================================ */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  overscroll-behavior: none;
+}
+
+/* Fire click immediately: these never double-tap-zoom */
+button,
+a,
+[role='button'],
+label {
+  touch-action: manipulation;
+}
+
+/* Controls are not content: no text selection or callout on long-press */
+button,
+[role='button'],
+[role='tab'] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Inner scrollers keep their own bounce without dragging the page */
+.native-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ============================================================
+   Liquid glass (mobile shell)
+   A frosted, light-bending surface: heavy blur with boosted saturation so the
+   ambient colour behind it glows through, a diagonal sheen, and a bright top
+   edge that reads as the rim of the glass.
+   ============================================================ */
+@utility liquid-glass {
+  background:
+    linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.13) 0%,
+      rgba(255, 255, 255, 0.03) 42%,
+      rgba(255, 255, 255, 0.07) 100%
+    ),
+    var(--glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  backdrop-filter: blur(24px) saturate(185%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    var(--glass-shadow);
+}
+
+/* Thicker glass for surfaces that float over content: tab bar, sheets */
+@utility liquid-glass-strong {
+  background:
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.18) 0%,
+      rgba(255, 255, 255, 0.04) 45%,
+      rgba(255, 255, 255, 0.1) 100%
+    ),
+    var(--glass-bg);
+  -webkit-backdrop-filter: blur(34px) saturate(200%);
+  backdrop-filter: blur(34px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.06),
+    0 18px 40px rgba(0, 0, 0, 0.32);
+}
+
+[data-theme='light'] .liquid-glass-strong {
+  border-color: rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 18px 40px rgba(120, 80, 0, 0.14);
+}
+
+/* Mobile navigation bar controls: glass circles with 44px targets */
+.mobile-nav-action {
+  width: 40px;
+  height: 40px;
+  margin: 2px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px !important;
+  color: var(--accent-primary);
+  background:
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.14),
+      rgba(255, 255, 255, 0.03)
+    ),
+    var(--glass-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition:
+    transform 120ms ease-out,
+    background-color 120ms ease-out;
+}
+.mobile-nav-action:active {
+  transform: scale(0.88);
+  background-color: var(--theme-btn-hover);
+}
+
+.mobile-nav-back {
+  height: 40px;
+  min-width: 40px;
+  margin: 2px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 10px 0 6px;
+  border-radius: 9999px !important;
+  color: var(--accent-primary);
+  font-weight: 500;
+  background:
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.14),
+      rgba(255, 255, 255, 0.03)
+    ),
+    var(--glass-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: transform 120ms ease-out;
+}
+.mobile-nav-back:active {
+  transform: scale(0.92);
+}
+
+/* MotionDirector animates these surfaces with GSAP while it is active */
+html[data-gsap] .animate-slide-up {
+  animation: none;
+}
+
+/* Exit copies (components/motion/ghost.ts): a clone would otherwise replay
+   its CSS entrance (fade-in backdrops) before GSAP takes it out. */
+[data-motion-ghost],
+[data-motion-ghost] * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Full-screen modal backdrops only fade. fadeIn's 8px slide would move the
+   whole blurred layer, and the modal with it, every frame. */
+@keyframes overlayIn {
+  from {
+    opacity: 0;
+  }
+}
+.fixed.inset-0.animate-fade-in {
+  animation-name: overlayIn;
+  animation-duration: 0.2s;
+}
+
+/* On phones, a backdrop blur over the whole screen is the most expensive
+   thing a modal does, and it repaints while the modal animates in. The
+   backdrops are already dark enough to read the same without it. */
+@media (pointer: coarse) {
+  .fixed.inset-0[class*='backdrop-blur'] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Outgoing message bubble */
+@utility msg-bubble-out {
+  background: linear-gradient(
+    135deg,
+    var(--accent-primary) 0%,
+    color-mix(in srgb, var(--accent-secondary) 85%, white 15%) 100%
+  );
+  color: white;
+  border-bottom-right-radius: 4px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Incoming message bubble */
+@utility msg-bubble-in {
+  background: var(--msg-in-bg);
+  color: var(--text-primary);
+  border-bottom-left-radius: 4px;
+  border: 1px solid var(--msg-in-border);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+}
+
+/* Mobile chat screen: bubbles read as glass over the ambient glow. No
+   backdrop-filter here: a long feed of blurred bubbles would cost frames on
+   every scroll, and the tint plus rim highlight sells the material. */
+.mobile-chat .msg-bubble-in {
+  background:
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.12),
+      rgba(255, 255, 255, 0.03) 55%
+    ),
+    var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 14px rgba(0, 0, 0, 0.12);
+}
+.mobile-chat .msg-bubble-out {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 6px 16px color-mix(in srgb, var(--accent-primary) 28%, transparent);
+}
+
+/* Touch and mobile gestures for chat messages */
+.msg-bubble-in,
+.msg-bubble-out,
+[id^='msg-'] {
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Dropdown */
+@utility dropdown-base {
+  background: var(--dropdown-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+  border-radius: 0.75rem;
+  backdrop-filter: blur(12px);
+}
+
+/* ============================================================
+   Emerald/Forest Green Theme Variables (Option 1)
+   ============================================================ */
+[data-theme='dark'][data-theme-schema='emerald'] {
+  --bg-primary: #131d18;
+  --bg-sidebar: rgba(25, 38, 30, 0.8);
+  --bg-chat: rgba(19, 29, 24, 0.9);
+  --bg-input: rgba(255, 255, 255, 0.04);
+  --bg-input-focus: rgba(255, 255, 255, 0.07);
+
+  --glass-bg: rgba(25, 38, 30, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+  --border-muted: rgba(255, 255, 255, 0.06);
+
+  --text-primary: #ecfdf5;
+  --text-secondary: #10b981;
+  --text-muted: #7fa392;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.05);
+  --msg-in-border: rgba(255, 255, 255, 0.03);
+
+  --dropdown-bg: #1b2820;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.22);
+
+  --theme-btn: rgba(16, 185, 129, 0.08);
+  --theme-btn-hover: rgba(16, 185, 129, 0.15);
+  --theme-btn-active: rgba(16, 185, 129, 0.28);
+  --theme-btn-active-text: #34d399;
+
+  --bg-glow-1: rgba(16, 185, 129, 0.07);
+  --bg-glow-2: rgba(52, 211, 153, 0.07);
+
+  --accent-ring: rgba(16, 185, 129, 0.18);
+  --avatar-ring: rgba(16, 185, 129, 0.28);
+  --online-border: #131d18;
+
+  --accent-primary: #10b981;
+  --accent-primary-hover: #059669;
+  --accent-secondary: #34d399;
+  --btn-shadow: 0 4px 14px rgba(16, 185, 129, 0.25);
+}
+
+[data-theme='light'][data-theme-schema='emerald'] {
+  --bg-primary: #f4faf6;
+  --bg-sidebar: rgba(230, 242, 235, 0.88);
+  --bg-chat: rgba(244, 250, 246, 0.94);
+  --bg-input: rgba(0, 0, 0, 0.04);
+  --bg-input-focus: rgba(0, 0, 0, 0.07);
+
+  --glass-bg: rgba(230, 242, 235, 0.76);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 8px 32px 0 rgba(16, 185, 129, 0.1);
+  --border-muted: rgba(0, 0, 0, 0.07);
+
+  --text-primary: #1f2e26;
+  --text-secondary: #0a6c3c;
+  --text-muted: #607a6d;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.92);
+  --msg-in-border: rgba(0, 0, 0, 0.07);
+
+  --dropdown-bg: #e6f2eb;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.2);
+
+  --theme-btn: rgba(0, 0, 0, 0.06);
+  --theme-btn-hover: rgba(0, 0, 0, 0.1);
+  --theme-btn-active: rgba(15, 159, 88, 0.14);
+  --theme-btn-active-text: #0f9f58;
+
+  --bg-glow-1: rgba(15, 159, 88, 0.05);
+  --bg-glow-2: rgba(16, 185, 129, 0.05);
+
+  --accent-ring: rgba(15, 159, 88, 0.18);
+  --avatar-ring: rgba(15, 159, 88, 0.28);
+  --online-border: #f4faf6;
+
+  --accent-primary: #0f9f58;
+  --accent-primary-hover: #0b7f46;
+  --accent-secondary: #10b981;
+  --btn-shadow: 0 4px 14px rgba(15, 159, 88, 0.25);
+}
+
+/* ============================================================
+   Golden Amber Theme Variables (Option 2 - Brand Active)
+   ============================================================ */
+[data-theme='dark'][data-theme-schema='golden'] {
+  --bg-primary: #1b1a16;
+  --bg-sidebar: rgba(38, 36, 28, 0.8);
+  --bg-chat: rgba(27, 26, 22, 0.9);
+  --bg-input: rgba(255, 255, 255, 0.04);
+  --bg-input-focus: rgba(255, 255, 255, 0.07);
+
+  --glass-bg: rgba(38, 36, 28, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.07);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+  --border-muted: rgba(255, 255, 255, 0.07);
+
+  --text-primary: #f5f5f5;
+  --text-secondary: #e9a319;
+  --text-muted: #8c8c8c;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.05);
+  --msg-in-border: rgba(255, 255, 255, 0.04);
+
+  --dropdown-bg: #252420;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.22);
+
+  --theme-btn: rgba(233, 163, 25, 0.08);
+  --theme-btn-hover: rgba(233, 163, 25, 0.15);
+  --theme-btn-active: rgba(233, 163, 25, 0.28);
+  --theme-btn-active-text: #fbbf24;
+
+  --bg-glow-1: rgba(233, 163, 25, 0.07);
+  --bg-glow-2: rgba(251, 191, 36, 0.07);
+
+  --accent-ring: rgba(233, 163, 25, 0.18);
+  --avatar-ring: rgba(233, 163, 25, 0.28);
+  --online-border: #1b1a16;
+
+  --accent-primary: #e9a319;
+  --accent-primary-hover: #c67c00;
+  --accent-secondary: #fbbf24;
+  --btn-shadow: 0 4px 14px rgba(233, 163, 25, 0.25);
+}
+
+[data-theme='light'][data-theme-schema='golden'] {
+  --bg-primary: #f5f5f5;
+  --bg-sidebar: rgba(238, 234, 226, 0.88);
+  --bg-chat: rgba(245, 245, 245, 0.94);
+  --bg-input: rgba(0, 0, 0, 0.04);
+  --bg-input-focus: rgba(0, 0, 0, 0.07);
+
+  --glass-bg: rgba(238, 234, 226, 0.76);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 8px 32px 0 rgba(198, 124, 0, 0.1);
+  --border-muted: rgba(0, 0, 0, 0.07);
+
+  --text-primary: #1a1a1a;
+  --text-secondary: #734c00;
+  --text-muted: #8a7d70;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.92);
+  --msg-in-border: rgba(0, 0, 0, 0.07);
+
+  --dropdown-bg: #eeeae2;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.2);
+
+  --theme-btn: rgba(0, 0, 0, 0.06);
+  --theme-btn-hover: rgba(0, 0, 0, 0.1);
+  --theme-btn-active: rgba(198, 124, 0, 0.14);
+  --theme-btn-active-text: #c67c00;
+
+  --bg-glow-1: rgba(198, 124, 0, 0.05);
+  --bg-glow-2: rgba(233, 163, 25, 0.05);
+
+  --accent-ring: rgba(198, 124, 0, 0.18);
+  --avatar-ring: rgba(198, 124, 0, 0.28);
+  --online-border: #f5f5f5;
+
+  --accent-primary: #c67c00;
+  --accent-primary-hover: #a86200;
+  --accent-secondary: #e9a319;
+  --btn-shadow: 0 4px 14px rgba(198, 124, 0, 0.25);
+}
+
+/* ============================================================
+   Warm Coffee Theme Variables (Option 3)
+   ============================================================ */
+[data-theme='dark'][data-theme-schema='coffee'] {
+  --bg-primary: #2a221d;
+  --bg-sidebar: rgba(48, 38, 32, 0.8);
+  --bg-chat: rgba(42, 34, 29, 0.9);
+  --bg-input: rgba(255, 255, 255, 0.04);
+  --bg-input-focus: rgba(255, 255, 255, 0.07);
+
+  --glass-bg: rgba(48, 38, 32, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.07);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45);
+  --border-muted: rgba(255, 255, 255, 0.07);
+
+  --text-primary: #faf6f1;
+  --text-secondary: #c89f7b;
+  --text-muted: #8c776c;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.06);
+  --msg-in-border: rgba(255, 255, 255, 0.04);
+
+  --dropdown-bg: #342b25;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.22);
+
+  --theme-btn: rgba(200, 159, 123, 0.08);
+  --theme-btn-hover: rgba(200, 159, 123, 0.15);
+  --theme-btn-active: rgba(200, 159, 123, 0.28);
+  --theme-btn-active-text: #e8b980;
+
+  --bg-glow-1: rgba(200, 159, 123, 0.07);
+  --bg-glow-2: rgba(232, 185, 128, 0.07);
+
+  --accent-ring: rgba(200, 159, 123, 0.18);
+  --avatar-ring: rgba(200, 159, 123, 0.28);
+  --online-border: #2a221d;
+
+  --accent-primary: #c89f7b;
+  --accent-primary-hover: #d7b18e;
+  --accent-secondary: #e8b980;
+  --btn-shadow: 0 4px 14px rgba(200, 159, 123, 0.25);
+}
+
+[data-theme='light'][data-theme-schema='coffee'] {
+  --bg-primary: #faf6f1;
+  --bg-sidebar: rgba(243, 236, 228, 0.88);
+  --bg-chat: rgba(250, 246, 241, 0.94);
+  --bg-input: rgba(0, 0, 0, 0.04);
+  --bg-input-focus: rgba(0, 0, 0, 0.07);
+
+  --glass-bg: rgba(243, 236, 228, 0.76);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 8px 32px 0 rgba(139, 94, 60, 0.1);
+  --border-muted: rgba(0, 0, 0, 0.07);
+
+  --text-primary: #3b2f2f;
+  --text-secondary: #5e4b4b;
+  --text-muted: #8c776c;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.92);
+  --msg-in-border: rgba(0, 0, 0, 0.07);
+
+  --dropdown-bg: #f3ece4;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.2);
+
+  --theme-btn: rgba(0, 0, 0, 0.06);
+  --theme-btn-hover: rgba(0, 0, 0, 0.1);
+  --theme-btn-active: rgba(139, 94, 60, 0.14);
+  --theme-btn-active-text: #8b5e3c;
+
+  --bg-glow-1: rgba(139, 94, 60, 0.05);
+  --bg-glow-2: rgba(217, 160, 102, 0.05);
+
+  --accent-ring: rgba(139, 94, 60, 0.18);
+  --avatar-ring: rgba(139, 94, 60, 0.28);
+  --online-border: #faf6f1;
+
+  --accent-primary: #8b5e3c;
+  --accent-primary-hover: #734e32;
+  --accent-secondary: #d9a066;
+  --btn-shadow: 0 4px 14px rgba(139, 94, 60, 0.25);
+}
+
+/* ============================================================
+   Deep Violet Theme Variables (Option 4)
+   ============================================================ */
+[data-theme='dark'][data-theme-schema='violet'] {
+  --bg-primary: #181227;
+  --bg-sidebar: rgba(32, 24, 50, 0.8);
+  --bg-chat: rgba(24, 18, 39, 0.9);
+  --bg-input: rgba(255, 255, 255, 0.04);
+  --bg-input-focus: rgba(255, 255, 255, 0.07);
+
+  --glass-bg: rgba(32, 24, 50, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.07);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+  --border-muted: rgba(255, 255, 255, 0.07);
+
+  --text-primary: #f4f0ff;
+  --text-secondary: #9e77ed;
+  --text-muted: #857b9e;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.05);
+  --msg-in-border: rgba(255, 255, 255, 0.04);
+
+  --dropdown-bg: #231a36;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.22);
+
+  --theme-btn: rgba(158, 119, 237, 0.08);
+  --theme-btn-hover: rgba(158, 119, 237, 0.15);
+  --theme-btn-active: rgba(158, 119, 237, 0.28);
+  --theme-btn-active-text: #b794f4;
+
+  --bg-glow-1: rgba(158, 119, 237, 0.07);
+  --bg-glow-2: rgba(183, 148, 244, 0.07);
+
+  --accent-ring: rgba(158, 119, 237, 0.18);
+  --avatar-ring: rgba(158, 119, 237, 0.28);
+  --online-border: #181227;
+
+  --accent-primary: #9e77ed;
+  --accent-primary-hover: #7f56d9;
+  --accent-secondary: #b794f4;
+  --btn-shadow: 0 4px 14px rgba(158, 119, 237, 0.25);
+}
+
+[data-theme='light'][data-theme-schema='violet'] {
+  --bg-primary: #f9f5ff;
+  --bg-sidebar: rgba(240, 229, 255, 0.88);
+  --bg-chat: rgba(249, 251, 255, 0.94);
+  --bg-input: rgba(0, 0, 0, 0.04);
+  --bg-input-focus: rgba(0, 0, 0, 0.07);
+
+  --glass-bg: rgba(240, 229, 255, 0.76);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 8px 32px 0 rgba(127, 86, 217, 0.1);
+  --border-muted: rgba(0, 0, 0, 0.07);
+
+  --text-primary: #2b1f4d;
+  --text-secondary: #53389e;
+  --text-muted: #72639e;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.92);
+  --msg-in-border: rgba(0, 0, 0, 0.07);
+
+  --dropdown-bg: #f0e5ff;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.2);
+
+  --theme-btn: rgba(0, 0, 0, 0.06);
+  --theme-btn-hover: rgba(0, 0, 0, 0.1);
+  --theme-btn-active: rgba(127, 86, 217, 0.14);
+  --theme-btn-active-text: #7f56d9;
+
+  --bg-glow-1: rgba(127, 86, 217, 0.05);
+  --bg-glow-2: rgba(158, 119, 237, 0.05);
+
+  --accent-ring: rgba(127, 86, 217, 0.18);
+  --avatar-ring: rgba(127, 86, 217, 0.28);
+  --online-border: #f9f5ff;
+
+  --accent-primary: #7f56d9;
+  --accent-primary-hover: #6941c6;
+  --accent-secondary: #9e77ed;
+  --btn-shadow: 0 4px 14px rgba(127, 86, 217, 0.25);
+}
+
+/* ============================================================
+   System theme selectors matching data-theme-schema
+   ============================================================ */
+@media (prefers-color-scheme: dark) {
+  [data-theme='system'][data-theme-schema='emerald'] {
+    --bg-primary: #131d18;
+    --bg-sidebar: rgba(25, 38, 30, 0.8);
+    --bg-chat: rgba(19, 29, 24, 0.9);
+    --bg-input: rgba(255, 255, 255, 0.04);
+    --bg-input-focus: rgba(255, 255, 255, 0.07);
+    --glass-bg: rgba(25, 38, 30, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.07);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+    --border-muted: rgba(255, 255, 255, 0.06);
+    --text-primary: #ecfdf5;
+    --text-secondary: #10b981;
+    --text-muted: #7fa392;
+    --msg-in-bg: rgba(255, 255, 255, 0.05);
+    --msg-in-border: rgba(255, 255, 255, 0.03);
+    --dropdown-bg: #1b2820;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.12);
+    --danger-border: rgba(239, 68, 68, 0.22);
+    --theme-btn: rgba(16, 185, 129, 0.08);
+    --theme-btn-hover: rgba(16, 185, 129, 0.15);
+    --theme-btn-active: rgba(16, 185, 129, 0.28);
+    --theme-btn-active-text: #34d399;
+    --bg-glow-1: rgba(16, 185, 129, 0.07);
+    --bg-glow-2: rgba(52, 211, 153, 0.07);
+    --accent-ring: rgba(16, 185, 129, 0.18);
+    --avatar-ring: rgba(16, 185, 129, 0.28);
+    --online-border: #131d18;
+    --accent-primary: #10b981;
+    --accent-primary-hover: #059669;
+    --accent-secondary: #34d399;
+    --btn-shadow: 0 4px 14px rgba(16, 185, 129, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='coffee'] {
+    --bg-primary: #2a221d;
+    --bg-sidebar: rgba(48, 38, 32, 0.8);
+    --bg-chat: rgba(42, 34, 29, 0.9);
+    --bg-input: rgba(255, 255, 255, 0.04);
+    --bg-input-focus: rgba(255, 255, 255, 0.07);
+    --glass-bg: rgba(48, 38, 32, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.07);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45);
+    --border-muted: rgba(255, 255, 255, 0.07);
+    --text-primary: #faf6f1;
+    --text-secondary: #c89f7b;
+    --text-muted: #8c776c;
+    --msg-in-bg: rgba(255, 255, 255, 0.06);
+    --msg-in-border: rgba(255, 255, 255, 0.04);
+    --dropdown-bg: #342b25;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.12);
+    --danger-border: rgba(239, 68, 68, 0.22);
+    --theme-btn: rgba(200, 159, 123, 0.08);
+    --theme-btn-hover: rgba(200, 159, 123, 0.15);
+    --theme-btn-active: rgba(200, 159, 123, 0.28);
+    --theme-btn-active-text: #e8b980;
+    --bg-glow-1: rgba(200, 159, 123, 0.07);
+    --bg-glow-2: rgba(232, 185, 128, 0.07);
+    --accent-ring: rgba(200, 159, 123, 0.18);
+    --avatar-ring: rgba(200, 159, 123, 0.28);
+    --online-border: #2a221d;
+    --accent-primary: #c89f7b;
+    --accent-primary-hover: #d7b18e;
+    --accent-secondary: #e8b980;
+    --btn-shadow: 0 4px 14px rgba(200, 159, 123, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='violet'] {
+    --bg-primary: #181227;
+    --bg-sidebar: rgba(32, 24, 50, 0.8);
+    --bg-chat: rgba(24, 18, 39, 0.9);
+    --bg-input: rgba(255, 255, 255, 0.04);
+    --bg-input-focus: rgba(255, 255, 255, 0.07);
+    --glass-bg: rgba(32, 24, 50, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.07);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+    --border-muted: rgba(255, 255, 255, 0.07);
+    --text-primary: #f4f0ff;
+    --text-secondary: #9e77ed;
+    --text-muted: #857b9e;
+    --msg-in-bg: rgba(255, 255, 255, 0.05);
+    --msg-in-border: rgba(255, 255, 255, 0.04);
+    --dropdown-bg: #231a36;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.12);
+    --danger-border: rgba(239, 68, 68, 0.22);
+    --theme-btn: rgba(158, 119, 237, 0.08);
+    --theme-btn-hover: rgba(158, 119, 237, 0.15);
+    --theme-btn-active: rgba(158, 119, 237, 0.28);
+    --theme-btn-active-text: #b794f4;
+    --bg-glow-1: rgba(158, 119, 237, 0.07);
+    --bg-glow-2: rgba(183, 148, 244, 0.07);
+    --accent-ring: rgba(158, 119, 237, 0.18);
+    --avatar-ring: rgba(158, 119, 237, 0.28);
+    --online-border: #181227;
+    --accent-primary: #9e77ed;
+    --accent-primary-hover: #7f56d9;
+    --accent-secondary: #b794f4;
+    --btn-shadow: 0 4px 14px rgba(158, 119, 237, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='golden'] {
+    --bg-primary: #1b1a16;
+    --bg-sidebar: rgba(38, 36, 28, 0.8);
+    --bg-chat: rgba(27, 26, 22, 0.9);
+    --bg-input: rgba(255, 255, 255, 0.04);
+    --bg-input-focus: rgba(255, 255, 255, 0.07);
+    --glass-bg: rgba(38, 36, 28, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.07);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+    --border-muted: rgba(255, 255, 255, 0.07);
+    --text-primary: #f5f5f5;
+    --text-secondary: #e9a319;
+    --text-muted: #8c8c8c;
+    --msg-in-bg: rgba(255, 255, 255, 0.05);
+    --msg-in-border: rgba(255, 255, 255, 0.04);
+    --dropdown-bg: #252420;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.12);
+    --danger-border: rgba(239, 68, 68, 0.22);
+    --theme-btn: rgba(233, 163, 25, 0.08);
+    --theme-btn-hover: rgba(233, 163, 25, 0.15);
+    --theme-btn-active: rgba(233, 163, 25, 0.28);
+    --theme-btn-active-text: #fbbf24;
+    --bg-glow-1: rgba(233, 163, 25, 0.07);
+    --bg-glow-2: rgba(251, 191, 36, 0.07);
+    --accent-ring: rgba(233, 163, 25, 0.18);
+    --avatar-ring: rgba(233, 163, 25, 0.28);
+    --online-border: #1b1a16;
+    --accent-primary: #e9a319;
+    --accent-primary-hover: #c67c00;
+    --accent-secondary: #fbbf24;
+    --btn-shadow: 0 4px 14px rgba(233, 163, 25, 0.25);
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  [data-theme='system'][data-theme-schema='emerald'] {
+    --bg-primary: #f4faf6;
+    --bg-sidebar: rgba(230, 242, 235, 0.88);
+    --bg-chat: rgba(244, 250, 246, 0.94);
+    --bg-input: rgba(0, 0, 0, 0.04);
+    --bg-input-focus: rgba(0, 0, 0, 0.07);
+    --glass-bg: rgba(230, 242, 235, 0.76);
+    --glass-border: rgba(0, 0, 0, 0.08);
+    --glass-shadow: 0 8px 32px 0 rgba(16, 185, 129, 0.1);
+    --border-muted: rgba(0, 0, 0, 0.07);
+    --text-primary: #1f2e26;
+    --text-secondary: #0a6c3c;
+    --text-muted: #607a6d;
+    --msg-in-bg: rgba(255, 255, 255, 0.92);
+    --msg-in-border: rgba(0, 0, 0, 0.07);
+    --dropdown-bg: #e6f2eb;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+    --danger: #dc2626;
+    --danger-bg: rgba(220, 38, 38, 0.08);
+    --danger-border: rgba(220, 38, 38, 0.2);
+    --theme-btn: rgba(0, 0, 0, 0.06);
+    --theme-btn-hover: rgba(0, 0, 0, 0.1);
+    --theme-btn-active: rgba(15, 159, 88, 0.14);
+    --theme-btn-active-text: #0f9f58;
+    --bg-glow-1: rgba(15, 159, 88, 0.05);
+    --bg-glow-2: rgba(16, 185, 129, 0.05);
+    --accent-ring: rgba(15, 159, 88, 0.18);
+    --avatar-ring: rgba(15, 159, 88, 0.28);
+    --online-border: #f4faf6;
+    --accent-primary: #0f9f58;
+    --accent-primary-hover: #0b7f46;
+    --accent-secondary: #10b981;
+    --btn-shadow: 0 4px 14px rgba(15, 159, 88, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='golden'] {
+    --bg-primary: #f5f5f5;
+    --bg-sidebar: rgba(238, 234, 226, 0.88);
+    --bg-chat: rgba(245, 245, 245, 0.94);
+    --bg-input: rgba(0, 0, 0, 0.04);
+    --bg-input-focus: rgba(0, 0, 0, 0.07);
+    --glass-bg: rgba(238, 234, 226, 0.76);
+    --glass-border: rgba(0, 0, 0, 0.08);
+    --glass-shadow: 0 8px 32px 0 rgba(198, 124, 0, 0.1);
+    --border-muted: rgba(0, 0, 0, 0.07);
+    --text-primary: #1a1a1a;
+    --text-secondary: #734c00;
+    --text-muted: #8a7d70;
+    --msg-in-bg: rgba(255, 255, 255, 0.92);
+    --msg-in-border: rgba(0, 0, 0, 0.07);
+    --dropdown-bg: #eeeae2;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+    --danger: #dc2626;
+    --danger-bg: rgba(220, 38, 38, 0.08);
+    --danger-border: rgba(220, 38, 38, 0.2);
+    --theme-btn: rgba(0, 0, 0, 0.06);
+    --theme-btn-hover: rgba(0, 0, 0, 0.1);
+    --theme-btn-active: rgba(198, 124, 0, 0.14);
+    --theme-btn-active-text: #c67c00;
+    --bg-glow-1: rgba(198, 124, 0, 0.05);
+    --bg-glow-2: rgba(233, 163, 25, 0.05);
+    --accent-ring: rgba(198, 124, 0, 0.18);
+    --avatar-ring: rgba(198, 124, 0, 0.28);
+    --online-border: #f5f5f5;
+    --accent-primary: #c67c00;
+    --accent-primary-hover: #a86200;
+    --accent-secondary: #e9a319;
+    --btn-shadow: 0 4px 14px rgba(198, 124, 0, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='coffee'] {
+    --bg-primary: #faf6f1;
+    --bg-sidebar: rgba(243, 236, 228, 0.88);
+    --bg-chat: rgba(250, 246, 241, 0.94);
+    --bg-input: rgba(0, 0, 0, 0.04);
+    --bg-input-focus: rgba(0, 0, 0, 0.07);
+    --glass-bg: rgba(243, 236, 228, 0.76);
+    --glass-border: rgba(0, 0, 0, 0.08);
+    --glass-shadow: 0 8px 32px 0 rgba(139, 94, 60, 0.1);
+    --border-muted: rgba(0, 0, 0, 0.07);
+    --text-primary: #3b2f2f;
+    --text-secondary: #5e4b4b;
+    --text-muted: #8c776c;
+    --msg-in-bg: rgba(255, 255, 255, 0.92);
+    --msg-in-border: rgba(0, 0, 0, 0.07);
+    --dropdown-bg: #f3ece4;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+    --danger: #dc2626;
+    --danger-bg: rgba(220, 38, 38, 0.08);
+    --danger-border: rgba(220, 38, 38, 0.2);
+    --theme-btn: rgba(0, 0, 0, 0.06);
+    --theme-btn-hover: rgba(0, 0, 0, 0.1);
+    --theme-btn-active: rgba(139, 94, 60, 0.14);
+    --theme-btn-active-text: #8b5e3c;
+    --bg-glow-1: rgba(139, 94, 60, 0.05);
+    --bg-glow-2: rgba(217, 160, 102, 0.05);
+    --accent-ring: rgba(139, 94, 60, 0.18);
+    --avatar-ring: rgba(139, 94, 60, 0.28);
+    --online-border: #faf6f1;
+    --accent-primary: #8b5e3c;
+    --accent-primary-hover: #734e32;
+    --accent-secondary: #d9a066;
+    --btn-shadow: 0 4px 14px rgba(139, 94, 60, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='violet'] {
+    --bg-primary: #f9f5ff;
+    --bg-sidebar: rgba(240, 229, 255, 0.88);
+    --bg-chat: rgba(249, 251, 255, 0.94);
+    --bg-input: rgba(0, 0, 0, 0.04);
+    --bg-input-focus: rgba(0, 0, 0, 0.07);
+    --glass-bg: rgba(240, 229, 255, 0.76);
+    --glass-border: rgba(0, 0, 0, 0.08);
+    --glass-shadow: 0 8px 32px 0 rgba(127, 86, 217, 0.1);
+    --border-muted: rgba(0, 0, 0, 0.07);
+    --text-primary: #2b1f4d;
+    --text-secondary: #53389e;
+    --text-muted: #72639e;
+    --msg-in-bg: rgba(255, 255, 255, 0.92);
+    --msg-in-border: rgba(0, 0, 0, 0.07);
+    --dropdown-bg: #f0e5ff;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+    --danger: #dc2626;
+    --danger-bg: rgba(220, 38, 38, 0.08);
+    --danger-border: rgba(220, 38, 38, 0.2);
+    --theme-btn: rgba(0, 0, 0, 0.06);
+    --theme-btn-hover: rgba(0, 0, 0, 0.1);
+    --theme-btn-active: rgba(127, 86, 217, 0.14);
+    --theme-btn-active-text: #7f56d9;
+    --bg-glow-1: rgba(127, 86, 217, 0.05);
+    --bg-glow-2: rgba(158, 119, 237, 0.05);
+    --accent-ring: rgba(127, 86, 217, 0.18);
+    --avatar-ring: rgba(127, 86, 217, 0.28);
+    --online-border: #f9f5ff;
+    --accent-primary: #7f56d9;
+    --accent-primary-hover: #6941c6;
+    --accent-secondary: #9e77ed;
+    --btn-shadow: 0 4px 14px rgba(127, 86, 217, 0.25);
+  }
+}
+
+/* ============================================================
+   Linear Inspired Theme Variables (Option 5)
+   ============================================================ */
+[data-theme='dark'][data-theme-schema='linear'] {
+  --bg-primary: #0e1018;
+  --bg-sidebar: rgba(20, 22, 32, 0.8);
+  --bg-chat: rgba(14, 16, 24, 0.9);
+  --bg-input: rgba(255, 255, 255, 0.04);
+  --bg-input-focus: rgba(255, 255, 255, 0.07);
+
+  --glass-bg: rgba(20, 22, 32, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+  --border-muted: rgba(255, 255, 255, 0.06);
+
+  --text-primary: #f8fafc;
+  --text-secondary: #7b89ff;
+  --text-muted: #8e9bae;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.05);
+  --msg-in-border: rgba(255, 255, 255, 0.03);
+
+  --dropdown-bg: #1a1c26;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.22);
+
+  --theme-btn: rgba(123, 137, 255, 0.08);
+  --theme-btn-hover: rgba(123, 137, 255, 0.15);
+  --theme-btn-active: rgba(123, 137, 255, 0.28);
+  --theme-btn-active-text: #a78bfa;
+
+  --bg-glow-1: rgba(123, 137, 255, 0.07);
+  --bg-glow-2: rgba(167, 139, 250, 0.07);
+
+  --accent-ring: rgba(123, 137, 255, 0.18);
+  --avatar-ring: rgba(123, 137, 255, 0.28);
+  --online-border: #0e1018;
+
+  --accent-primary: #7b89ff;
+  --accent-primary-hover: #5e6ad2;
+  --accent-secondary: #a78bfa;
+  --btn-shadow: 0 4px 14px rgba(123, 137, 255, 0.25);
+}
+
+[data-theme='light'][data-theme-schema='linear'] {
+  --bg-primary: #fafafa;
+  --bg-sidebar: rgba(243, 244, 246, 0.88);
+  --bg-chat: rgba(250, 250, 250, 0.94);
+  --bg-input: rgba(0, 0, 0, 0.04);
+  --bg-input-focus: rgba(0, 0, 0, 0.07);
+
+  --glass-bg: rgba(243, 244, 246, 0.76);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 8px 32px 0 rgba(94, 106, 210, 0.1);
+  --border-muted: rgba(0, 0, 0, 0.07);
+
+  --text-primary: #111827;
+  --text-secondary: #4a56be;
+  --text-muted: #6b7280;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.92);
+  --msg-in-border: rgba(0, 0, 0, 0.07);
+
+  --dropdown-bg: #ffffff;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.2);
+
+  --theme-btn: rgba(0, 0, 0, 0.06);
+  --theme-btn-hover: rgba(0, 0, 0, 0.1);
+  --theme-btn-active: rgba(94, 106, 210, 0.14);
+  --theme-btn-active-text: #5e6ad2;
+
+  --bg-glow-1: rgba(94, 106, 210, 0.05);
+  --bg-glow-2: rgba(124, 58, 237, 0.05);
+
+  --accent-ring: rgba(94, 106, 210, 0.18);
+  --avatar-ring: rgba(94, 106, 210, 0.28);
+  --online-border: #fafafa;
+
+  --accent-primary: #5e6ad2;
+  --accent-primary-hover: #4a56be;
+  --accent-secondary: #7c3aed;
+  --btn-shadow: 0 4px 14px rgba(94, 106, 210, 0.25);
+}
+
+/* ============================================================
+   Midnight Emerald Theme Variables (Option 6)
+   ============================================================ */
+[data-theme='dark'][data-theme-schema='midnight_emerald'] {
+  --bg-primary: #0f2220;
+  --bg-sidebar: rgba(18, 40, 36, 0.8);
+  --bg-chat: rgba(15, 34, 32, 0.9);
+  --bg-input: rgba(255, 255, 255, 0.04);
+  --bg-input-focus: rgba(255, 255, 255, 0.07);
+
+  --glass-bg: rgba(18, 40, 36, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+  --border-muted: rgba(255, 255, 255, 0.06);
+
+  --text-primary: #ecfdf5;
+  --text-secondary: #2dd4bf;
+  --text-muted: #57857e;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.05);
+  --msg-in-border: rgba(255, 255, 255, 0.03);
+
+  --dropdown-bg: #172e2b;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.22);
+
+  --theme-btn: rgba(45, 212, 191, 0.08);
+  --theme-btn-hover: rgba(45, 212, 191, 0.15);
+  --theme-btn-active: rgba(45, 212, 191, 0.28);
+  --theme-btn-active-text: #5eead4;
+
+  --bg-glow-1: rgba(45, 212, 191, 0.07);
+  --bg-glow-2: rgba(94, 234, 212, 0.07);
+
+  --accent-ring: rgba(45, 212, 191, 0.18);
+  --avatar-ring: rgba(45, 212, 191, 0.28);
+  --online-border: #0f2220;
+
+  --accent-primary: #2dd4bf;
+  --accent-primary-hover: #14b8a6;
+  --accent-secondary: #5eead4;
+  --btn-shadow: 0 4px 14px rgba(45, 212, 191, 0.25);
+}
+
+[data-theme='light'][data-theme-schema='midnight_emerald'] {
+  --bg-primary: #fcfcfb;
+  --bg-sidebar: rgba(248, 248, 246, 0.88);
+  --bg-chat: rgba(252, 252, 251, 0.94);
+  --bg-input: rgba(0, 0, 0, 0.04);
+  --bg-input-focus: rgba(0, 0, 0, 0.07);
+
+  --glass-bg: rgba(248, 248, 246, 0.76);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 8px 32px 0 rgba(14, 147, 132, 0.1);
+  --border-muted: rgba(0, 0, 0, 0.07);
+
+  --text-primary: #1a1a1a;
+  --text-secondary: #0a6b60;
+  --text-muted: #597370;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.92);
+  --msg-in-border: rgba(0, 0, 0, 0.07);
+
+  --dropdown-bg: #ffffff;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.2);
+
+  --theme-btn: rgba(0, 0, 0, 0.06);
+  --theme-btn-hover: rgba(0, 0, 0, 0.1);
+  --theme-btn-active: rgba(14, 147, 132, 0.14);
+  --theme-btn-active-text: #0e9384;
+
+  --bg-glow-1: rgba(14, 147, 132, 0.05);
+  --bg-glow-2: rgba(21, 184, 166, 0.05);
+
+  --accent-ring: rgba(14, 147, 132, 0.18);
+  --avatar-ring: rgba(14, 147, 132, 0.28);
+  --online-border: #fcfcfb;
+
+  --accent-primary: #0e9384;
+  --accent-primary-hover: #0c7d70;
+  --accent-secondary: #15b8a6;
+  --btn-shadow: 0 4px 14px rgba(14, 147, 132, 0.25);
+}
+
+/* ============================================================
+   Graphite Orange Theme Variables (Option 7)
+   ============================================================ */
+[data-theme='dark'][data-theme-schema='graphite_orange'] {
+  --bg-primary: #151413;
+  --bg-sidebar: rgba(30, 28, 26, 0.8);
+  --bg-chat: rgba(21, 20, 19, 0.9);
+  --bg-input: rgba(255, 255, 255, 0.04);
+  --bg-input-focus: rgba(255, 255, 255, 0.07);
+
+  --glass-bg: rgba(30, 28, 26, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+  --border-muted: rgba(255, 255, 255, 0.06);
+
+  --text-primary: #fafafa;
+  --text-secondary: #ffb347;
+  --text-muted: #8e8a85;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.05);
+  --msg-in-border: rgba(255, 255, 255, 0.03);
+
+  --dropdown-bg: #222020;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.22);
+
+  --theme-btn: rgba(255, 179, 71, 0.08);
+  --theme-btn-hover: rgba(255, 179, 71, 0.15);
+  --theme-btn-active: rgba(255, 179, 71, 0.28);
+  --theme-btn-active-text: #ffd08a;
+
+  --bg-glow-1: rgba(255, 179, 71, 0.07);
+  --bg-glow-2: rgba(255, 208, 138, 0.07);
+
+  --accent-ring: rgba(255, 179, 71, 0.18);
+  --avatar-ring: rgba(255, 179, 71, 0.28);
+  --online-border: #151413;
+
+  --accent-primary: #ffb347;
+  --accent-primary-hover: #e57a00;
+  --accent-secondary: #ffd08a;
+  --btn-shadow: 0 4px 14px rgba(255, 179, 71, 0.25);
+}
+
+[data-theme='light'][data-theme-schema='graphite_orange'] {
+  --bg-primary: #fafafa;
+  --bg-sidebar: rgba(243, 243, 244, 0.88);
+  --bg-chat: rgba(250, 250, 250, 0.94);
+  --bg-input: rgba(0, 0, 0, 0.04);
+  --bg-input-focus: rgba(0, 0, 0, 0.07);
+
+  --glass-bg: rgba(243, 243, 244, 0.76);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 8px 32px 0 rgba(229, 122, 0, 0.1);
+  --border-muted: rgba(0, 0, 0, 0.07);
+
+  --text-primary: #171717;
+  --text-secondary: #b25f00;
+  --text-muted: #737373;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.92);
+  --msg-in-border: rgba(0, 0, 0, 0.07);
+
+  --dropdown-bg: #ffffff;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.2);
+
+  --theme-btn: rgba(0, 0, 0, 0.06);
+  --theme-btn-hover: rgba(0, 0, 0, 0.1);
+  --theme-btn-active: rgba(229, 122, 0, 0.14);
+  --theme-btn-active-text: #e57a00;
+
+  --bg-glow-1: rgba(229, 122, 0, 0.05);
+  --bg-glow-2: rgba(255, 159, 26, 0.05);
+
+  --accent-ring: rgba(229, 122, 0, 0.18);
+  --avatar-ring: rgba(229, 122, 0, 0.28);
+  --online-border: #fafafa;
+
+  --accent-primary: #e57a00;
+  --accent-primary-hover: #c26700;
+  --accent-secondary: #ff9f1a;
+  --btn-shadow: 0 4px 14px rgba(229, 122, 0, 0.25);
+}
+
+/* ============================================================
+   Arctic Glass Theme Variables (Option 8)
+   ============================================================ */
+[data-theme='dark'][data-theme-schema='arctic_glass'] {
+  --bg-primary: #0d1829;
+  --bg-sidebar: rgba(22, 35, 62, 0.8);
+  --bg-chat: rgba(13, 24, 41, 0.9);
+  --bg-input: rgba(255, 255, 255, 0.04);
+  --bg-input-focus: rgba(255, 255, 255, 0.07);
+
+  --glass-bg: rgba(22, 35, 62, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+  --border-muted: rgba(255, 255, 255, 0.06);
+
+  --text-primary: #f8fafc;
+  --text-secondary: #38bdf8;
+  --text-muted: #64748b;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.05);
+  --msg-in-border: rgba(255, 255, 255, 0.03);
+
+  --dropdown-bg: #1a2540;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.22);
+
+  --theme-btn: rgba(56, 189, 248, 0.08);
+  --theme-btn-hover: rgba(56, 189, 248, 0.15);
+  --theme-btn-active: rgba(56, 189, 248, 0.28);
+  --theme-btn-active-text: #7dd3fc;
+
+  --bg-glow-1: rgba(56, 189, 248, 0.07);
+  --bg-glow-2: rgba(125, 211, 252, 0.07);
+
+  --accent-ring: rgba(56, 189, 248, 0.18);
+  --avatar-ring: rgba(56, 189, 248, 0.28);
+  --online-border: #0d1829;
+
+  --accent-primary: #38bdf8;
+  --accent-primary-hover: #0284c7;
+  --accent-secondary: #7dd3fc;
+  --btn-shadow: 0 4px 14px rgba(56, 189, 248, 0.25);
+}
+
+[data-theme='light'][data-theme-schema='arctic_glass'] {
+  --bg-primary: #f8fbff;
+  --bg-sidebar: rgba(240, 246, 255, 0.88);
+  --bg-chat: rgba(248, 251, 255, 0.94);
+  --bg-input: rgba(0, 0, 0, 0.04);
+  --bg-input-focus: rgba(0, 0, 0, 0.07);
+
+  --glass-bg: rgba(240, 246, 255, 0.76);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 153, 255, 0.1);
+  --border-muted: rgba(0, 0, 0, 0.07);
+
+  --text-primary: #111827;
+  --text-secondary: #0077cc;
+  --text-muted: #4b5563;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.92);
+  --msg-in-border: rgba(0, 0, 0, 0.07);
+
+  --dropdown-bg: #ffffff;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.2);
+
+  --theme-btn: rgba(0, 0, 0, 0.06);
+  --theme-btn-hover: rgba(0, 0, 0, 0.1);
+  --theme-btn-active: rgba(0, 153, 255, 0.14);
+  --theme-btn-active-text: #0099ff;
+
+  --bg-glow-1: rgba(0, 153, 255, 0.05);
+  --bg-glow-2: rgba(0, 194, 255, 0.05);
+
+  --accent-ring: rgba(0, 153, 255, 0.18);
+  --avatar-ring: rgba(0, 153, 255, 0.28);
+  --online-border: #f8fbff;
+
+  --accent-primary: #0099ff;
+  --accent-primary-hover: #007acc;
+  --accent-secondary: #00c2ff;
+  --btn-shadow: 0 4px 14px rgba(0, 153, 255, 0.25);
+}
+
+/* ============================================================
+   Carbon Red Theme Variables (Option 9)
+   ============================================================ */
+[data-theme='dark'][data-theme-schema='carbon_red'] {
+  --bg-primary: #131213;
+  --bg-sidebar: rgba(28, 26, 26, 0.8);
+  --bg-chat: rgba(19, 18, 19, 0.9);
+  --bg-input: rgba(255, 255, 255, 0.04);
+  --bg-input-focus: rgba(255, 255, 255, 0.07);
+
+  --glass-bg: rgba(28, 26, 26, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+  --border-muted: rgba(255, 255, 255, 0.06);
+
+  --text-primary: #fafafa;
+  --text-secondary: #ff6b6b;
+  --text-muted: #8e8585;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.05);
+  --msg-in-border: rgba(255, 255, 255, 0.03);
+
+  --dropdown-bg: #1e1c1c;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.22);
+
+  --theme-btn: rgba(255, 107, 107, 0.08);
+  --theme-btn-hover: rgba(255, 107, 107, 0.15);
+  --theme-btn-active: rgba(255, 107, 107, 0.28);
+  --theme-btn-active-text: #ff8787;
+
+  --bg-glow-1: rgba(255, 107, 107, 0.07);
+  --bg-glow-2: rgba(255, 135, 135, 0.07);
+
+  --accent-ring: rgba(255, 107, 107, 0.18);
+  --avatar-ring: rgba(255, 107, 107, 0.28);
+  --online-border: #131213;
+
+  --accent-primary: #ff6b6b;
+  --accent-primary-hover: #e84e4e;
+  --accent-secondary: #ff8787;
+  --btn-shadow: 0 4px 14px rgba(255, 107, 107, 0.25);
+}
+
+[data-theme='light'][data-theme-schema='carbon_red'] {
+  --bg-primary: #fafafa;
+  --bg-sidebar: rgba(243, 243, 244, 0.88);
+  --bg-chat: rgba(250, 250, 250, 0.94);
+  --bg-input: rgba(0, 0, 0, 0.04);
+  --bg-input-focus: rgba(0, 0, 0, 0.07);
+
+  --glass-bg: rgba(243, 243, 244, 0.76);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 8px 32px 0 rgba(211, 47, 47, 0.1);
+  --border-muted: rgba(0, 0, 0, 0.07);
+
+  --text-primary: #18181b;
+  --text-secondary: #a82020;
+  --text-muted: #71717a;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.92);
+  --msg-in-border: rgba(0, 0, 0, 0.07);
+
+  --dropdown-bg: #ffffff;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.2);
+
+  --theme-btn: rgba(0, 0, 0, 0.06);
+  --theme-btn-hover: rgba(0, 0, 0, 0.1);
+  --theme-btn-active: rgba(211, 47, 47, 0.14);
+  --theme-btn-active-text: #d32f2f;
+
+  --bg-glow-1: rgba(211, 47, 47, 0.05);
+  --bg-glow-2: rgba(244, 67, 54, 0.05);
+
+  --accent-ring: rgba(211, 47, 47, 0.18);
+  --avatar-ring: rgba(211, 47, 47, 0.28);
+  --online-border: #fafafa;
+
+  --accent-primary: #d32f2f;
+  --accent-primary-hover: #b71c1c;
+  --accent-secondary: #f44336;
+  --btn-shadow: 0 4px 14px rgba(211, 47, 47, 0.25);
+}
+
+/* ============================================================
+   Tokyo Night Theme Variables (Option 10)
+   ============================================================ */
+[data-theme='dark'][data-theme-schema='tokyo_night'] {
+  --bg-primary: #1e2030;
+  --bg-sidebar: rgba(40, 44, 65, 0.8);
+  --bg-chat: rgba(30, 32, 48, 0.9);
+  --bg-input: rgba(255, 255, 255, 0.04);
+  --bg-input-focus: rgba(255, 255, 255, 0.07);
+
+  --glass-bg: rgba(40, 44, 65, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+  --border-muted: rgba(255, 255, 255, 0.06);
+
+  --text-primary: #c0caf5;
+  --text-secondary: #7aa2f7;
+  --text-muted: #565f89;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.05);
+  --msg-in-border: rgba(255, 255, 255, 0.03);
+
+  --dropdown-bg: #282d42;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+  --danger: #f7768e;
+  --danger-bg: rgba(247, 118, 142, 0.12);
+  --danger-border: rgba(247, 118, 142, 0.22);
+
+  --theme-btn: rgba(122, 162, 247, 0.08);
+  --theme-btn-hover: rgba(122, 162, 247, 0.15);
+  --theme-btn-active: rgba(122, 162, 247, 0.28);
+  --theme-btn-active-text: #bb9af7;
+
+  --bg-glow-1: rgba(122, 162, 247, 0.07);
+  --bg-glow-2: rgba(187, 154, 247, 0.07);
+
+  --accent-ring: rgba(122, 162, 247, 0.18);
+  --avatar-ring: rgba(122, 162, 247, 0.28);
+  --online-border: #1e2030;
+
+  --accent-primary: #7aa2f7;
+  --accent-primary-hover: #568af2;
+  --accent-secondary: #bb9af7;
+  --btn-shadow: 0 4px 14px rgba(122, 162, 247, 0.25);
+}
+
+[data-theme='light'][data-theme-schema='tokyo_night'] {
+  --bg-primary: #f6f7fb;
+  --bg-sidebar: rgba(240, 242, 247, 0.88);
+  --bg-chat: rgba(246, 247, 251, 0.94);
+  --bg-input: rgba(0, 0, 0, 0.04);
+  --bg-input-focus: rgba(0, 0, 0, 0.07);
+
+  --glass-bg: rgba(240, 242, 247, 0.76);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 8px 32px 0 rgba(59, 130, 246, 0.1);
+  --border-muted: rgba(0, 0, 0, 0.07);
+
+  --text-primary: #24283b;
+  --text-secondary: #1f57b0;
+  --text-muted: #565f89;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.92);
+  --msg-in-border: rgba(0, 0, 0, 0.07);
+
+  --dropdown-bg: #ffffff;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.2);
+
+  --theme-btn: rgba(0, 0, 0, 0.06);
+  --theme-btn-hover: rgba(0, 0, 0, 0.1);
+  --theme-btn-active: rgba(59, 130, 246, 0.14);
+  --theme-btn-active-text: #3b82f6;
+
+  --bg-glow-1: rgba(59, 130, 246, 0.05);
+  --bg-glow-2: rgba(124, 58, 237, 0.05);
+
+  --accent-ring: rgba(59, 130, 246, 0.18);
+  --avatar-ring: rgba(59, 130, 246, 0.28);
+  --online-border: #f6f7fb;
+
+  --accent-primary: #3b82f6;
+  --accent-primary-hover: #2563eb;
+  --accent-secondary: #7c3aed;
+  --btn-shadow: 0 4px 14px rgba(59, 130, 246, 0.25);
+}
+
+/* ============================================================
+   Matte Black + Gold Theme Variables (Option 11)
+   ============================================================ */
+[data-theme='dark'][data-theme-schema='matte_gold'] {
+  --bg-primary: #121110;
+  --bg-sidebar: rgba(26, 25, 22, 0.8);
+  --bg-chat: rgba(18, 17, 16, 0.9);
+  --bg-input: rgba(255, 255, 255, 0.04);
+  --bg-input-focus: rgba(255, 255, 255, 0.07);
+
+  --glass-bg: rgba(26, 25, 22, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+  --border-muted: rgba(255, 255, 255, 0.06);
+
+  --text-primary: #fafafa;
+  --text-secondary: #d4af37;
+  --text-muted: #8a816e;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.05);
+  --msg-in-border: rgba(255, 255, 255, 0.03);
+
+  --dropdown-bg: #1c1b18;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.22);
+
+  --theme-btn: rgba(212, 175, 55, 0.08);
+  --theme-btn-hover: rgba(212, 175, 55, 0.15);
+  --theme-btn-active: rgba(212, 175, 55, 0.28);
+  --theme-btn-active-text: #f4d03f;
+
+  --bg-glow-1: rgba(212, 175, 55, 0.07);
+  --bg-glow-2: rgba(244, 208, 63, 0.07);
+
+  --accent-ring: rgba(212, 175, 55, 0.18);
+  --avatar-ring: rgba(212, 175, 55, 0.28);
+  --online-border: #121110;
+
+  --accent-primary: #d4af37;
+  --accent-primary-hover: #b8860b;
+  --accent-secondary: #f4d03f;
+  --btn-shadow: 0 4px 14px rgba(212, 175, 55, 0.25);
+}
+
+[data-theme='light'][data-theme-schema='matte_gold'] {
+  --bg-primary: #fffdf8;
+  --bg-sidebar: rgba(248, 244, 234, 0.88);
+  --bg-chat: rgba(255, 253, 248, 0.94);
+  --bg-input: rgba(0, 0, 0, 0.04);
+  --bg-input-focus: rgba(0, 0, 0, 0.07);
+
+  --glass-bg: rgba(248, 244, 234, 0.76);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 8px 32px 0 rgba(184, 134, 11, 0.1);
+  --border-muted: rgba(0, 0, 0, 0.07);
+
+  --text-primary: #111111;
+  --text-secondary: #805e00;
+  --text-muted: #7c7464;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.92);
+  --msg-in-border: rgba(0, 0, 0, 0.07);
+
+  --dropdown-bg: #ffffff;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.2);
+
+  --theme-btn: rgba(0, 0, 0, 0.06);
+  --theme-btn-hover: rgba(0, 0, 0, 0.1);
+  --theme-btn-active: rgba(184, 134, 11, 0.14);
+  --theme-btn-active-text: #b8860b;
+
+  --bg-glow-1: rgba(184, 134, 11, 0.05);
+  --bg-glow-2: rgba(212, 175, 55, 0.05);
+
+  --accent-ring: rgba(184, 134, 11, 0.18);
+  --avatar-ring: rgba(184, 134, 11, 0.28);
+  --online-border: #fffdf8;
+
+  --accent-primary: #b8860b;
+  --accent-primary-hover: #9e7200;
+  --accent-secondary: #d4af37;
+  --btn-shadow: 0 4px 14px rgba(184, 134, 11, 0.25);
+}
+
+/* ============================================================
+   Obsidian + Cyan Theme Variables (Option 12)
+   ============================================================ */
+[data-theme='dark'][data-theme-schema='obsidian_cyan'] {
+  --bg-primary: #131318;
+  --bg-sidebar: rgba(28, 28, 36, 0.8);
+  --bg-chat: rgba(19, 19, 24, 0.9);
+  --bg-input: rgba(255, 255, 255, 0.04);
+  --bg-input-focus: rgba(255, 255, 255, 0.07);
+
+  --glass-bg: rgba(28, 28, 36, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+  --border-muted: rgba(255, 255, 255, 0.06);
+
+  --text-primary: #f4f4f5;
+  --text-secondary: #22d3ee;
+  --text-muted: #52676b;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.05);
+  --msg-in-border: rgba(255, 255, 255, 0.03);
+
+  --dropdown-bg: #1e1e28;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.22);
+
+  --theme-btn: rgba(34, 211, 238, 0.08);
+  --theme-btn-hover: rgba(34, 211, 238, 0.15);
+  --theme-btn-active: rgba(34, 211, 238, 0.28);
+  --theme-btn-active-text: #67e8f9;
+
+  --bg-glow-1: rgba(34, 211, 238, 0.07);
+  --bg-glow-2: rgba(103, 232, 249, 0.07);
+
+  --accent-ring: rgba(34, 211, 238, 0.18);
+  --avatar-ring: rgba(34, 211, 238, 0.28);
+  --online-border: #131318;
+
+  --accent-primary: #22d3ee;
+  --accent-primary-hover: #0891b2;
+  --accent-secondary: #67e8f9;
+  --btn-shadow: 0 4px 14px rgba(34, 211, 238, 0.25);
+}
+
+[data-theme='light'][data-theme-schema='obsidian_cyan'] {
+  --bg-primary: #f7fafc;
+  --bg-sidebar: rgba(240, 244, 248, 0.88);
+  --bg-chat: rgba(247, 250, 252, 0.94);
+  --bg-input: rgba(0, 0, 0, 0.04);
+  --bg-input-focus: rgba(0, 0, 0, 0.07);
+
+  --glass-bg: rgba(240, 244, 248, 0.76);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 8px 32px 0 rgba(8, 145, 178, 0.1);
+  --border-muted: rgba(0, 0, 0, 0.07);
+
+  --text-primary: #111827;
+  --text-secondary: #0e7490;
+  --text-muted: #526372;
+
+  --msg-in-bg: rgba(255, 255, 255, 0.92);
+  --msg-in-border: rgba(0, 0, 0, 0.07);
+
+  --dropdown-bg: #ffffff;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.2);
+
+  --theme-btn: rgba(0, 0, 0, 0.06);
+  --theme-btn-hover: rgba(0, 0, 0, 0.1);
+  --theme-btn-active: rgba(8, 145, 178, 0.14);
+  --theme-btn-active-text: #0891b2;
+
+  --bg-glow-1: rgba(8, 145, 178, 0.05);
+  --bg-glow-2: rgba(6, 182, 212, 0.05);
+
+  --accent-ring: rgba(8, 145, 178, 0.18);
+  --avatar-ring: rgba(8, 145, 178, 0.28);
+  --online-border: #f7fafc;
+
+  --accent-primary: #0891b2;
+  --accent-primary-hover: #0e7490;
+  --accent-secondary: #06b6d4;
+  --btn-shadow: 0 4px 14px rgba(8, 145, 178, 0.25);
+}
+
+/* ============================================================
+   System theme selectors matching data-theme-schema for new options
+   ============================================================ */
+@media (prefers-color-scheme: dark) {
+  [data-theme='system'][data-theme-schema='linear'] {
+    --bg-primary: #0e1018;
+    --bg-sidebar: rgba(20, 22, 32, 0.8);
+    --bg-chat: rgba(14, 16, 24, 0.9);
+    --bg-input: rgba(255, 255, 255, 0.04);
+    --bg-input-focus: rgba(255, 255, 255, 0.07);
+    --glass-bg: rgba(20, 22, 32, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.06);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+    --border-muted: rgba(255, 255, 255, 0.06);
+    --text-primary: #f8fafc;
+    --text-secondary: #7b89ff;
+    --text-muted: #8e9bae;
+    --msg-in-bg: rgba(255, 255, 255, 0.05);
+    --msg-in-border: rgba(255, 255, 255, 0.03);
+    --dropdown-bg: #1a1c26;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.12);
+    --danger-border: rgba(239, 68, 68, 0.22);
+    --theme-btn: rgba(123, 137, 255, 0.08);
+    --theme-btn-hover: rgba(123, 137, 255, 0.15);
+    --theme-btn-active: rgba(123, 137, 255, 0.28);
+    --theme-btn-active-text: #a78bfa;
+    --bg-glow-1: rgba(123, 137, 255, 0.07);
+    --bg-glow-2: rgba(167, 139, 250, 0.07);
+    --accent-ring: rgba(123, 137, 255, 0.18);
+    --avatar-ring: rgba(123, 137, 255, 0.28);
+    --online-border: #0e1018;
+    --accent-primary: #7b89ff;
+    --accent-primary-hover: #5e6ad2;
+    --accent-secondary: #a78bfa;
+    --btn-shadow: 0 4px 14px rgba(123, 137, 255, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='midnight_emerald'] {
+    --bg-primary: #0f2220;
+    --bg-sidebar: rgba(18, 40, 36, 0.8);
+    --bg-chat: rgba(15, 34, 32, 0.9);
+    --bg-input: rgba(255, 255, 255, 0.04);
+    --bg-input-focus: rgba(255, 255, 255, 0.07);
+    --glass-bg: rgba(18, 40, 36, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.06);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+    --border-muted: rgba(255, 255, 255, 0.06);
+    --text-primary: #ecfdf5;
+    --text-secondary: #2dd4bf;
+    --text-muted: #57857e;
+    --msg-in-bg: rgba(255, 255, 255, 0.05);
+    --msg-in-border: rgba(255, 255, 255, 0.03);
+    --dropdown-bg: #172e2b;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.12);
+    --danger-border: rgba(239, 68, 68, 0.22);
+    --theme-btn: rgba(45, 212, 191, 0.08);
+    --theme-btn-hover: rgba(45, 212, 191, 0.15);
+    --theme-btn-active: rgba(45, 212, 191, 0.28);
+    --theme-btn-active-text: #5eead4;
+    --bg-glow-1: rgba(45, 212, 191, 0.07);
+    --bg-glow-2: rgba(94, 234, 212, 0.07);
+    --accent-ring: rgba(45, 212, 191, 0.18);
+    --avatar-ring: rgba(45, 212, 191, 0.28);
+    --online-border: #0f2220;
+    --accent-primary: #2dd4bf;
+    --accent-primary-hover: #14b8a6;
+    --accent-secondary: #5eead4;
+    --btn-shadow: 0 4px 14px rgba(45, 212, 191, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='graphite_orange'] {
+    --bg-primary: #151413;
+    --bg-sidebar: rgba(30, 28, 26, 0.8);
+    --bg-chat: rgba(21, 20, 19, 0.9);
+    --bg-input: rgba(255, 255, 255, 0.04);
+    --bg-input-focus: rgba(255, 255, 255, 0.07);
+    --glass-bg: rgba(30, 28, 26, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.06);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+    --border-muted: rgba(255, 255, 255, 0.06);
+    --text-primary: #fafafa;
+    --text-secondary: #ffb347;
+    --text-muted: #8e8a85;
+    --msg-in-bg: rgba(255, 255, 255, 0.05);
+    --msg-in-border: rgba(255, 255, 255, 0.03);
+    --dropdown-bg: #222020;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.12);
+    --danger-border: rgba(239, 68, 68, 0.22);
+    --theme-btn: rgba(255, 179, 71, 0.08);
+    --theme-btn-hover: rgba(255, 179, 71, 0.15);
+    --theme-btn-active: rgba(255, 179, 71, 0.28);
+    --theme-btn-active-text: #ffd08a;
+    --bg-glow-1: rgba(255, 179, 71, 0.07);
+    --bg-glow-2: rgba(255, 208, 138, 0.07);
+    --accent-ring: rgba(255, 179, 71, 0.18);
+    --avatar-ring: rgba(255, 179, 71, 0.28);
+    --online-border: #151413;
+    --accent-primary: #ffb347;
+    --accent-primary-hover: #e57a00;
+    --accent-secondary: #ffd08a;
+    --btn-shadow: 0 4px 14px rgba(255, 179, 71, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='arctic_glass'] {
+    --bg-primary: #0d1829;
+    --bg-sidebar: rgba(22, 35, 62, 0.8);
+    --bg-chat: rgba(13, 24, 41, 0.9);
+    --bg-input: rgba(255, 255, 255, 0.04);
+    --bg-input-focus: rgba(255, 255, 255, 0.07);
+    --glass-bg: rgba(22, 35, 62, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.06);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+    --border-muted: rgba(255, 255, 255, 0.06);
+    --text-primary: #f8fafc;
+    --text-secondary: #38bdf8;
+    --text-muted: #64748b;
+    --msg-in-bg: rgba(255, 255, 255, 0.05);
+    --msg-in-border: rgba(255, 255, 255, 0.03);
+    --dropdown-bg: #1a2540;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.12);
+    --danger-border: rgba(239, 68, 68, 0.22);
+    --theme-btn: rgba(56, 189, 248, 0.08);
+    --theme-btn-hover: rgba(56, 189, 248, 0.15);
+    --theme-btn-active: rgba(56, 189, 248, 0.28);
+    --theme-btn-active-text: #7dd3fc;
+    --bg-glow-1: rgba(56, 189, 248, 0.07);
+    --bg-glow-2: rgba(125, 211, 252, 0.07);
+    --accent-ring: rgba(56, 189, 248, 0.18);
+    --avatar-ring: rgba(56, 189, 248, 0.28);
+    --online-border: #0d1829;
+    --accent-primary: #38bdf8;
+    --accent-primary-hover: #0284c7;
+    --accent-secondary: #7dd3fc;
+    --btn-shadow: 0 4px 14px rgba(56, 189, 248, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='carbon_red'] {
+    --bg-primary: #131213;
+    --bg-sidebar: rgba(28, 26, 26, 0.8);
+    --bg-chat: rgba(19, 18, 19, 0.9);
+    --bg-input: rgba(255, 255, 255, 0.04);
+    --bg-input-focus: rgba(255, 255, 255, 0.07);
+    --glass-bg: rgba(28, 26, 26, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.06);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+    --border-muted: rgba(255, 255, 255, 0.06);
+    --text-primary: #fafafa;
+    --text-secondary: #ff6b6b;
+    --text-muted: #8e8585;
+    --msg-in-bg: rgba(255, 255, 255, 0.05);
+    --msg-in-border: rgba(255, 255, 255, 0.03);
+    --dropdown-bg: #1e1c1c;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.12);
+    --danger-border: rgba(239, 68, 68, 0.22);
+    --theme-btn: rgba(255, 107, 107, 0.08);
+    --theme-btn-hover: rgba(255, 107, 107, 0.15);
+    --theme-btn-active: rgba(255, 107, 107, 0.28);
+    --theme-btn-active-text: #ff8787;
+    --bg-glow-1: rgba(255, 107, 107, 0.07);
+    --bg-glow-2: rgba(255, 135, 135, 0.07);
+    --accent-ring: rgba(255, 107, 107, 0.18);
+    --avatar-ring: rgba(255, 107, 107, 0.28);
+    --online-border: #131213;
+    --accent-primary: #ff6b6b;
+    --accent-primary-hover: #e84e4e;
+    --accent-secondary: #ff8787;
+    --btn-shadow: 0 4px 14px rgba(255, 107, 107, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='tokyo_night'] {
+    --bg-primary: #1e2030;
+    --bg-sidebar: rgba(40, 44, 65, 0.8);
+    --bg-chat: rgba(30, 32, 48, 0.9);
+    --bg-input: rgba(255, 255, 255, 0.04);
+    --bg-input-focus: rgba(255, 255, 255, 0.07);
+    --glass-bg: rgba(40, 44, 65, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.06);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+    --border-muted: rgba(255, 255, 255, 0.06);
+    --text-primary: #c0caf5;
+    --text-secondary: #7aa2f7;
+    --text-muted: #565f89;
+    --msg-in-bg: rgba(255, 255, 255, 0.05);
+    --msg-in-border: rgba(255, 255, 255, 0.03);
+    --dropdown-bg: #282d42;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+    --danger: #f7768e;
+    --danger-bg: rgba(247, 118, 142, 0.12);
+    --danger-border: rgba(247, 118, 142, 0.22);
+    --theme-btn: rgba(122, 162, 247, 0.08);
+    --theme-btn-hover: rgba(122, 162, 247, 0.15);
+    --theme-btn-active: rgba(122, 162, 247, 0.28);
+    --theme-btn-active-text: #bb9af7;
+    --bg-glow-1: rgba(122, 162, 247, 0.07);
+    --bg-glow-2: rgba(187, 154, 247, 0.07);
+    --accent-ring: rgba(122, 162, 247, 0.18);
+    --avatar-ring: rgba(122, 162, 247, 0.28);
+    --online-border: #1e2030;
+    --accent-primary: #7aa2f7;
+    --accent-primary-hover: #568af2;
+    --accent-secondary: #bb9af7;
+    --btn-shadow: 0 4px 14px rgba(122, 162, 247, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='matte_gold'] {
+    --bg-primary: #121110;
+    --bg-sidebar: rgba(26, 25, 22, 0.8);
+    --bg-chat: rgba(18, 17, 16, 0.9);
+    --bg-input: rgba(255, 255, 255, 0.04);
+    --bg-input-focus: rgba(255, 255, 255, 0.07);
+    --glass-bg: rgba(26, 25, 22, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.06);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+    --border-muted: rgba(255, 255, 255, 0.06);
+    --text-primary: #fafafa;
+    --text-secondary: #d4af37;
+    --text-muted: #8a816e;
+    --msg-in-bg: rgba(255, 255, 255, 0.05);
+    --msg-in-border: rgba(255, 255, 255, 0.03);
+    --dropdown-bg: #1c1b18;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.12);
+    --danger-border: rgba(239, 68, 68, 0.22);
+    --theme-btn: rgba(212, 175, 55, 0.08);
+    --theme-btn-hover: rgba(212, 175, 55, 0.15);
+    --theme-btn-active: rgba(212, 175, 55, 0.28);
+    --theme-btn-active-text: #f4d03f;
+    --bg-glow-1: rgba(212, 175, 55, 0.07);
+    --bg-glow-2: rgba(244, 208, 63, 0.07);
+    --accent-ring: rgba(212, 175, 55, 0.18);
+    --avatar-ring: rgba(212, 175, 55, 0.28);
+    --online-border: #121110;
+    --accent-primary: #d4af37;
+    --accent-primary-hover: #b8860b;
+    --accent-secondary: #f4d03f;
+    --btn-shadow: 0 4px 14px rgba(212, 175, 55, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='obsidian_cyan'] {
+    --bg-primary: #131318;
+    --bg-sidebar: rgba(28, 28, 36, 0.8);
+    --bg-chat: rgba(19, 19, 24, 0.9);
+    --bg-input: rgba(255, 255, 255, 0.04);
+    --bg-input-focus: rgba(255, 255, 255, 0.07);
+    --glass-bg: rgba(28, 28, 36, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.06);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+    --border-muted: rgba(255, 255, 255, 0.06);
+    --text-primary: #f4f4f5;
+    --text-secondary: #22d3ee;
+    --text-muted: #52676b;
+    --msg-in-bg: rgba(255, 255, 255, 0.05);
+    --msg-in-border: rgba(255, 255, 255, 0.03);
+    --dropdown-bg: #1e1e28;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.12);
+    --danger-border: rgba(239, 68, 68, 0.22);
+    --theme-btn: rgba(34, 211, 238, 0.08);
+    --theme-btn-hover: rgba(34, 211, 238, 0.15);
+    --theme-btn-active: rgba(34, 211, 238, 0.28);
+    --theme-btn-active-text: #67e8f9;
+    --bg-glow-1: rgba(34, 211, 238, 0.07);
+    --bg-glow-2: rgba(103, 232, 249, 0.07);
+    --accent-ring: rgba(34, 211, 238, 0.18);
+    --avatar-ring: rgba(34, 211, 238, 0.28);
+    --online-border: #131318;
+    --accent-primary: #22d3ee;
+    --accent-primary-hover: #0891b2;
+    --accent-secondary: #67e8f9;
+    --btn-shadow: 0 4px 14px rgba(34, 211, 238, 0.25);
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  [data-theme='system'][data-theme-schema='linear'] {
+    --bg-primary: #fafafa;
+    --bg-sidebar: rgba(243, 244, 246, 0.88);
+    --bg-chat: rgba(250, 250, 250, 0.94);
+    --bg-input: rgba(0, 0, 0, 0.04);
+    --bg-input-focus: rgba(0, 0, 0, 0.07);
+    --glass-bg: rgba(243, 244, 246, 0.76);
+    --glass-border: rgba(0, 0, 0, 0.08);
+    --glass-shadow: 0 8px 32px 0 rgba(94, 106, 210, 0.1);
+    --border-muted: rgba(0, 0, 0, 0.07);
+    --text-primary: #111827;
+    --text-secondary: #4a56be;
+    --text-muted: #6b7280;
+    --msg-in-bg: rgba(255, 255, 255, 0.92);
+    --msg-in-border: rgba(0, 0, 0, 0.07);
+    --dropdown-bg: #ffffff;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+    --danger: #dc2626;
+    --danger-bg: rgba(220, 38, 38, 0.08);
+    --danger-border: rgba(220, 38, 38, 0.2);
+    --theme-btn: rgba(0, 0, 0, 0.06);
+    --theme-btn-hover: rgba(0, 0, 0, 0.1);
+    --theme-btn-active: rgba(94, 106, 210, 0.14);
+    --theme-btn-active-text: #5e6ad2;
+    --bg-glow-1: rgba(94, 106, 210, 0.05);
+    --bg-glow-2: rgba(124, 58, 237, 0.05);
+    --accent-ring: rgba(94, 106, 210, 0.18);
+    --avatar-ring: rgba(94, 106, 210, 0.28);
+    --online-border: #fafafa;
+    --accent-primary: #5e6ad2;
+    --accent-primary-hover: #4a56be;
+    --accent-secondary: #7c3aed;
+    --btn-shadow: 0 4px 14px rgba(94, 106, 210, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='midnight_emerald'] {
+    --bg-primary: #fcfcfb;
+    --bg-sidebar: rgba(248, 248, 246, 0.88);
+    --bg-chat: rgba(252, 252, 251, 0.94);
+    --bg-input: rgba(0, 0, 0, 0.04);
+    --bg-input-focus: rgba(0, 0, 0, 0.07);
+    --glass-bg: rgba(248, 248, 246, 0.76);
+    --glass-border: rgba(0, 0, 0, 0.08);
+    --glass-shadow: 0 8px 32px 0 rgba(14, 147, 132, 0.1);
+    --border-muted: rgba(0, 0, 0, 0.07);
+    --text-primary: #1a1a1a;
+    --text-secondary: #0a6b60;
+    --text-muted: #597370;
+    --msg-in-bg: rgba(255, 255, 255, 0.92);
+    --msg-in-border: rgba(0, 0, 0, 0.07);
+    --dropdown-bg: #ffffff;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+    --danger: #dc2626;
+    --danger-bg: rgba(220, 38, 38, 0.08);
+    --danger-border: rgba(220, 38, 38, 0.2);
+    --theme-btn: rgba(0, 0, 0, 0.06);
+    --theme-btn-hover: rgba(0, 0, 0, 0.1);
+    --theme-btn-active: rgba(14, 147, 132, 0.14);
+    --theme-btn-active-text: #0e9384;
+    --bg-glow-1: rgba(14, 147, 132, 0.05);
+    --bg-glow-2: rgba(21, 184, 166, 0.05);
+    --accent-ring: rgba(14, 147, 132, 0.18);
+    --avatar-ring: rgba(14, 147, 132, 0.28);
+    --online-border: #fcfcfb;
+    --accent-primary: #0e9384;
+    --accent-primary-hover: #0c7d70;
+    --accent-secondary: #15b8a6;
+    --btn-shadow: 0 4px 14px rgba(14, 147, 132, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='graphite_orange'] {
+    --bg-primary: #fafafa;
+    --bg-sidebar: rgba(243, 243, 244, 0.88);
+    --bg-chat: rgba(250, 250, 250, 0.94);
+    --bg-input: rgba(0, 0, 0, 0.04);
+    --bg-input-focus: rgba(0, 0, 0, 0.07);
+    --glass-bg: rgba(243, 243, 244, 0.76);
+    --glass-border: rgba(0, 0, 0, 0.08);
+    --glass-shadow: 0 8px 32px 0 rgba(229, 122, 0, 0.1);
+    --border-muted: rgba(0, 0, 0, 0.07);
+    --text-primary: #171717;
+    --text-secondary: #b25f00;
+    --text-muted: #737373;
+    --msg-in-bg: rgba(255, 255, 255, 0.92);
+    --msg-in-border: rgba(0, 0, 0, 0.07);
+    --dropdown-bg: #ffffff;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+    --danger: #dc2626;
+    --danger-bg: rgba(220, 38, 38, 0.08);
+    --danger-border: rgba(220, 38, 38, 0.2);
+    --theme-btn: rgba(0, 0, 0, 0.06);
+    --theme-btn-hover: rgba(0, 0, 0, 0.1);
+    --theme-btn-active: rgba(229, 122, 0, 0.14);
+    --theme-btn-active-text: #e57a00;
+    --bg-glow-1: rgba(229, 122, 0, 0.05);
+    --bg-glow-2: rgba(255, 159, 26, 0.05);
+    --accent-ring: rgba(229, 122, 0, 0.18);
+    --avatar-ring: rgba(229, 122, 0, 0.28);
+    --online-border: #fafafa;
+    --accent-primary: #e57a00;
+    --accent-primary-hover: #c26700;
+    --accent-secondary: #ff9f1a;
+    --btn-shadow: 0 4px 14px rgba(229, 122, 0, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='arctic_glass'] {
+    --bg-primary: #f8fbff;
+    --bg-sidebar: rgba(240, 246, 255, 0.88);
+    --bg-chat: rgba(248, 251, 255, 0.94);
+    --bg-input: rgba(0, 0, 0, 0.04);
+    --bg-input-focus: rgba(0, 0, 0, 0.07);
+    --glass-bg: rgba(240, 246, 255, 0.76);
+    --glass-border: rgba(0, 0, 0, 0.08);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 153, 255, 0.1);
+    --border-muted: rgba(0, 0, 0, 0.07);
+    --text-primary: #111827;
+    --text-secondary: #0077cc;
+    --text-muted: #4b5563;
+    --msg-in-bg: rgba(255, 255, 255, 0.92);
+    --msg-in-border: rgba(0, 0, 0, 0.07);
+    --dropdown-bg: #ffffff;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+    --danger: #dc2626;
+    --danger-bg: rgba(220, 38, 38, 0.08);
+    --danger-border: rgba(220, 38, 38, 0.2);
+    --theme-btn: rgba(0, 0, 0, 0.06);
+    --theme-btn-hover: rgba(0, 0, 0, 0.1);
+    --theme-btn-active: rgba(0, 153, 255, 0.14);
+    --theme-btn-active-text: #0099ff;
+    --bg-glow-1: rgba(0, 153, 255, 0.05);
+    --bg-glow-2: rgba(0, 194, 255, 0.05);
+    --accent-ring: rgba(0, 153, 255, 0.18);
+    --avatar-ring: rgba(0, 153, 255, 0.28);
+    --online-border: #f8fbff;
+    --accent-primary: #0099ff;
+    --accent-primary-hover: #007acc;
+    --accent-secondary: #00c2ff;
+    --btn-shadow: 0 4px 14px rgba(0, 153, 255, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='carbon_red'] {
+    --bg-primary: #fafafa;
+    --bg-sidebar: rgba(243, 243, 244, 0.88);
+    --bg-chat: rgba(250, 250, 250, 0.94);
+    --bg-input: rgba(0, 0, 0, 0.04);
+    --bg-input-focus: rgba(0, 0, 0, 0.07);
+    --glass-bg: rgba(243, 243, 244, 0.76);
+    --glass-border: rgba(0, 0, 0, 0.08);
+    --glass-shadow: 0 8px 32px 0 rgba(211, 47, 47, 0.1);
+    --border-muted: rgba(0, 0, 0, 0.07);
+    --text-primary: #18181b;
+    --text-secondary: #a82020;
+    --text-muted: #71717a;
+    --msg-in-bg: rgba(255, 255, 255, 0.92);
+    --msg-in-border: rgba(0, 0, 0, 0.07);
+    --dropdown-bg: #ffffff;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+    --danger: #dc2626;
+    --danger-bg: rgba(220, 38, 38, 0.08);
+    --danger-border: rgba(220, 38, 38, 0.2);
+    --theme-btn: rgba(0, 0, 0, 0.06);
+    --theme-btn-hover: rgba(0, 0, 0, 0.1);
+    --theme-btn-active: rgba(211, 47, 47, 0.14);
+    --theme-btn-active-text: #d32f2f;
+    --bg-glow-1: rgba(211, 47, 47, 0.05);
+    --bg-glow-2: rgba(244, 67, 54, 0.05);
+    --accent-ring: rgba(211, 47, 47, 0.18);
+    --avatar-ring: rgba(211, 47, 47, 0.28);
+    --online-border: #fafafa;
+    --accent-primary: #d32f2f;
+    --accent-primary-hover: #b71c1c;
+    --accent-secondary: #f44336;
+    --btn-shadow: 0 4px 14px rgba(211, 47, 47, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='tokyo_night'] {
+    --bg-primary: #f6f7fb;
+    --bg-sidebar: rgba(240, 242, 247, 0.88);
+    --bg-chat: rgba(246, 247, 251, 0.94);
+    --bg-input: rgba(0, 0, 0, 0.04);
+    --bg-input-focus: rgba(0, 0, 0, 0.07);
+    --glass-bg: rgba(240, 242, 247, 0.76);
+    --glass-border: rgba(0, 0, 0, 0.08);
+    --glass-shadow: 0 8px 32px 0 rgba(59, 130, 246, 0.1);
+    --border-muted: rgba(0, 0, 0, 0.07);
+    --text-primary: #24283b;
+    --text-secondary: #1f57b0;
+    --text-muted: #565f89;
+    --msg-in-bg: rgba(255, 255, 255, 0.92);
+    --msg-in-border: rgba(0, 0, 0, 0.07);
+    --dropdown-bg: #ffffff;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+    --danger: #dc2626;
+    --danger-bg: rgba(220, 38, 38, 0.08);
+    --danger-border: rgba(220, 38, 38, 0.2);
+    --theme-btn: rgba(0, 0, 0, 0.06);
+    --theme-btn-hover: rgba(0, 0, 0, 0.1);
+    --theme-btn-active: rgba(59, 130, 246, 0.14);
+    --theme-btn-active-text: #3b82f6;
+    --bg-glow-1: rgba(59, 130, 246, 0.05);
+    --bg-glow-2: rgba(124, 58, 237, 0.05);
+    --accent-ring: rgba(59, 130, 246, 0.18);
+    --avatar-ring: rgba(59, 130, 246, 0.28);
+    --online-border: #f6f7fb;
+    --accent-primary: #3b82f6;
+    --accent-primary-hover: #2563eb;
+    --accent-secondary: #7c3aed;
+    --btn-shadow: 0 4px 14px rgba(59, 130, 246, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='matte_gold'] {
+    --bg-primary: #fffdf8;
+    --bg-sidebar: rgba(248, 244, 234, 0.88);
+    --bg-chat: rgba(255, 253, 248, 0.94);
+    --bg-input: rgba(0, 0, 0, 0.04);
+    --bg-input-focus: rgba(0, 0, 0, 0.07);
+    --glass-bg: rgba(248, 244, 234, 0.76);
+    --glass-border: rgba(0, 0, 0, 0.08);
+    --glass-shadow: 0 8px 32px 0 rgba(184, 134, 11, 0.1);
+    --border-muted: rgba(0, 0, 0, 0.07);
+    --text-primary: #111111;
+    --text-secondary: #805e00;
+    --text-muted: #7c7464;
+    --msg-in-bg: rgba(255, 255, 255, 0.92);
+    --msg-in-border: rgba(0, 0, 0, 0.07);
+    --dropdown-bg: #ffffff;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+    --danger: #dc2626;
+    --danger-bg: rgba(220, 38, 38, 0.08);
+    --danger-border: rgba(220, 38, 38, 0.2);
+    --theme-btn: rgba(0, 0, 0, 0.06);
+    --theme-btn-hover: rgba(0, 0, 0, 0.1);
+    --theme-btn-active: rgba(184, 134, 11, 0.14);
+    --theme-btn-active-text: #b8860b;
+    --bg-glow-1: rgba(184, 134, 11, 0.05);
+    --bg-glow-2: rgba(212, 175, 55, 0.05);
+    --accent-ring: rgba(184, 134, 11, 0.18);
+    --avatar-ring: rgba(184, 134, 11, 0.28);
+    --online-border: #fffdf8;
+    --accent-primary: #b8860b;
+    --accent-primary-hover: #9e7200;
+    --accent-secondary: #d4af37;
+    --btn-shadow: 0 4px 14px rgba(184, 134, 11, 0.25);
+  }
+
+  [data-theme='system'][data-theme-schema='obsidian_cyan'] {
+    --bg-primary: #f7fafc;
+    --bg-sidebar: rgba(240, 244, 248, 0.88);
+    --bg-chat: rgba(247, 250, 252, 0.94);
+    --bg-input: rgba(0, 0, 0, 0.04);
+    --bg-input-focus: rgba(0, 0, 0, 0.07);
+    --glass-bg: rgba(240, 244, 248, 0.76);
+    --glass-border: rgba(0, 0, 0, 0.08);
+    --glass-shadow: 0 8px 32px 0 rgba(8, 145, 178, 0.1);
+    --border-muted: rgba(0, 0, 0, 0.07);
+    --text-primary: #111827;
+    --text-secondary: #0e7490;
+    --text-muted: #526372;
+    --msg-in-bg: rgba(255, 255, 255, 0.92);
+    --msg-in-border: rgba(0, 0, 0, 0.07);
+    --dropdown-bg: #ffffff;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+    --danger: #dc2626;
+    --danger-bg: rgba(220, 38, 38, 0.08);
+    --danger-border: rgba(220, 38, 38, 0.2);
+    --theme-btn: rgba(0, 0, 0, 0.06);
+    --theme-btn-hover: rgba(0, 0, 0, 0.1);
+    --theme-btn-active: rgba(8, 145, 178, 0.14);
+    --theme-btn-active-text: #0891b2;
+    --bg-glow-1: rgba(8, 145, 178, 0.05);
+    --bg-glow-2: rgba(6, 182, 212, 0.05);
+    --accent-ring: rgba(8, 145, 178, 0.18);
+    --avatar-ring: rgba(8, 145, 178, 0.28);
+    --online-border: #f7fafc;
+    --accent-primary: #0891b2;
+    --accent-primary-hover: #0e7490;
+    --accent-secondary: #06b6d4;
+    --btn-shadow: 0 4px 14px rgba(8, 145, 178, 0.25);
+  }
+}
+
+/* ============================================================
+   React Toastify Custom Overrides (Theme Schema Compatibility)
+   ============================================================ */
+.Toastify__toast-container {
+  z-index: 99999;
+}
+.Toastify__toast {
+  background: var(--glass-bg) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  backdrop-filter: blur(14px) !important;
+  border: 1px solid var(--glass-border) !important;
+  color: var(--text-primary) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--glass-shadow) !important;
+  font-family: inherit !important;
+}
+.Toastify__toast-icon svg {
+  fill: var(--accent-primary) !important;
+}
+.Toastify__progress-bar {
+  background: var(--accent-primary) !important;
+}
+
+/* Custom premium in-app notification toasts styling */
+.custom-inapp-toast-container {
+  background: var(--glass-bg) !important;
+  color: var(--text-primary) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  border: 1.5px solid color-mix(in srgb, var(--accent-primary) 25%, transparent) !important;
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.6),
+    0 0 15px color-mix(in srgb, var(--accent-primary) 15%, transparent) !important;
+  border-radius: 16px !important;
+  padding: 12px 16px !important;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  overflow: visible !important;
+}
+.custom-inapp-toast-container .Toastify__toast-body {
+  color: var(--text-primary) !important;
+}
+
+.custom-inapp-toast-container:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--accent-primary) 45%,
+    transparent
+  ) !important;
+  box-shadow:
+    0 16px 48px rgba(0, 0, 0, 0.7),
+    0 0 25px color-mix(in srgb, var(--accent-primary) 25%, transparent) !important;
+  transform: translateY(-2px);
+}
+
+/* Styled close button overrides for premium dynamic theme compatibility */
+.Toastify__close-button {
+  color: var(--text-muted) !important;
+  opacity: 0.7 !important;
+  align-self: center !important;
+  transition:
+    color 0.2s ease,
+    opacity 0.2s ease !important;
+}
+.Toastify__close-button:hover {
+  color: var(--accent-primary) !important;
+  opacity: 1 !important;
+}
+.Toastify__close-button > svg {
+  fill: currentColor !important;
+  width: 14px !important;
+  height: 14px !important;
+}
+
+/* ============================================================
+   Message Delete Button Hover Styles
+   ============================================================ */
+.msg-delete-btn {
+  opacity: 0;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    background-color 0.15s ease;
+}
+.msg-delete-btn:hover {
+  transform: scale(1.08);
+}
+.group:hover .msg-delete-btn {
+  opacity: 1;
+}
+
+/* ============================================================
+   Premium UI/UX Interaction & Animation Utilities
+   ============================================================ */
+
+/* Soft scale-down click feedback */
+.active-press {
+  transition: transform 0.12s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+.active-press:active {
+  transform: scale(0.96) !important;
+}
+
+/* Smooth rotation for gear/settings icons */
+.spin-hover {
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+.spin-hover:hover {
+  transform: rotate(45deg) !important;
+}
+
+/* Left glow vertical bar indicator for active/hover list items */
+.sidebar-indicator {
+  position: absolute;
+  left: 0;
+  width: 4px;
+  height: 0;
+  border-radius: 0 4px 4px 0;
+  background-color: var(--accent-primary);
+  box-shadow: 0 0 10px var(--accent-ring);
+  transition:
+    height 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    top 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Subtle border hover effect for cards */
+.premium-card {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+.premium-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+/* Smooth list entry transitions */
+.fade-in-list {
+  animation: fadeInList 0.3s ease-out forwards;
+}
+
+@keyframes fadeInList {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ============================================================
+   In-App Notification Toast — Premium Glassmorphism Card
+   ============================================================ */
+
+@keyframes notifSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(28px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes notifPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Strip Toastify's default decoration so our card takes full control */
+.custom-inapp-toast-container,
+.custom-inapp-toast-container.Toastify__toast {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  width: fit-content !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
+.custom-inapp-toast-container .Toastify__toast-body {
+  padding: 0 !important;
+  margin: 0 !important;
+  display: block !important;
+  width: auto !important;
+}
+
+.custom-inapp-toast-container .Toastify__close-button {
+  display: none !important;
+}
+
+.custom-inapp-toast-container .Toastify__progress-bar {
+  display: none !important;
+}
+
+.custom-inapp-toast-container .Toastify__progress-bar--wrp {
+  display: none !important;
+}
+
+/* The actual notification card */
+.notif-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid var(--glass-border);
+  border-left: 3px solid var(--accent-primary);
+  border-radius: 14px;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.28),
+    0 0 0 1px var(--glass-border);
+  animation: notifSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  min-width: 280px;
+  max-width: 340px;
+  position: relative;
+}
+
+.notif-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(
+    135deg,
+    var(--accent-primary) 0%,
+    var(--accent-secondary) 100%
+  );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 15px;
+  color: white;
+  flex-shrink: 0;
+  box-shadow:
+    0 0 0 2px var(--avatar-ring),
+    var(--btn-shadow);
+}
+
+.notif-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.notif-type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+  margin-bottom: 3px;
+  opacity: 0.85;
+}
+
+.notif-title {
+  font-weight: 700;
+  font-size: 13.5px;
+  line-height: 1.25;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 3px;
+}
+
+.notif-message {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.notif-message .notif-sender-prefix {
+  font-weight: 600;
+  color: var(--accent-primary);
+}
+
+.notif-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  box-shadow: 0 0 6px var(--accent-primary);
+  flex-shrink: 0;
+  margin-top: 4px;
+  animation: notifPulse 1.6s ease-in-out infinite;
+}
+
+/* ============================================================
+   Conversation Right-Click Context Menu
+   ============================================================ */
+
+.convo-context-menu {
+  position: fixed;
+  z-index: 9999;
+  min-width: 180px;
+  background: var(--dropdown-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  padding: 4px;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.35),
+    0 0 0 1px var(--glass-border);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  animation: slideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.convo-context-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  color: var(--text-primary);
+  transition:
+    background 0.14s ease,
+    color 0.14s ease;
+  border: none;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  font-family: var(--font-sans);
+}
+
+.convo-context-menu-item:hover {
+  background: var(--bg-input);
+}
+
+.convo-context-menu-item.danger {
+  color: var(--danger);
+}
+
+.convo-context-menu-item.danger:hover {
+  background: var(--danger-bg);
+}
+
+.convo-context-menu-item svg {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.convo-context-menu-separator {
+  height: 1px;
+  background: var(--glass-border);
+  margin: 4px 6px;
+}
+
+/* Mute badge indicator on sidebar conversation rows */
+.convo-mute-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+/* ============================================================
+   Voice Channel Visualizer Jumping Soundbars & Speaker Ring Animations
+   ============================================================ */
+@keyframes soundBarPulse {
+  0%,
+  100% {
+    height: 3px;
+  }
+  50% {
+    height: 12px;
+  }
+}
+
+.animate-sound-bar-1 {
+  animation: soundBarPulse 0.8s ease-in-out infinite;
+  display: inline-block;
+  height: 3px;
+}
+.animate-sound-bar-2 {
+  animation: soundBarPulse 0.6s ease-in-out infinite 0.15s;
+  display: inline-block;
+  height: 3px;
+}
+.animate-sound-bar-3 {
+  animation: soundBarPulse 0.7s ease-in-out infinite 0.3s;
+  display: inline-block;
+  height: 3px;
+}
+
+/* ============================================================
+   Discord-Style Voice Dashboard — Animations & Pseudo-elements
+   (Layout is handled via Tailwind utilities in JSX)
+   ============================================================ */
+
+/* LIVE badge pulsing dot pseudo-element */
+.voice-live-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+  animation: voiceLiveDot 1.4s ease-in-out infinite;
+}
+
+/* Expand and Disconnect buttons reveal on card hover */
+.voice-card:hover .voice-expand-btn,
+.voice-card:hover .voice-disconnect-btn {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Control bar subtle gradient border glow */
+.voice-control-bar::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 17px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent-primary) 12%, transparent),
+    transparent 50%
+  );
+  z-index: -1;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Tooltip arrow on control buttons */
+.voice-ctrl-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: #111;
+}
+
+/* Show tooltip on button hover */
+.voice-ctrl-btn:hover .voice-ctrl-tooltip {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+@keyframes voiceFocusIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes voiceLivePulse {
+  0%,
+  100% {
+    box-shadow: 0 0 6px rgba(237, 66, 69, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 14px rgba(237, 66, 69, 0.6);
+  }
+}
+
+@keyframes voiceLiveDot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes voiceSpeakingGlow {
+  0%,
+  100% {
+    opacity: 0.6;
+    box-shadow: 0 0 4px
+      color-mix(in srgb, var(--accent-primary) 30%, transparent);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 12px
+      color-mix(in srgb, var(--accent-primary) 50%, transparent);
+  }
+}
+
+/* ============================================================
+   Glassmorphism overrides for Emoji Mart Picker
+   ============================================================ */
+em-emoji-picker {
+  --background: transparent !important;
+  --border-color: transparent !important;
+  --shadow: none !important;
+  --border-radius: 0px !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  font-family: var(--font-sans) !important;
+  display: flex !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 440px !important;
+  flex: 1 1 auto !important;
+}
+
+div:has(> em-emoji-picker) {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 440px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+}
+
+@media (max-width: 639px) {
+  em-emoji-picker,
+  div:has(> em-emoji-picker) {
+    height: min(440px, 52vh) !important;
+  }
+}
+
+[data-theme='light'] em-emoji-picker {
+  --rgb-color: 30, 41, 59 !important;
+  --em-rgb-color: 30, 41, 59 !important;
+  --rgb-background: 248, 244, 234 !important;
+  --em-rgb-background: 248, 244, 234 !important;
+  --color-border: rgba(0, 0, 0, 0.08) !important;
+  --em-color-border: rgba(0, 0, 0, 0.08) !important;
+  --color-border-over: rgba(0, 0, 0, 0.12) !important;
+  --em-color-border-over: rgba(0, 0, 0, 0.12) !important;
+  --rgb-input: 255, 255, 255 !important;
+  --em-rgb-input: 255, 255, 255 !important;
+}
+
+[data-theme='dark'] em-emoji-picker {
+  --rgb-color: 248, 250, 252 !important;
+  --em-rgb-color: 248, 250, 252 !important;
+  --rgb-background: 22, 35, 62 !important;
+  --em-rgb-background: 22, 35, 62 !important;
+  --color-border: rgba(255, 255, 255, 0.08) !important;
+  --em-color-border: rgba(255, 255, 255, 0.08) !important;
+  --color-border-over: rgba(255, 255, 255, 0.15) !important;
+  --em-color-border-over: rgba(255, 255, 255, 0.15) !important;
+  --rgb-input: 30, 45, 78 !important;
+  --em-rgb-input: 30, 45, 78 !important;
+}
+
+/* Markdown Message Styles */
+.markdown-body {
+  font-family: inherit;
+  color: var(--text-primary);
+  line-height: 1.6;
+}
+.markdown-body p {
+  margin-bottom: 0.8em;
+  margin-top: 0;
+  color: var(--text-primary);
+}
+.markdown-body p:last-child {
+  margin-bottom: 0;
+}
+.markdown-body code {
+  background-color: var(--bg-input);
+  color: var(--accent-primary, #5865f2);
+  padding: 0.2em 0.4em;
+  border-radius: 6px;
+  font-size: 85%;
+  border: 1px solid var(--border-muted);
+  font-family:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
+    'Courier New', monospace;
+}
+.markdown-body pre {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-muted);
+  padding: 12px;
+  border-radius: 10px;
+  overflow-x: auto;
+  margin: 12px 0;
+}
+.markdown-body pre code {
+  background-color: transparent;
+  color: var(--text-primary);
+  border: none;
+  padding: 0;
+  font-size: 13px;
+}
+.markdown-body blockquote {
+  border-left: 4px solid var(--accent-primary, #5865f2);
+  margin: 12px 0;
+  padding: 4px 0 4px 16px;
+  color: var(--text-muted);
+  background-color: var(--theme-btn);
+  border-radius: 0 8px 8px 0;
+}
+.markdown-body a {
+  color: var(--accent-primary, #5865f2);
+  text-decoration: none;
+  font-weight: 600;
+}
+.markdown-body a:hover {
+  text-decoration: underline;
+}
+
+/* Override link styles inside chat bubbles to prevent blending with backgrounds */
+.msg-bubble-out .markdown-body a {
+  color: #ffffff;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.7);
+  text-underline-offset: 2.5px;
+  font-weight: 700;
+}
+.msg-bubble-out .markdown-body a:hover {
+  color: #e0f2fe;
+  text-decoration-color: #ffffff;
+}
+
+.msg-bubble-in .markdown-body a {
+  color: var(--accent-primary, #5865f2);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-primary, #5865f2);
+  text-underline-offset: 2.5px;
+  font-weight: 700;
+}
+.msg-bubble-in .markdown-body a:hover {
+  opacity: 0.85;
+}
+
+/* Override inline code and pre block styles inside chat bubbles to prevent low-contrast text */
+.msg-bubble-out .markdown-body code {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.msg-bubble-out .markdown-body pre {
+  background-color: rgba(0, 0, 0, 0.25);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.msg-bubble-out .markdown-body pre code {
+  color: #f8fafc;
+  background-color: transparent;
+  border: none;
+}
+
+.msg-bubble-in .markdown-body code {
+  color: var(--accent-primary, #5865f2);
+  background-color: var(--theme-btn-hover);
+  border-color: var(--glass-border);
+}
+
+.msg-bubble-in .markdown-body pre {
+  background-color: var(--bg-input);
+  border-color: var(--border-muted);
+}
+
+.msg-bubble-in .markdown-body pre code {
+  color: var(--text-primary);
+  background-color: transparent;
+  border: none;
+}
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 1.8em;
+  margin-bottom: 0.8em;
+  color: var(--text-primary);
+}
+.markdown-body li {
+  margin-bottom: 0.35em;
+}
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  margin-top: 1em;
+  margin-bottom: 0.5em;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+.markdown-body h1 {
+  font-size: 1.6em;
+  border-bottom: 1px solid var(--border-muted);
+  padding-bottom: 0.3em;
+}
+.markdown-body h2 {
+  font-size: 1.35em;
+  border-bottom: 1px solid var(--border-muted);
+  padding-bottom: 0.25em;
+}
+.markdown-body h3 {
+  font-size: 1.15em;
+}
+
+/* Mobile Redesign - Rounded Corners & Native Feel overrides */
+@media (max-width: 767px) {
+  /* Modals */
+  div[class*='fixed'][class*='z-1000'] > div,
+  div[class*='fixed'][class*='z-1000'] div[class*='rounded-'] {
+    border-radius: 28px !important;
+  }
+
+  /* Inputs inside modals */
+  div[class*='fixed'][class*='z-1000'] input,
+  div[class*='fixed'][class*='z-1000'] select,
+  div[class*='fixed'][class*='z-1000'] textarea {
+    border-radius: 16px !important;
+  }
+
+  /* Buttons inside modals */
+  div[class*='fixed'][class*='z-1000'] button:not(#modal-close-btn) {
+    border-radius: 16px !important;
+  }
+
+  /* Prevent browser zoom on focus on iOS/macOS Safari by ensuring font-size is at least 16px */
+  input,
+  select,
+  textarea,
+  input:focus,
+  select:focus,
+  textarea:focus {
+    font-size: 16px !important;
+  }
+
+  /* Enforce rounded corners and glassmorphism on mobile settings / forms */
+
+  input[type='text']:not(.bg-transparent):not([class*='bg-transparent']):not(
+      [class*='border-none']
+    ),
+  input[type='email']:not(.bg-transparent):not([class*='bg-transparent']):not(
+      [class*='border-none']
+    ),
+  input[type='password']:not(.bg-transparent):not(
+      [class*='bg-transparent']
+    ):not([class*='border-none']),
+  select,
+  textarea:not(.bg-transparent):not([class*='bg-transparent']):not(
+      [class*='border-none']
+    ):not(.message-edit-textarea),
+  .input-base {
+    border-radius: 20px !important;
+    background: rgba(255, 255, 255, 0.03) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    backdrop-filter: blur(12px) !important;
+    border: 1.5px solid rgba(255, 255, 255, 0.08) !important;
+    color: var(--text-primary) !important;
+  }
+
+  [data-theme='light']
+    input[type='text']:not(.bg-transparent):not([class*='bg-transparent']):not(
+      [class*='border-none']
+    ),
+  [data-theme='light']
+    input[type='email']:not(.bg-transparent):not([class*='bg-transparent']):not(
+      [class*='border-none']
+    ),
+  [data-theme='light']
+    input[type='password']:not(.bg-transparent):not(
+      [class*='bg-transparent']
+    ):not([class*='border-none']),
+  [data-theme='light'] select,
+  [data-theme='light']
+    textarea:not(.bg-transparent):not([class*='bg-transparent']):not(
+      [class*='border-none']
+    ):not(.message-edit-textarea),
+  [data-theme='light'] .input-base {
+    background: rgba(0, 0, 0, 0.03) !important;
+    border: 1.5px solid rgba(0, 0, 0, 0.08) !important;
+  }
+
+  /* Focus states */
+  input[type='text']:not(.bg-transparent):not([class*='bg-transparent']):not(
+      [class*='border-none']
+    ):focus,
+  input[type='email']:not(.bg-transparent):not([class*='bg-transparent']):not(
+      [class*='border-none']
+    ):focus,
+  input[type='password']:not(.bg-transparent):not(
+      [class*='bg-transparent']
+    ):not([class*='border-none']):focus,
+  select:focus,
+  textarea:not(.bg-transparent):not([class*='bg-transparent']):not(
+      [class*='border-none']
+    ):not(.message-edit-textarea):focus,
+  .input-base:focus {
+    border-color: var(--accent-primary) !important;
+    box-shadow: 0 0 0 3px var(--accent-ring) !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+  }
+
+  [data-theme='light']
+    input[type='text']:not(.bg-transparent):not([class*='bg-transparent']):not(
+      [class*='border-none']
+    ):focus,
+  [data-theme='light']
+    input[type='email']:not(.bg-transparent):not([class*='bg-transparent']):not(
+      [class*='border-none']
+    ):focus,
+  [data-theme='light']
+    input[type='password']:not(.bg-transparent):not(
+      [class*='bg-transparent']
+    ):not([class*='border-none']):focus,
+  [data-theme='light'] select:focus,
+  [data-theme='light']
+    textarea:not(.bg-transparent):not([class*='bg-transparent']):not(
+      [class*='border-none']
+    ):not(.message-edit-textarea):focus,
+  [data-theme='light'] .input-base:focus {
+    background: rgba(0, 0, 0, 0.05) !important;
+  }
+
+  /* Explicit resets for transparent / borderless inputs across mobile */
+  input.bg-transparent,
+  input.border-none,
+  input[class*='bg-transparent'],
+  input[class*='border-none'],
+  input#add-friend-search,
+  textarea.bg-transparent,
+  textarea.border-none,
+  textarea[class*='bg-transparent'],
+  textarea[class*='border-none'],
+  textarea.message-edit-textarea {
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  input.bg-transparent:focus,
+  input.border-none:focus,
+  input[class*='bg-transparent']:focus,
+  input[class*='border-none']:focus,
+  input#add-friend-search:focus,
+  textarea.bg-transparent:focus,
+  textarea.border-none:focus,
+  textarea[class*='bg-transparent']:focus,
+  textarea[class*='border-none']:focus,
+  textarea.message-edit-textarea:focus,
+  textarea.message-edit-textarea:focus-visible {
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+
+  input.bg-transparent:focus,
+  input.border-none:focus,
+  input[class*='bg-transparent']:focus,
+  input[class*='border-none']:focus,
+  input#add-friend-search:focus {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+
+  /* Preset theme cards, theme choices, buttons, and other blocks */
+  .grid.grid-cols-3 button,
+  .grid.grid-cols-2 button,
+  .flex.flex-col.gap-3 button,
+  .glass-panel button,
+  button.active-press,
+  .btn-send {
+    border-radius: 20px;
+  }
+
+  /* Special items that should be rounder (full-screen panels opt out) */
+  .glass-panel:not(.rounded-none) {
+    border-radius: 28px;
+  }
+
+  /* Avatar upload wrapper */
+  .flex.items-center.gap-4.p-4.rounded-xl {
+    border-radius: 24px !important;
+    background: rgba(255, 255, 255, 0.02) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    backdrop-filter: blur(8px) !important;
+  }
+
+  /* Enforce consistent size for mobile navigation bar icons */
+  .mobile-nav-icon-container svg {
+    width: 20px !important;
+    height: 20px !important;
+  }
+
+  .mobile-nav-profile-container .avatar-base {
+    width: 20px !important;
+    height: 20px !important;
+    font-size: 11px !important;
+  }
+}
+
+/* Add Friend search input reset — ensures clean single border and no concentric rings across all viewports */
+#add-friend-search,
+#add-friend-search:focus,
+#add-friend-search:focus-visible,
+#add-friend-search:active {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+}
+
+div:has(> #add-friend-search),
+.add-friend-search-wrapper {
+  outline: none !important;
+}
+
+div:has(> #add-friend-search):focus-within,
+.add-friend-search-wrapper:focus-within {
+  border-color: var(--accent-primary) !important;
+  box-shadow: 0 0 12px var(--accent-ring) !important;
+  outline: none !important;
+}
+
+/* Message edit textarea reset — suppresses browser :focus-visible cyan outline ring */
+.message-edit-textarea,
+.message-edit-textarea:focus,
+.message-edit-textarea:focus-visible,
+.message-edit-textarea:active {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  -webkit-tap-highlight-color: transparent !important;
+}

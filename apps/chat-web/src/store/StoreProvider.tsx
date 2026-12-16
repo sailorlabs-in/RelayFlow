@@ -9,7 +9,7 @@ interface StoreProviderProps {
   children: React.ReactNode;
 }
 
-import { applyCustomColors, clearCustomColors } from '../utils/theme';
+import { applyCustomColors, clearCustomColors } from '@/utils/theme';
 
 function ThemeProvider({ children }: { children: React.ReactNode }) {
   const themeMode = useAppSelector((s) => s.auth.themeMode);

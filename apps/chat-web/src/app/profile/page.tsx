@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useState, useEffect, useRef } from 'react';
-import ApiRequest from '../../utils/ApiRequest';
-import { ConfirmationModal } from '../../components/ConfirmationModal';
-import { useAppDispatch, useAppSelector } from '../../store';
+import { cachedGet } from '@/utils/ApiRequest';
+import { ConfirmationModal } from '@/components/ConfirmationModal';
+import { useAppDispatch, useAppSelector } from '@/store';
 import {
   updateUserProfile,
   logoutUser,
@@ -18,15 +18,19 @@ import {
   toggleDeviceNotification,
   sendTestNotification,
   fetchCurrentUser,
-} from '../../store/slices/authSlice';
-import { socketManager } from '../../store/socketManager';
-import StoreProvider from '../../store/StoreProvider';
-import { generateAvatarThumbnail, compressImage } from '../../utils/media';
-import { getOrCreateDeviceToken } from '../../utils/deviceToken';
-import { getNotificationClient } from '../useNotificationClient';
-import { PrintLog } from '../../utils/logger';
+} from '@/store/slices/authSlice';
+import { socketManager } from '@/store/socketManager';
+import StoreProvider from '@/store/StoreProvider';
+import { generateAvatarThumbnail, compressImage } from '@/utils/media';
+import { getOrCreateDeviceToken } from '@/utils/deviceToken';
+import { getNotificationClient } from '@/features/notifications/hooks/useNotificationClient';
+import { PrintLog } from '@/utils/logger';
 
-import type { ProfileTabType, DeviceSession, SchemaOption } from './components';
+import type {
+  ProfileTabType,
+  DeviceSession,
+  SchemaOption,
+} from '@/features/profile/components';
 
 import {
   IconX,
@@ -37,7 +41,7 @@ import {
   NotificationsTab,
   UpdateNotesTab,
   RetentionTab,
-} from './components';
+} from '@/features/profile/components';
 
 export function ProfileSettingsContent({
   isModal = false,
@@ -58,7 +62,7 @@ export function ProfileSettingsContent({
 }): React.JSX.Element {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { user, accessToken, status } = useAppSelector((s) => s.auth);
+  const { user, isAuthenticated, status } = useAppSelector((s) => s.auth);
 
   const [internalActiveTab, setInternalActiveTab] =
     useState<ProfileTabType>('account');
@@ -299,9 +303,9 @@ export function ProfileSettingsContent({
 
   // Load update notes when switching to update-notes tab
   useEffect(() => {
-    if (activeTab === 'update-notes' && accessToken) {
+    if (activeTab === 'update-notes' && isAuthenticated) {
       setHistoryLoading(true);
-      ApiRequest('/users/update-notes/all', 'get')
+      cachedGet('/users/update-notes/all')
         .then((res) => {
           const notesData = res?.data || res || [];
           setHistoryNotes(notesData);
@@ -313,7 +317,7 @@ export function ProfileSettingsContent({
           setHistoryLoading(false);
         });
     }
-  }, [activeTab, accessToken]);
+  }, [activeTab, isAuthenticated]);
 
   const handleToggleDeviceNotification = async (
     deviceId: string,
@@ -445,7 +449,7 @@ export function ProfileSettingsContent({
 
   // Load initial settings - only once on mount
   useEffect(() => {
-    if (!accessToken || !user) {
+    if (!isAuthenticated || !user) {
       if (!isModal) {
         router.push('/');
       }
@@ -493,7 +497,7 @@ export function ProfileSettingsContent({
 
       hasInitializedRef.current = true;
     }
-  }, [user, accessToken, router, isModal]);
+  }, [user, isAuthenticated, router, isModal]);
 
   // Debounced real-time username availability check
   useEffect(() => {
@@ -530,7 +534,7 @@ export function ProfileSettingsContent({
     }, 500);
 
     return () => clearTimeout(delayDebounce);
-  }, [username, accessToken, user, dispatch]);
+  }, [username, isAuthenticated, user, dispatch]);
 
   // Revert preview theme on unmount if not saved
   useEffect(() => {
@@ -751,7 +755,7 @@ export function ProfileSettingsContent({
     }
   };
 
-  if (!accessToken || !user) {
+  if (!isAuthenticated || !user) {
     return (
       <div
         className="flex items-center justify-center min-h-screen w-screen"

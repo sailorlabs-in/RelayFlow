@@ -31,14 +31,6 @@ const nextConfig = {
         __dirname,
         '../../libs/shared-constants/src/index.ts',
       ),
-      '@chat-app/shared-events': path.resolve(
-        __dirname,
-        '../../libs/shared-events/src/index.ts',
-      ),
-      '@chat-app/contracts': path.resolve(
-        __dirname,
-        '../../libs/contracts/src/index.ts',
-      ),
       '@chat-app/common': path.resolve(
         __dirname,
         '../../libs/common/src/index.ts',

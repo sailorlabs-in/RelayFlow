@@ -1,5 +1,5 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
-import ApiRequest from '../../utils/ApiRequest';
+import ApiRequest, { cachedGet } from '@/utils/ApiRequest';
 import type {
   Group,
   GroupChannel,
@@ -13,13 +13,11 @@ export const fetchGroups = createAsyncThunk(
   'groups/fetchGroups',
   async (_, { rejectWithValue }) => {
     try {
-      const response = await ApiRequest('/groups', 'get', {}, true);
+      const response = await cachedGet('/groups');
       return response.data as Group[];
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to load groups.',
+        error.response?.data?.message || 'Failed to load groups.',
       );
     }
   },
@@ -43,9 +41,7 @@ export const createGroup = createAsyncThunk(
       return response.data as Group;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to create group.',
+        error.response?.data?.message || 'Failed to create group.',
       );
     }
   },
@@ -79,9 +75,7 @@ export const updateGroup = createAsyncThunk(
       return response.data as Group;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to update group settings.',
+        error.response?.data?.message || 'Failed to update group settings.',
       );
     }
   },
@@ -104,9 +98,7 @@ export const addGroupMembers = createAsyncThunk(
       return { groupId: payload.groupId, members: response.data };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to add members.',
+        error.response?.data?.message || 'Failed to add members.',
       );
     }
   },
@@ -163,9 +155,7 @@ export const createChannel = createAsyncThunk(
       };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to create channel.',
+        error.response?.data?.message || 'Failed to create channel.',
       );
     }
   },
@@ -219,9 +209,7 @@ export const updateChannel = createAsyncThunk(
       };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to update channel.',
+        error.response?.data?.message || 'Failed to update channel.',
       );
     }
   },
@@ -244,9 +232,7 @@ export const deleteChannel = createAsyncThunk(
       return { groupId: payload.groupId, channelId: payload.channelId };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to delete channel.',
+        error.response?.data?.message || 'Failed to delete channel.',
       );
     }
   },
@@ -277,8 +263,7 @@ export const updateGroupNotificationPref = createAsyncThunk(
       };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
+        error.response?.data?.message ||
           'Failed to update group notification preference.',
       );
     }
@@ -310,9 +295,7 @@ export const removeGroupMember = createAsyncThunk(
       };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to remove member.',
+        error.response?.data?.message || 'Failed to remove member.',
       );
     }
   },
@@ -327,9 +310,7 @@ export const deleteGroup = createAsyncThunk(
       return groupId;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to delete group.',
+        error.response?.data?.message || 'Failed to delete group.',
       );
     }
   },
@@ -340,18 +321,11 @@ export const fetchGroupInvites = createAsyncThunk(
   'groups/fetchGroupInvites',
   async (groupId: string, { rejectWithValue }) => {
     try {
-      const response = await ApiRequest(
-        `/groups/${groupId}/invites`,
-        'get',
-        {},
-        true,
-      );
+      const response = await cachedGet(`/groups/${groupId}/invites`);
       return response.data;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to load invites.',
+        error.response?.data?.message || 'Failed to load invites.',
       );
     }
   },
@@ -374,9 +348,7 @@ export const createGroupInvite = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to generate invite link.',
+        error.response?.data?.message || 'Failed to generate invite link.',
       );
     }
   },
@@ -399,9 +371,7 @@ export const revokeGroupInvite = createAsyncThunk(
       return payload.inviteId;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to revoke invite link.',
+        error.response?.data?.message || 'Failed to revoke invite link.',
       );
     }
   },
@@ -421,8 +391,7 @@ export const resolveGroupInvite = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
+        error.response?.data?.message ||
           'This invite link is invalid or has expired.',
       );
     }
@@ -443,9 +412,7 @@ export const acceptGroupInvite = createAsyncThunk(
       return response.data;
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to join group.',
+        error.response?.data?.message || 'Failed to join group.',
       );
     }
   },
@@ -456,18 +423,11 @@ export const fetchGroupRoles = createAsyncThunk(
   'groups/fetchGroupRoles',
   async (groupId: string, { rejectWithValue }) => {
     try {
-      const response = await ApiRequest(
-        `/groups/${groupId}/roles`,
-        'get',
-        {},
-        true,
-      );
+      const response = await cachedGet(`/groups/${groupId}/roles`);
       return { groupId, roles: response.data as GroupRole[] };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to load roles.',
+        error.response?.data?.message || 'Failed to load roles.',
       );
     }
   },
@@ -503,9 +463,7 @@ export const createGroupRole = createAsyncThunk(
       return { groupId: payload.groupId, role: response.data as GroupRole };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to create role.',
+        error.response?.data?.message || 'Failed to create role.',
       );
     }
   },
@@ -542,9 +500,7 @@ export const updateGroupRole = createAsyncThunk(
       return { groupId: payload.groupId, role: response.data as GroupRole };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to update role.',
+        error.response?.data?.message || 'Failed to update role.',
       );
     }
   },
@@ -564,9 +520,7 @@ export const deleteGroupRole = createAsyncThunk(
       return { groupId: payload.groupId, roleId: payload.roleId };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to delete role.',
+        error.response?.data?.message || 'Failed to delete role.',
       );
     }
   },
@@ -592,9 +546,7 @@ export const reorderGroupRoles = createAsyncThunk(
       return { groupId: payload.groupId, roles: response.data as GroupRole[] };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to reorder roles.',
+        error.response?.data?.message || 'Failed to reorder roles.',
       );
     }
   },
@@ -624,9 +576,7 @@ export const batchUpdateGroupRoles = createAsyncThunk(
       return { groupId: payload.groupId, roles: response.data as GroupRole[] };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to batch update roles.',
+        error.response?.data?.message || 'Failed to batch update roles.',
       );
     }
   },
@@ -654,9 +604,7 @@ export const assignMemberRoles = createAsyncThunk(
       };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to assign roles to member.',
+        error.response?.data?.message || 'Failed to assign roles to member.',
       );
     }
   },
@@ -689,9 +637,7 @@ export const createSection = createAsyncThunk(
       };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to create category.',
+        error.response?.data?.message || 'Failed to create category.',
       );
     }
   },
@@ -725,9 +671,7 @@ export const updateSection = createAsyncThunk(
       };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to update category.',
+        error.response?.data?.message || 'Failed to update category.',
       );
     }
   },
@@ -753,9 +697,7 @@ export const deleteSection = createAsyncThunk(
       return { groupId: payload.groupId, sectionId: payload.sectionId };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to delete category.',
+        error.response?.data?.message || 'Failed to delete category.',
       );
     }
   },
@@ -784,9 +726,7 @@ export const reorderSections = createAsyncThunk(
       };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to reorder categories.',
+        error.response?.data?.message || 'Failed to reorder categories.',
       );
     }
   },
@@ -819,9 +759,7 @@ export const reorderChannels = createAsyncThunk(
       };
     } catch (error: any) {
       return rejectWithValue(
-        error.response?.data?.error?.message ||
-          error.response?.data?.message ||
-          'Failed to reorder channels.',
+        error.response?.data?.message || 'Failed to reorder channels.',
       );
     }
   },

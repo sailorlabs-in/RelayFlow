@@ -2,13 +2,13 @@
 
 import React, { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useAppDispatch, useAppSelector } from '../../store';
-import { restoreSession, fetchCurrentUser } from '../../store/slices/authSlice';
-import { fetchGroups, setActiveGroup } from '../../store/slices/groupsSlice';
-import { AuthGate } from '../../components/AuthGate';
-import StoreProvider from '../../store/StoreProvider';
-import { showToast } from '../../components/toast';
-import ApiRequest from '../../utils/ApiRequest';
+import { useAppDispatch, useAppSelector } from '@/store';
+import { restoreSession, fetchCurrentUser } from '@/store/slices/authSlice';
+import { fetchGroups, setActiveGroup } from '@/store/slices/groupsSlice';
+import { AuthGate } from '@/features/auth/components/AuthGate';
+import StoreProvider from '@/store/StoreProvider';
+import { showToast } from '@/utils/toast';
+import ApiRequest from '@/utils/ApiRequest';
 
 function AcceptTransferContent() {
   const router = useRouter();
@@ -16,7 +16,7 @@ function AcceptTransferContent() {
   const token = searchParams.get('token');
   const dispatch = useAppDispatch();
 
-  const { accessToken } = useAppSelector((s) => s.auth);
+  const { isAuthenticated } = useAppSelector((s) => s.auth);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -25,7 +25,7 @@ function AcceptTransferContent() {
   useEffect(() => {
     dispatch(restoreSession());
     const savedToken =
-      typeof window !== 'undefined' ? localStorage.getItem('chat_token') : null;
+      typeof window !== 'undefined' ? localStorage.getItem('chat_user') : null;
     if (savedToken) {
       dispatch(fetchCurrentUser());
     }
@@ -33,7 +33,7 @@ function AcceptTransferContent() {
   }, [dispatch]);
 
   const handleAccept = async () => {
-    if (!accessToken || !token) {
+    if (!isAuthenticated || !token) {
       return;
     }
     setIsProcessing(true);
@@ -61,7 +61,7 @@ function AcceptTransferContent() {
     }
   };
 
-  if (!accessToken) {
+  if (!isAuthenticated) {
     return <AuthGate />;
   }
 

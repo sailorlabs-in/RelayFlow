@@ -2,18 +2,18 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import StoreProvider from '../../store/StoreProvider';
-import { useAppSelector, useAppDispatch } from '../../store';
-import { restoreSession } from '../../store/slices/authSlice';
-import ApiRequest from '../../utils/ApiRequest';
-import { showToast } from '../../components/toast';
-import { socketManager } from '../../store/socketManager';
+import StoreProvider from '@/store/StoreProvider';
+import { useAppSelector, useAppDispatch } from '@/store';
+import { restoreSession } from '@/store/slices/authSlice';
+import ApiRequest from '@/utils/ApiRequest';
+import { showToast } from '@/utils/toast';
+import { socketManager } from '@/store/socketManager';
 import type {
   UserData,
   GroupData,
   UpdateNoteData,
   AdminTabType,
-} from './components';
+} from '@/features/admin/components';
 import {
   AdminSidebar,
   AdminMetricsCards,
@@ -27,12 +27,12 @@ import {
   AdminFriendRequestModal,
   AdminEditIdentityModal,
   AdminDeleteNoteModal,
-} from './components';
+} from '@/features/admin/components';
 
 function AdminDashboardContent() {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { user, accessToken } = useAppSelector((s) => s.auth);
+  const { user, isAuthenticated } = useAppSelector((s) => s.auth);
 
   // hydrated = true once restoreSession has synchronously read localStorage
   const [hydrated, setHydrated] = useState(false);
@@ -127,10 +127,10 @@ function AdminDashboardContent() {
 
   // Step 2: After hydration, redirect if there is no token
   useEffect(() => {
-    if (hydrated && !accessToken) {
+    if (hydrated && !isAuthenticated) {
       router.replace('/');
     }
-  }, [hydrated, accessToken, router]);
+  }, [hydrated, isAuthenticated, router]);
 
   // Step 3: Fetch admin data once confirmed as admin
   const fetchData = async () => {
@@ -161,11 +161,11 @@ function AdminDashboardContent() {
 
   // Step 4: Subscribe to socket events for real-time admin panel updates
   useEffect(() => {
-    if (!hydrated || !accessToken) {
+    if (!hydrated || !isAuthenticated) {
       return;
     }
 
-    socketManager.connect(accessToken);
+    socketManager.connect();
     const socket = socketManager.getSocket();
     if (!socket) {
       return;
@@ -241,7 +241,7 @@ function AdminDashboardContent() {
       socket.off('user.profile.updated', onProfileUpdated);
       socketManager.disconnect();
     };
-  }, [hydrated, accessToken]);
+  }, [hydrated, isAuthenticated]);
 
   const handleToggleRole = async (targetUser: UserData) => {
     const newRole = targetUser.role === 'admin' ? 'user' : 'admin';
@@ -499,7 +499,7 @@ function AdminDashboardContent() {
   };
 
   // ── Loading / redirecting ───────────────────────────────────────────────────
-  if (!hydrated || (hydrated && !accessToken)) {
+  if (!hydrated || (hydrated && !isAuthenticated)) {
     return (
       <div className="flex flex-col items-center justify-center h-screen w-screen bg-theme-primary text-theme-primary">
         <div className="flex flex-col items-center gap-4 animate-fade-in">
