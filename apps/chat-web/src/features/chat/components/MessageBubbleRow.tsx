@@ -142,7 +142,7 @@ export const MessageBubbleRow = React.memo(function MessageBubbleRow({
         editingMessageId === msg.id
           ? 'w-full max-w-[94%] sm:max-w-[85%] md:max-w-[72%]'
           : 'max-w-[85%] md:max-w-[72%]'
-      } select-none md:select-auto cursor-default transition-all ${
+      } select-none md:select-auto cursor-default transition-[max-width] duration-150 ${
         isOut ? 'self-end' : 'self-start'
       }`}
     >
