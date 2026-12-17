@@ -29,19 +29,30 @@ const SubPageScreen = ({
   const ref = useRef<HTMLDivElement>(null);
   useMotion(
     (page) => {
+      // No glass blur while the page moves (global.css).
+      page.dataset.motionMoving = '1';
       gsap.from(page, {
         xPercent: 100,
-        duration: 0.42,
-        ease: 'power4.out',
+        duration: 0.32,
+        ease: 'power3.out',
+        force3D: true,
         clearProps: 'transform',
+        onComplete: () => delete page.dataset.motionMoving,
       });
+      return () => delete page.dataset.motionMoving;
     },
     { scope: ref },
   );
   useGhostExit(
     ref,
     (ghost, tl) => {
-      tl.to(ghost, { xPercent: 100, duration: 0.34, ease: 'power3.out' });
+      ghost.dataset.motionMoving = '1';
+      tl.to(ghost, {
+        xPercent: 100,
+        duration: 0.28,
+        ease: 'power3.out',
+        force3D: true,
+      });
     },
     { host: () => ref.current?.closest('main') ?? null, zIndex: 20 },
   );
@@ -197,15 +208,20 @@ export const MobileProfileTab = ({
   const lastPage = useRef(profileSubPage);
   useMotion(
     (root) => {
-      if (profileSubPage === 'root' && lastPage.current !== 'root') {
-        gsap.from(root, {
-          xPercent: -22,
-          opacity: 0.4,
-          duration: 0.4,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
-        });
+      if (profileSubPage !== 'root' || lastPage.current === 'root') {
+        return undefined;
       }
+      root.dataset.motionMoving = '1';
+      gsap.from(root, {
+        xPercent: -18,
+        opacity: 0.5,
+        duration: 0.3,
+        ease: 'power3.out',
+        force3D: true,
+        clearProps: 'transform,opacity',
+        onComplete: () => delete root.dataset.motionMoving,
+      });
+      return () => delete root.dataset.motionMoving;
     },
     { scope: rootRef, dependencies: [profileSubPage] },
   );

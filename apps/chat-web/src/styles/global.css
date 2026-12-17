@@ -711,6 +711,16 @@ html[data-gsap] .animate-slide-up {
   transition: none !important;
 }
 
+/* A whole screen in motion (push, pop, edge swipe) drops the blur of its
+   glass surfaces until it settles: a backdrop-filter inside a moving layer is
+   recomputed on every frame. The tint alone reads the same for those few
+   hundred milliseconds. */
+[data-motion-moving],
+[data-motion-moving] * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
 /* Full-screen modal backdrops only fade. fadeIn's 8px slide would move the
    whole blurred layer, and the modal with it, every frame. */
 @keyframes overlayIn {
