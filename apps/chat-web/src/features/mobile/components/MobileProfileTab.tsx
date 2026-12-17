@@ -168,30 +168,14 @@ interface MobileProfileTabProps {
 const SETTINGS_ROWS: {
   id: Exclude<ProfileSubPage, 'root'>;
   label: string;
-  tint: string;
   icon: React.ReactNode;
 }[] = [
-  { id: 'account', label: 'Account', tint: '#3b82f6', icon: <IconUser /> },
-  { id: 'theme', label: 'Appearance', tint: '#a855f7', icon: <IconPalette /> },
-  { id: 'status', label: 'Status', tint: '#10b981', icon: <IconActivity /> },
-  {
-    id: 'notifications',
-    label: 'Notifications',
-    tint: '#ef4444',
-    icon: <IconBell />,
-  },
-  {
-    id: 'retention',
-    label: 'Data & Retention',
-    tint: '#f59e0b',
-    icon: <IconClock />,
-  },
-  {
-    id: 'update-notes',
-    label: 'Update Notes',
-    tint: '#0ea5e9',
-    icon: <IconMegaphone />,
-  },
+  { id: 'account', label: 'Account', icon: <IconUser /> },
+  { id: 'theme', label: 'Appearance', icon: <IconPalette /> },
+  { id: 'status', label: 'Status', icon: <IconActivity /> },
+  { id: 'notifications', label: 'Notifications', icon: <IconBell /> },
+  { id: 'retention', label: 'Data & Retention', icon: <IconClock /> },
+  { id: 'update-notes', label: 'Update Notes', icon: <IconMegaphone /> },
 ];
 
 export const MobileProfileTab = ({
@@ -361,10 +345,7 @@ export const MobileProfileTab = ({
             onClick={() => setProfileSubPage(item.id)}
             className="w-full flex items-center gap-3 pl-4 bg-transparent border-0 text-left active:bg-white/8 transition-colors duration-100"
           >
-            <span
-              className="w-7.5 h-7.5 rounded-lg flex items-center justify-center text-white shrink-0 [&_svg]:w-4.5 [&_svg]:h-4.5"
-              style={{ backgroundColor: item.tint }}
-            >
+            <span className="w-7.5 h-7.5 rounded-lg flex items-center justify-center shrink-0 bg-theme-input text-theme-secondary [&_svg]:w-4.5 [&_svg]:h-4.5">
               {item.icon}
             </span>
             <span
