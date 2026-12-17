@@ -187,17 +187,22 @@ export function AuthGate(): React.JSX.Element {
       ref={pageRef}
       className="relative grid place-items-center min-h-dvh w-screen p-4 sm:p-6 overflow-y-auto overflow-x-hidden bg-theme-primary"
     >
-      {/* Ambient light behind the card */}
+      {/* Ambient light behind the card. Static radial gradients, not blurred
+          blobs: the card is glass, and a filter or any motion back here would
+          make it re-blur. */}
       <div
         aria-hidden
-        className="pointer-events-none fixed inset-0 overflow-hidden"
-      >
-        <div className="auth-ambient absolute -top-32 -left-24 w-md h-112 rounded-full blur-3xl opacity-40 bg-(--accent-primary)" />
-        <div className="auth-ambient absolute -bottom-40 -right-24 w-120 h-120 rounded-full blur-3xl opacity-30 bg-(--accent-secondary)" />
-      </div>
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background: [
+            'radial-gradient(40% 45% at 8% 4%, color-mix(in srgb, var(--accent-primary) 38%, transparent), transparent 70%)',
+            'radial-gradient(42% 48% at 96% 98%, color-mix(in srgb, var(--accent-secondary) 30%, transparent), transparent 70%)',
+          ].join(', '),
+        }}
+      />
 
       {/* Theme switcher in corner */}
-      <div className="auth-theme absolute top-[max(1.25rem,env(safe-area-inset-top))] right-5 z-50 md:fixed md:top-5 md:right-5">
+      <div className="absolute top-[max(1.25rem,env(safe-area-inset-top))] right-5 z-50 md:fixed md:top-5 md:right-5">
         <ThemeSwitcher theme={theme} onChange={handleThemeChange} />
       </div>
 
@@ -207,28 +212,13 @@ export function AuthGate(): React.JSX.Element {
       >
         {/* Left Branding Panel */}
         <div className="auth-brand hidden md:flex relative flex-[1.1] flex-col justify-center items-center p-12 text-white text-center overflow-hidden bg-linear-to-br from-(--accent-primary) to-(--accent-secondary)">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.18)_0%,transparent_65%)]" />
-          {/* Drifting light orbs */}
           <div
             aria-hidden
-            className="auth-orb absolute top-[12%] left-[8%] w-40 h-40 rounded-full bg-white/15 blur-2xl"
-          />
-          <div
-            aria-hidden
-            className="auth-orb absolute bottom-[10%] right-[6%] w-56 h-56 rounded-full bg-white/10 blur-2xl"
-          />
-          <div
-            aria-hidden
-            className="auth-orb absolute top-[55%] left-[35%] w-24 h-24 rounded-full bg-white/20 blur-xl"
-          />
-          {/* Pointer spotlight */}
-          <div
-            aria-hidden
-            className="auth-spotlight absolute -left-40 -top-40 w-80 h-80 rounded-full opacity-0 bg-[radial-gradient(circle,rgba(255,255,255,0.28)_0%,transparent_70%)]"
+            className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.18)_0%,transparent_65%),radial-gradient(circle_at_85%_90%,rgba(255,255,255,0.1)_0%,transparent_55%)]"
           />
 
           {/* Brand icon */}
-          <div className="auth-logo relative z-10 w-14 h-14 rounded-2xl overflow-hidden mb-6 bg-[rgba(255,255,255,0.1)] border border-[rgba(255,255,255,0.15)] backdrop-blur-sm shadow-[0_10px_30px_rgba(0,0,0,0.18)]">
+          <div className="auth-reveal relative z-10 w-14 h-14 rounded-2xl overflow-hidden mb-6 bg-[rgba(255,255,255,0.1)] border border-[rgba(255,255,255,0.15)] shadow-[0_10px_30px_rgba(0,0,0,0.18)]">
             <img
               src="/logo.png"
               alt="RelayFlow Logo"
@@ -236,17 +226,10 @@ export function AuthGate(): React.JSX.Element {
             />
           </div>
 
-          <h1
-            aria-label="RelayFlow"
-            className="relative z-10 text-[38px] font-bold tracking-tight mb-3 perspective-[600px]"
-          >
-            {'RelayFlow'.split('').map((ch, i) => (
-              <span key={i} aria-hidden className="auth-letter inline-block">
-                {ch}
-              </span>
-            ))}
+          <h1 className="auth-reveal relative z-10 text-[38px] font-bold tracking-tight mb-3">
+            RelayFlow
           </h1>
-          <p className="auth-tagline relative z-10 text-[15px] leading-relaxed opacity-85 max-w-65">
+          <p className="auth-reveal relative z-10 text-[15px] leading-relaxed opacity-85 max-w-65">
             Ultra-fast, real-time messaging with NestJS WebSocket Gateway.
           </p>
 
@@ -258,7 +241,7 @@ export function AuthGate(): React.JSX.Element {
             ].map(({ icon, text }) => (
               <div
                 key={text}
-                className="auth-pill flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-[13px] text-left bg-[rgba(255,255,255,0.12)] backdrop-blur-sm"
+                className="auth-reveal flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-[13px] text-left bg-[rgba(255,255,255,0.12)]"
               >
                 {icon}
                 <span>{text}</span>
@@ -270,7 +253,7 @@ export function AuthGate(): React.JSX.Element {
         {/* Right Form Panel */}
         <div className="flex-1 flex flex-col justify-center p-6 sm:p-12 bg-theme-chat">
           {/* Compact brand on phones, where the branding panel is hidden */}
-          <div className="auth-mobile-brand md:hidden flex items-center gap-3 mb-7">
+          <div className="auth-reveal md:hidden flex items-center gap-3 mb-7">
             <img
               src="/logo.png"
               alt=""

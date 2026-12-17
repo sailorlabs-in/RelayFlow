@@ -29,19 +29,30 @@ const SubPageScreen = ({
   const ref = useRef<HTMLDivElement>(null);
   useMotion(
     (page) => {
+      // No glass blur while the page moves (global.css).
+      page.dataset.motionMoving = '1';
       gsap.from(page, {
         xPercent: 100,
-        duration: 0.42,
-        ease: 'power4.out',
+        duration: 0.32,
+        ease: 'power3.out',
+        force3D: true,
         clearProps: 'transform',
+        onComplete: () => delete page.dataset.motionMoving,
       });
+      return () => delete page.dataset.motionMoving;
     },
     { scope: ref },
   );
   useGhostExit(
     ref,
     (ghost, tl) => {
-      tl.to(ghost, { xPercent: 100, duration: 0.34, ease: 'power3.out' });
+      ghost.dataset.motionMoving = '1';
+      tl.to(ghost, {
+        xPercent: 100,
+        duration: 0.28,
+        ease: 'power3.out',
+        force3D: true,
+      });
     },
     { host: () => ref.current?.closest('main') ?? null, zIndex: 20 },
   );
@@ -157,30 +168,14 @@ interface MobileProfileTabProps {
 const SETTINGS_ROWS: {
   id: Exclude<ProfileSubPage, 'root'>;
   label: string;
-  tint: string;
   icon: React.ReactNode;
 }[] = [
-  { id: 'account', label: 'Account', tint: '#3b82f6', icon: <IconUser /> },
-  { id: 'theme', label: 'Appearance', tint: '#a855f7', icon: <IconPalette /> },
-  { id: 'status', label: 'Status', tint: '#10b981', icon: <IconActivity /> },
-  {
-    id: 'notifications',
-    label: 'Notifications',
-    tint: '#ef4444',
-    icon: <IconBell />,
-  },
-  {
-    id: 'retention',
-    label: 'Data & Retention',
-    tint: '#f59e0b',
-    icon: <IconClock />,
-  },
-  {
-    id: 'update-notes',
-    label: 'Update Notes',
-    tint: '#0ea5e9',
-    icon: <IconMegaphone />,
-  },
+  { id: 'account', label: 'Account', icon: <IconUser /> },
+  { id: 'theme', label: 'Appearance', icon: <IconPalette /> },
+  { id: 'status', label: 'Status', icon: <IconActivity /> },
+  { id: 'notifications', label: 'Notifications', icon: <IconBell /> },
+  { id: 'retention', label: 'Data & Retention', icon: <IconClock /> },
+  { id: 'update-notes', label: 'Update Notes', icon: <IconMegaphone /> },
 ];
 
 export const MobileProfileTab = ({
@@ -197,15 +192,20 @@ export const MobileProfileTab = ({
   const lastPage = useRef(profileSubPage);
   useMotion(
     (root) => {
-      if (profileSubPage === 'root' && lastPage.current !== 'root') {
-        gsap.from(root, {
-          xPercent: -22,
-          opacity: 0.4,
-          duration: 0.4,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
-        });
+      if (profileSubPage !== 'root' || lastPage.current === 'root') {
+        return undefined;
       }
+      root.dataset.motionMoving = '1';
+      gsap.from(root, {
+        xPercent: -18,
+        opacity: 0.5,
+        duration: 0.3,
+        ease: 'power3.out',
+        force3D: true,
+        clearProps: 'transform,opacity',
+        onComplete: () => delete root.dataset.motionMoving,
+      });
+      return () => delete root.dataset.motionMoving;
     },
     { scope: rootRef, dependencies: [profileSubPage] },
   );
@@ -345,10 +345,7 @@ export const MobileProfileTab = ({
             onClick={() => setProfileSubPage(item.id)}
             className="w-full flex items-center gap-3 pl-4 bg-transparent border-0 text-left active:bg-white/8 transition-colors duration-100"
           >
-            <span
-              className="w-7.5 h-7.5 rounded-lg flex items-center justify-center text-white shrink-0 [&_svg]:w-4.5 [&_svg]:h-4.5"
-              style={{ backgroundColor: item.tint }}
-            >
+            <span className="w-7.5 h-7.5 rounded-lg flex items-center justify-center shrink-0 bg-theme-input text-theme-secondary [&_svg]:w-4.5 [&_svg]:h-4.5">
               {item.icon}
             </span>
             <span

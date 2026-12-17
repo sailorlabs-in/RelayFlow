@@ -184,15 +184,20 @@ export const MobileChatAreaWrapper = ({
   };
 
   // Push transition: the chat slides in over the list like a native screen.
+  // `data-motion-moving` drops the glass blur until it settles (global.css).
   const screenRef = useRef<HTMLDivElement>(null);
   useMotion(
     (screen) => {
+      screen.dataset.motionMoving = '1';
       gsap.from(screen, {
         xPercent: 100,
-        duration: 0.45,
-        ease: 'power4.out',
+        duration: 0.32,
+        ease: 'power3.out',
+        force3D: true,
         clearProps: 'transform',
+        onComplete: () => delete screen.dataset.motionMoving,
       });
+      return () => delete screen.dataset.motionMoving;
     },
     { scope: screenRef },
   );
@@ -200,7 +205,13 @@ export const MobileChatAreaWrapper = ({
   // Pop transition: however the chat closes (back button, Android back,
   // deleting it), a copy of the screen slides off to the right.
   const exitHandled = useGhostExit(screenRef, (ghost, tl) => {
-    tl.to(ghost, { xPercent: 100, duration: 0.36, ease: 'power3.out' });
+    ghost.dataset.motionMoving = '1';
+    tl.to(ghost, {
+      xPercent: 100,
+      duration: 0.28,
+      ease: 'power3.out',
+      force3D: true,
+    });
   });
 
   // Edge swipe: drag from the left edge to go back, as on iOS.
@@ -210,6 +221,9 @@ export const MobileChatAreaWrapper = ({
   const onEdgeDown = (e: React.PointerEvent) => {
     swipe.current = { startX: e.clientX, startT: performance.now(), dx: 0 };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    if (screenRef.current) {
+      screenRef.current.dataset.motionMoving = '1';
+    }
   };
   const onEdgeMove = (e: React.PointerEvent) => {
     if (!swipe.current || !screenRef.current) {
@@ -247,6 +261,7 @@ export const MobileChatAreaWrapper = ({
       duration: 0.3,
       ease: 'power3.out',
       clearProps: 'transform',
+      onComplete: () => delete screen.dataset.motionMoving,
     });
   };
 

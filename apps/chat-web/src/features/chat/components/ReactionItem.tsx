@@ -36,13 +36,13 @@ export const ReactionItem: React.FC<ReactionItemProps> = ({
       }
       gsap.fromTo(
         emoji,
-        { scale: 1.9, rotation: hasReacted ? -25 : 25, y: -6 },
+        { scale: 1.4, y: -3 },
         {
           scale: 1,
-          rotation: 0,
           y: 0,
-          duration: 0.7,
-          ease: 'elastic.out(1, 0.4)',
+          duration: 0.32,
+          ease: 'back.out(2.5)',
+          force3D: true,
           clearProps: 'transform',
         },
       );

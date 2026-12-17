@@ -314,32 +314,41 @@ export const MobileDashboard = ({
       const previous = shownScreen.current;
       shownScreen.current = { tab: activeTab, inChat: showChatArea };
       if (!previous || showChatArea) {
-        return;
+        return undefined;
       }
+      // No glass blur while the pane moves (global.css).
+      const settle = () => delete pane.dataset.motionMoving;
       if (previous.inChat) {
+        pane.dataset.motionMoving = '1';
         gsap.from(pane, {
-          xPercent: -22,
-          opacity: 0.4,
-          duration: 0.42,
+          xPercent: -18,
+          opacity: 0.5,
+          duration: 0.3,
           ease: 'power3.out',
+          force3D: true,
           clearProps: 'transform,opacity',
+          onComplete: settle,
         });
-        return;
+        return settle;
       }
       if (previous.tab === activeTab) {
-        return;
+        return undefined;
       }
       const dir =
         MOBILE_TABS.indexOf(activeTab) > MOBILE_TABS.indexOf(previous.tab)
           ? 1
           : -1;
+      pane.dataset.motionMoving = '1';
       gsap.from(pane, {
-        x: dir * 36,
+        x: dir * 24,
         opacity: 0,
-        duration: 0.38,
-        ease: 'power3.out',
+        duration: 0.24,
+        ease: 'power2.out',
+        force3D: true,
         clearProps: 'transform,opacity',
+        onComplete: settle,
       });
+      return settle;
     },
     { scope: tabPaneRef, dependencies: [activeTab, showChatArea] },
   );
