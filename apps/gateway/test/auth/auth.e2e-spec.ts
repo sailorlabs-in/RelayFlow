@@ -1,5 +1,8 @@
 import { ErrorCodes } from '@chat-app/shared-constants';
+import type { Queue } from 'bullmq';
 import { createHash, randomUUID } from 'crypto';
+
+import { EmailService } from '../../src/app/email/services/email.service';
 
 import {
   api,
@@ -22,6 +25,13 @@ import {
 } from '../utils/users';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The queue instance EmailService writes to. Several modules register the
+ * emails queue, so t.queue() may resolve a different instance.
+ */
+const emailsQueue = (t: TestApp): Queue =>
+  (t.app.get(EmailService) as unknown as { emailsQueue: Queue }).emailsQueue;
 
 describe('Auth (e2e)', () => {
   let t: TestApp;
@@ -104,7 +114,7 @@ describe('Auth (e2e)', () => {
 
     it('still registers when the verification email cannot be queued', async () => {
       jest
-        .spyOn(t.queue(QueueNames.EMAILS), 'add')
+        .spyOn(emailsQueue(t), 'add')
         .mockRejectedValueOnce(new Error('redis down'));
       jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
@@ -436,7 +446,7 @@ describe('Auth (e2e)', () => {
       const user = await createUser(t);
       await updateUserRow(t, user.id, { isTwoFactorEnabled: true });
       jest
-        .spyOn(t.queue(QueueNames.EMAILS), 'add')
+        .spyOn(emailsQueue(t), 'add')
         .mockRejectedValueOnce(new Error('queue down'));
       jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
@@ -692,7 +702,7 @@ describe('Auth (e2e)', () => {
 
       const user = await createUser(t);
       jest
-        .spyOn(t.queue(QueueNames.EMAILS), 'add')
+        .spyOn(emailsQueue(t), 'add')
         .mockRejectedValueOnce(new Error('queue down'));
       jest.spyOn(console, 'error').mockImplementation(() => undefined);
       await api(t, 'post', '/auth/forgot-password', null, {
