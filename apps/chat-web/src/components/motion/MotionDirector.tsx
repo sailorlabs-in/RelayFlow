@@ -50,8 +50,8 @@ export function MotionDirector(): null {
         if (isSheet) {
           gsap.from(el, {
             yPercent: 100,
-            duration: 0.42,
-            ease: 'expo.out',
+            duration: 0.34,
+            ease: 'power3.out',
             force3D: true,
             clearProps: 'transform',
           });

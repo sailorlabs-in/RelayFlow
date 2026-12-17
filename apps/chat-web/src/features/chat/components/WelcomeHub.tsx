@@ -23,50 +23,25 @@ export const WelcomeHub: React.FC<WelcomeHubProps> = ({
     day: 'numeric',
   });
 
-  // Entrance: logo spins in, greeting and cards rise in sequence, and the
-  // background glows drift slowly for as long as the hub is open.
+  // Entrance: the logo, greeting and action cards rise in once, briefly.
+  // Nothing loops: the cards and the clock are blurred glass, and anything
+  // moving under them would re-blur them every frame.
   const hubRef = useRef<HTMLDivElement>(null);
   useMotion(
     () => {
-      const cards = gsap.utils.toArray<HTMLElement>('.welcome-cards > *');
-      gsap.set(cards, { transition: 'none' });
-      gsap
-        .timeline({ defaults: { ease: 'expo.out' } })
-        .from('.welcome-logo', {
-          scale: 0,
-          rotation: -180,
-          duration: 1,
-          ease: 'back.out(2)',
-        })
-        .from(
-          '.welcome-title',
-          { y: 34, opacity: 0, filter: 'blur(10px)', duration: 0.9 },
-          0.2,
-        )
-        .from('.welcome-sub', { y: 20, opacity: 0, duration: 0.8 }, 0.35)
-        .from(
-          cards,
-          {
-            y: 50,
-            rotationX: -35,
-            transformPerspective: 900,
-            transformOrigin: '50% 0%',
-            opacity: 0,
-            duration: 0.9,
-            stagger: 0.09,
-            ease: 'back.out(1.4)',
-            clearProps: 'transform,opacity,transition',
-          },
-          0.4,
-        );
-      gsap.to('.welcome-orb', {
-        x: 'random(-80, 80)',
-        y: 'random(-60, 60)',
-        duration: 'random(6, 9)',
-        ease: 'sine.inOut',
-        repeat: -1,
-        yoyo: true,
-        repeatRefresh: true,
+      const parts = gsap.utils.toArray<HTMLElement>(
+        '.welcome-logo, .welcome-title, .welcome-sub, .welcome-cards > *',
+      );
+      // Their Tailwind transitions would chase every GSAP frame.
+      gsap.set(parts, { transition: 'none' });
+      gsap.from(parts, {
+        y: 12,
+        opacity: 0,
+        duration: 0.4,
+        stagger: 0.05,
+        ease: 'power3.out',
+        force3D: true,
+        clearProps: 'transform,opacity,transition',
       });
     },
     { scope: hubRef },
@@ -77,9 +52,17 @@ export const WelcomeHub: React.FC<WelcomeHubProps> = ({
       ref={hubRef}
       className="flex-1 flex flex-col p-6 md:p-8 bg-theme-chat rounded-2xl overflow-y-auto animate-fade-in relative selection:bg-(--accent-primary)/30"
     >
-      {/* Decorative Glowing Orbs in Background */}
-      <div className="welcome-orb absolute top-12 right-12 w-72 h-72 bg-(--bg-glow-1) rounded-full blur-3xl pointer-events-none opacity-35 animate-pulse" />
-      <div className="welcome-orb absolute bottom-12 left-12 w-72 h-72 bg-(--bg-glow-2) rounded-full blur-3xl pointer-events-none opacity-35 animate-pulse" />
+      {/* Background glow: static radial gradients, no blur filter, no motion */}
+      <div
+        aria-hidden
+        className="absolute inset-0 pointer-events-none opacity-35"
+        style={{
+          background: [
+            'radial-gradient(18rem 18rem at calc(100% - 12rem) 12rem, var(--bg-glow-1), transparent 70%)',
+            'radial-gradient(18rem 18rem at 12rem calc(100% - 12rem), var(--bg-glow-2), transparent 70%)',
+          ].join(', '),
+        }}
+      />
 
       {/* Top Widget: Live Clock & Date */}
       <div className="self-end glass-panel px-4 py-2 flex items-center gap-3 text-sm font-semibold shrink-0 mb-6 border-glass bg-theme-sidebar/30 backdrop-blur-md shadow-xs">
@@ -92,11 +75,11 @@ export const WelcomeHub: React.FC<WelcomeHubProps> = ({
 
       {/* Hero Welcome Banner */}
       <div className="flex-1 flex flex-col items-center justify-center text-center my-6 max-w-2xl mx-auto shrink-0 relative z-10">
-        <div className="w-20 h-20 rounded-2xl overflow-hidden animate-float border border-glass bg-theme-sidebar/80 shadow-xl flex items-center justify-center backdrop-blur-md mb-2">
+        <div className="welcome-logo w-20 h-20 rounded-2xl overflow-hidden border border-glass bg-theme-sidebar/80 shadow-xl flex items-center justify-center mb-2">
           <img
             src="/logo.png"
             alt="RelayFlow Logo"
-            className="welcome-logo w-full h-full object-contain"
+            className="w-full h-full object-contain"
           />
         </div>
 
