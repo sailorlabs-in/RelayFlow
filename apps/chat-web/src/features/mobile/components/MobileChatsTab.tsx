@@ -1,7 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { Avatar } from '@/components/Avatar';
-import { gsap, useMotion } from '@/components/motion/gsap';
 import { formatMessageTimestamp } from '@/utils/date';
 import { setActiveConversation } from '@/store/slices/chatSlice';
 import { setActiveChannel, setActiveGroup } from '@/store/slices/groupsSlice';
@@ -44,7 +43,6 @@ export const MobileChatsTab = ({
   onStartChat,
 }: MobileChatsTabProps): React.JSX.Element => {
   const [query, setQuery] = useState('');
-  const listRef = useRef<HTMLDivElement>(null);
   const dispatch = useAppDispatch();
   const { user, timeFormat } = useAppSelector((s) => s.auth);
   const {
@@ -100,25 +98,6 @@ export const MobileChatsTab = ({
     };
   };
 
-  // Rows cascade in once, the first time the list has content.
-  const hasRows = sortedConversations.length > 0;
-  useMotion(
-    (list) => {
-      if (!hasRows) {
-        return;
-      }
-      gsap.from(list.querySelectorAll('.chat-row'), {
-        y: 18,
-        opacity: 0,
-        duration: 0.45,
-        stagger: 0.035,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
-      });
-    },
-    { scope: listRef, dependencies: [hasRows] },
-  );
-
   if (!user) {
     return <React.Fragment />;
   }
@@ -131,7 +110,7 @@ export const MobileChatsTab = ({
     : sortedConversations;
 
   return (
-    <div ref={listRef} className="native-scroll h-full pb-(--tabbar-space)">
+    <div className="native-scroll h-full pb-(--tabbar-space)">
       {/* Search */}
       <div className="px-3 pt-1 pb-3">
         <label className="liquid-glass flex items-center gap-2 h-11 px-4 rounded-full text-theme-muted shadow-none!">

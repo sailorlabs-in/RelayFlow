@@ -8,14 +8,13 @@ interface FeedMessage {
   senderId?: string;
 }
 
-/** How many of the newest rows cascade in when a conversation opens. */
-const OPEN_CASCADE_ROWS = 14;
-
 /**
  * Message feed motion. Rows carry `id="msg-<id>"`.
- * - Opening a conversation cascades the newest rows up from the bottom.
- * - A message appended at the end pops in from its own side: the sender's
- *   from the right, everyone else's from the left.
+ * - Opening a conversation shows its messages at once: no cascade. The
+ *   screen around the feed already animates, and staggering dozens of rows
+ *   on top of it costs frames for nothing.
+ * - A message appended at the end rises in briefly, leaning toward its
+ *   sender's side.
  * Older pages loaded at the top do not animate, so scrolling stays steady.
  */
 export function useMessageFeedMotion(
@@ -40,31 +39,13 @@ export function useMessageFeedMotion(
     shownConversation.current = conversationId;
     lastSeenId.current = lastId;
 
-    if (!feed || !lastId || prefersReducedMotion()) {
-      return;
-    }
-
-    if (conversationChanged) {
-      const rows = Array.from(
-        feed.querySelectorAll<HTMLElement>('[id^="msg-"]'),
-      ).slice(-OPEN_CASCADE_ROWS);
-      gsap.fromTo(
-        rows,
-        { y: 26, opacity: 0, scale: 0.98 },
-        {
-          y: 0,
-          opacity: 1,
-          scale: 1,
-          duration: 0.5,
-          ease: 'power3.out',
-          stagger: { each: 0.03, from: 'end' },
-          clearProps: 'transform,opacity',
-        },
-      );
-      return;
-    }
-
-    if (previousLast === lastId) {
+    if (
+      conversationChanged ||
+      previousLast === lastId ||
+      !feed ||
+      !lastId ||
+      prefersReducedMotion()
+    ) {
       return;
     }
 
@@ -76,22 +57,23 @@ export function useMessageFeedMotion(
     gsap.fromTo(
       row,
       {
-        x: isOwn ? 48 : -48,
-        y: 18,
-        scale: 0.7,
+        x: isOwn ? 12 : -12,
+        y: 8,
+        scale: 0.96,
         opacity: 0,
-        rotation: isOwn ? 3 : -3,
         transformOrigin: isOwn ? '100% 100%' : '0% 100%',
+        // A CSS transition on the row would chase every GSAP frame.
+        transition: 'none',
       },
       {
         x: 0,
         y: 0,
         scale: 1,
         opacity: 1,
-        rotation: 0,
-        duration: 0.6,
-        ease: 'back.out(1.9)',
-        clearProps: 'transform,opacity',
+        duration: 0.24,
+        ease: 'power2.out',
+        force3D: true,
+        clearProps: 'transform,opacity,transition',
       },
     );
     // Runs per conversation and per newest message only.
