@@ -22,6 +22,7 @@ import { SystemCleanupModule } from './system-cleanup/system-cleanup.module';
           host: configService.get<string>('redis.host', 'localhost'),
           port: configService.get<number>('redis.port', 6379),
           password: configService.get<string>('redis.password'),
+          db: configService.get<number>('redis.db', 0),
         },
       }),
       inject: [ConfigService],
