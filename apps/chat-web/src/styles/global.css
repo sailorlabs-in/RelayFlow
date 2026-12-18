@@ -2954,6 +2954,57 @@ html[data-gsap] .animate-slide-up {
 .rf-toast-exit {
   animation: rf-toast-out 0.2s ease-in both;
 }
+/* Phones: react-toastify makes toasts full-bleed strips glued to the top
+   edge. Float them instead: inset from the sides and under the notch, a gap
+   between cards, a 44px close target, and a drop from the top. Swipe
+   sideways still dismisses (toastify's touch drag). */
+@keyframes rf-toast-drop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes rf-toast-lift-out {
+  to {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.98);
+  }
+}
+@media only screen and (max-width: 480px) {
+  .Toastify__toast-container {
+    width: auto !important;
+    left: calc(env(safe-area-inset-left) + 10px) !important;
+    right: calc(env(safe-area-inset-right) + 10px) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .Toastify__toast-container--top-right {
+    top: calc(env(safe-area-inset-top) + 8px) !important;
+  }
+  .Toastify__toast {
+    margin-bottom: 8px !important;
+    border-radius: 18px !important;
+    padding: 12px 50px 14px 12px !important;
+  }
+  .rf-toast-close {
+    top: 3px;
+    right: 3px;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    opacity: 1;
+  }
+  .rf-toast-enter {
+    animation-name: rf-toast-drop-in;
+  }
+  .rf-toast-exit {
+    animation-name: rf-toast-lift-out;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .rf-toast-enter,
   .rf-toast-exit {
