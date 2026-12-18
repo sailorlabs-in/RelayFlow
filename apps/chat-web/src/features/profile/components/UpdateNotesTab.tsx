@@ -1,4 +1,5 @@
 import React from 'react';
+import { PageLoader } from '@/components/loaders/PageLoader';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -24,12 +25,7 @@ export const UpdateNotesTab: React.FC<UpdateNotesTabProps> = ({
 
       <div className="flex-1 overflow-y-auto pr-1 flex flex-col gap-4">
         {historyLoading ? (
-          <div className="flex flex-col items-center justify-center py-12 gap-3">
-            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-theme-secondary" />
-            <span className="text-xs text-theme-muted font-bold">
-              Loading updates...
-            </span>
-          </div>
+          <PageLoader caption="Loading updates…" />
         ) : historyNotes.length === 0 ? (
           <div className="text-center py-12 text-theme-muted font-semibold text-xs border border-glass rounded-xl bg-theme-input/10">
             No update notes available yet.

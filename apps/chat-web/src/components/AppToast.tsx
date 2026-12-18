@@ -17,7 +17,8 @@ import {
  * rendered by AppToastContainer in app/layout.tsx. Styling lives in
  * global.css under "Toasts": a glass card tinted by the toast type
  * (--rf-toast-tone), an icon badge, a hover close button and a thin
- * progress line. The custom in-app notification cards opt out of all of it.
+ * progress line. The in-app notification cards
+ * (features/notifications/components/NotificationToast.tsx) reuse all of it.
  */
 
 /** Slides in from the right with a slight scale, fades out to the right. */

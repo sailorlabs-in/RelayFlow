@@ -40,6 +40,7 @@ export function GroupRail({
     groups: rawGroups,
     activeGroupId,
     activeChannelId,
+    groupsLoaded,
   } = useAppSelector((s) => s.groups);
   const groups = Array.isArray(rawGroups) ? rawGroups : [];
   const { conversations, messages, activeConversationId } = useAppSelector(
@@ -291,7 +292,7 @@ export function GroupRail({
   }
 
   return (
-    <div className="group-rail w-17 min-w-17 h-full flex flex-col items-center py-2.5 gap-1.5 bg-(--bg-rail) rounded-[14px] relative overflow-hidden">
+    <div className="group-rail w-17 min-w-17 h-full flex flex-col items-center py-2.5 gap-1.5 glass-panel relative overflow-hidden">
       {/* DMs Button */}
       <RailButton
         id="rail-dm-btn"
@@ -314,6 +315,16 @@ export function GroupRail({
 
       {/* Scrollable Groups Container */}
       <div className="flex-1 w-full flex flex-col items-center gap-1.5 overflow-y-auto overflow-x-hidden pr-0 mr-0 custom-scrollbar select-none">
+        {/* Placeholder tiles until the first group fetch settles */}
+        {!groupsLoaded &&
+          orderedGroups.length === 0 &&
+          [0, 1, 2].map((i) => (
+            <span
+              key={i}
+              aria-hidden
+              className="rf-skeleton shrink-0 w-11 h-11 rounded-[14px]"
+            />
+          ))}
         {/* Group Buttons */}
         {orderedGroups.map((group, index) => {
           const isActive = group.id === activeGroupId && !isDMMode;

@@ -187,19 +187,15 @@ export function AuthGate(): React.JSX.Element {
       ref={pageRef}
       className="relative grid place-items-center min-h-dvh w-screen p-4 sm:p-6 overflow-y-auto overflow-x-hidden bg-theme-primary"
     >
-      {/* Ambient light behind the card. Static radial gradients, not blurred
-          blobs: the card is glass, and a filter or any motion back here would
-          make it re-blur. */}
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0"
-        style={{
-          background: [
-            'radial-gradient(40% 45% at 8% 4%, color-mix(in srgb, var(--accent-primary) 38%, transparent), transparent 70%)',
-            'radial-gradient(42% 48% at 96% 98%, color-mix(in srgb, var(--accent-secondary) 30%, transparent), transparent 70%)',
-          ].join(', '),
-        }}
-      />
+      {/* Ambient light behind the card: soft radial glows that drift slowly
+          (transform and opacity only, see "Auth ambient" in global.css). The
+          auth card drops its backdrop blur there, so the drift never makes
+          it re-blur. */}
+      <div aria-hidden className="auth-ambient">
+        <span className="auth-ambient-glow auth-ambient-glow--a" />
+        <span className="auth-ambient-glow auth-ambient-glow--b" />
+        <span className="auth-ambient-glow auth-ambient-glow--c" />
+      </div>
 
       {/* Theme switcher in corner */}
       <div className="absolute top-[max(1.25rem,env(safe-area-inset-top))] right-5 z-50 md:fixed md:top-5 md:right-5">

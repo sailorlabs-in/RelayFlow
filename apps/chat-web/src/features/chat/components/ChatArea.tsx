@@ -18,9 +18,12 @@ import { generateImageThumbnail, generateVideoThumbnail } from '@/utils/media';
 import { hasGroupPermission, canUserWriteToChannel } from '@/utils/permissions';
 import { ConfirmationModal } from '@/components/ConfirmationModal';
 import { FriendsDashboard } from '@/features/friends/components/FriendsDashboard';
+import { RelayLoader } from '@/components/loaders/RelayLoader';
+import { SkeletonMessages } from '@/components/loaders/Skeleton';
 import { IconChat } from '@/components/Icons';
 import { useStableHandlers } from '@/features/chat/hooks/useStableHandlers';
 import { useMessageFeedMotion } from '@/features/chat/hooks/useMessageFeedMotion';
+import { useMarkConversationRead } from '@/features/chat/hooks/useMarkConversationRead';
 import { showToast } from '@/utils/toast';
 import type { Message, MessageMediaItem } from '@/store/slices/chatSlice';
 
@@ -108,6 +111,7 @@ export function ChatArea({
     convoRecipients,
     hasMoreMessages,
     friends,
+    messagesLoading,
   } = useAppSelector((s) => s.chat);
 
   const { groups, activeGroupId } = useAppSelector((s) => s.groups);
@@ -652,6 +656,10 @@ export function ChatArea({
     activeConversationId && activeConversationId !== 'friends'
       ? messages[activeConversationId] || []
       : [];
+
+  useMarkConversationRead(
+    activeConversationId === 'friends' ? null : activeConversationId,
+  );
 
   useMessageFeedMotion(
     feedContainerRef,
@@ -1266,10 +1274,16 @@ export function ChatArea({
               >
                 {isFetchingMore && (
                   <div className="flex justify-center py-2 shrink-0">
-                    <div className="w-5 h-5 rounded-full border-2 border-t-transparent animate-spin border-(--accent-primary)" />
+                    <RelayLoader size="sm" label="Loading older messages" />
                   </div>
                 )}
-                {activeMessages.length === 0 ? (
+                {activeMessages.length === 0 &&
+                activeConversationId &&
+                messagesLoading[activeConversationId] ? (
+                  <div className="flex-1 flex flex-col justify-end">
+                    <SkeletonMessages />
+                  </div>
+                ) : activeMessages.length === 0 ? (
                   <div className="flex-1 flex flex-col items-center justify-center gap-2.5 text-[13.5px] text-theme-muted">
                     <IconChat />
                     <span>No messages yet. Send a greeting to begin.</span>

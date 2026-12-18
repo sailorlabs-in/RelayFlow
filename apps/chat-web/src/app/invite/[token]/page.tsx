@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { PageLoader } from '@/components/loaders/PageLoader';
 import { useRouter, useParams } from 'next/navigation';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { restoreSession, fetchCurrentUser } from '@/store/slices/authSlice';
@@ -90,14 +91,7 @@ function InvitePageContent() {
   }
 
   if (isLoading) {
-    return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[var(--bg-chat)] text-[var(--text-primary)] font-sans">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-[var(--accent-primary)] mx-auto mb-4"></div>
-          <div>Loading invite details...</div>
-        </div>
-      </div>
-    );
+    return <PageLoader fullscreen caption="Loading invite…" />;
   }
 
   if (error) {

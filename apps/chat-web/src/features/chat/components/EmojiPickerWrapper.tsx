@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { RelayLoader } from '@/components/loaders/RelayLoader';
 import dynamic from 'next/dynamic';
 
 export const EmojiPicker = dynamic(
@@ -329,7 +330,7 @@ export const EmojiPicker = dynamic(
     ssr: false,
     loading: () => (
       <div className="p-4 text-center text-[13px] text-theme-muted w-88 h-108.75 flex items-center justify-center">
-        <div className="w-5 h-5 rounded-full border-2 border-t-transparent animate-spin border-(--accent-primary)" />
+        <RelayLoader size="md" label="Loading emoji" />
       </div>
     ),
   },

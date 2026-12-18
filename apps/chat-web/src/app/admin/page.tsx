@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { PageLoader } from '@/components/loaders/PageLoader';
 import { useRouter } from 'next/navigation';
 import StoreProvider from '@/store/StoreProvider';
 import { useAppSelector, useAppDispatch } from '@/store';
@@ -501,14 +502,10 @@ function AdminDashboardContent() {
   // ── Loading / redirecting ───────────────────────────────────────────────────
   if (!hydrated || (hydrated && !isAuthenticated)) {
     return (
-      <div className="flex flex-col items-center justify-center h-screen w-screen bg-theme-primary text-theme-primary">
-        <div className="flex flex-col items-center gap-4 animate-fade-in">
-          <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-theme-secondary" />
-          <p className="text-sm text-theme-muted">
-            {!hydrated ? 'Restoring session...' : 'Redirecting...'}
-          </p>
-        </div>
-      </div>
+      <PageLoader
+        fullscreen
+        caption={!hydrated ? 'Restoring your session…' : 'Redirecting…'}
+      />
     );
   }
 
@@ -639,11 +636,8 @@ function AdminDashboardContent() {
         {/* Content Box */}
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
           {loading ? (
-            <div className="flex-1 flex flex-col items-center justify-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-theme-secondary mb-4" />
-              <p className="text-xs text-theme-muted font-bold">
-                Loading records...
-              </p>
+            <div className="flex-1 flex">
+              <PageLoader caption="Loading records…" />
             </div>
           ) : activeTab === 'users' ? (
             <AdminUsersTab

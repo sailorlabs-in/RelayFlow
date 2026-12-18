@@ -44,6 +44,8 @@ import { useNotificationClient } from '@/features/notifications/hooks/useNotific
 import { MobileDashboard } from '@/features/mobile/components/MobileDashboard';
 import { CallOverlay } from '@/features/voice/components/CallOverlay';
 import { UpdateNoteModal } from './UpdateNoteModal';
+import { DesktopAmbient } from './DesktopAmbient';
+import { PageLoader } from '@/components/loaders/PageLoader';
 import { useDashboardMotion } from '@/features/dashboard/hooks/useDashboardMotion';
 import { cachedGet } from '@/utils/ApiRequest';
 
@@ -405,7 +407,7 @@ function ChatDashboardContent() {
 
   // ── RENDER: Hydration & Auth Gate ──
   if (!isHydrated) {
-    return <div className="bg-theme-primary h-screen w-screen" />;
+    return <PageLoader fullscreen />;
   }
 
   if (!isAuthenticated || !user) {
@@ -616,8 +618,9 @@ function ChatDashboardContent() {
   return (
     <div
       ref={shellRef}
-      className="flex h-screen w-screen p-0 md:p-3.5 gap-0 md:gap-3.5 bg-theme-primary"
+      className="relative isolate flex h-screen w-screen p-0 md:p-3.5 gap-0 md:gap-3.5 bg-theme-primary"
     >
+      <DesktopAmbient />
       {/* Backdrop for mobile sidebar */}
       {isMobileSidebarOpen && (
         <div

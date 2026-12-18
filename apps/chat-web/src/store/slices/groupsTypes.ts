@@ -114,6 +114,8 @@ export interface GroupsState {
   invites: any[];
   isInvitesLoading: boolean;
   isGeneratingInvite: boolean;
+  /** First fetch of the group list has settled (loaders until then). */
+  groupsLoaded: boolean;
   status: 'idle' | 'loading' | 'succeeded' | 'failed';
   error: string | null;
   activeVoiceChannelId: string | null;
@@ -136,6 +138,7 @@ export const initialGroupsState: GroupsState = {
   invites: [],
   isInvitesLoading: false,
   isGeneratingInvite: false,
+  groupsLoaded: false,
   status: 'idle',
   error: null,
   activeVoiceChannelId: null,

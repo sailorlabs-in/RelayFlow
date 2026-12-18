@@ -106,7 +106,9 @@ export function IconAlertCircle(): React.JSX.Element {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="2.25"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       className="w-3.75 h-3.75 shrink-0"
     >
       <circle cx="12" cy="12" r="10" />

@@ -550,6 +550,7 @@ export const MobileDashboard = ({
             <div className="native-scroll h-full flex flex-col px-3 pt-1 pb-(--tabbar-space)">
               <div className="flex-1 min-h-0">
                 <FriendsDashboard
+                  layout="mobile"
                   onNavigateToChat={() => {
                     setActiveTab('chats');
                   }}

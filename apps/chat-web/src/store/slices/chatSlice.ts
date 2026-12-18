@@ -67,6 +67,13 @@ export interface ChatState {
   };
   /** Conversation IDs whose in-app notifications are muted by the current user (local-only). */
   mutedConversationIds: string[];
+  /** First fetch of the conversation list has settled (loaders until then). */
+  conversationsLoaded: boolean;
+  /** Conversations whose first page of messages is being fetched. */
+  messagesLoading: Record<string, boolean>;
+  /** First fetch of friends / pending requests has settled. */
+  friendsLoaded: boolean;
+  requestsLoaded: boolean;
   status: 'idle' | 'loading' | 'succeeded' | 'failed';
   error: string | null;
   activeCall: {
@@ -115,6 +122,10 @@ const initialState: ChatState = {
     outgoing: [],
   },
   mutedConversationIds: [],
+  conversationsLoaded: false,
+  messagesLoading: {},
+  friendsLoaded: false,
+  requestsLoaded: false,
   status: 'idle',
   error: null,
   activeCall: null,
@@ -823,6 +834,7 @@ const chatSlice = createSlice({
       })
       .addCase(fetchConversations.fulfilled, (state, action) => {
         state.status = 'succeeded';
+        state.conversationsLoaded = true;
         state.conversations = action.payload;
         state.error = null;
 
@@ -848,18 +860,23 @@ const chatSlice = createSlice({
       })
       .addCase(fetchConversations.rejected, (state, action) => {
         state.status = 'failed';
+        state.conversationsLoaded = true;
         state.error = action.payload as string;
       });
 
     // Fetch messages
     builder
-      .addCase(fetchMessages.pending, (state) => {
+      .addCase(fetchMessages.pending, (state, action) => {
         state.status = 'loading';
         state.error = null;
+        if (!action.meta.arg.offset) {
+          state.messagesLoading[action.meta.arg.conversationId] = true;
+        }
       })
       .addCase(fetchMessages.fulfilled, (state, action) => {
         state.status = 'succeeded';
         const { conversationId, messages } = action.payload;
+        delete state.messagesLoading[action.meta.arg.conversationId];
         const limit = action.meta.arg.limit || 50;
         const offset = action.meta.arg.offset || 0;
 
@@ -886,6 +903,7 @@ const chatSlice = createSlice({
       })
       .addCase(fetchMessages.rejected, (state, action) => {
         state.status = 'failed';
+        delete state.messagesLoading[action.meta.arg.conversationId];
         state.error = action.payload as string;
       });
 
@@ -958,16 +976,24 @@ const chatSlice = createSlice({
       fetchFriends.fulfilled,
       (state, action: PayloadAction<User[]>) => {
         state.friends = action.payload;
+        state.friendsLoaded = true;
       },
     );
+    builder.addCase(fetchFriends.rejected, (state) => {
+      state.friendsLoaded = true;
+    });
 
     // Fetch pending requests
     builder.addCase(
       fetchPendingRequests.fulfilled,
       (state, action: PayloadAction<{ incoming: any[]; outgoing: any[] }>) => {
         state.pendingRequests = action.payload;
+        state.requestsLoaded = true;
       },
     );
+    builder.addCase(fetchPendingRequests.rejected, (state) => {
+      state.requestsLoaded = true;
+    });
 
     // Send friend request
     builder.addCase(
