@@ -4048,3 +4048,129 @@ div:has(> #add-friend-search):focus-within,
 .friends-tabs-scroll::-webkit-scrollbar {
   display: none;
 }
+
+/* ============================================================
+   Loaders (components/loaders)
+   RelayLoader: a gradient streak traces a chat bubble while three typing
+   dots rise in turn. PageLoader adds two slow ripples. Skeletons get a
+   light that sweeps across. Dots, ripples and sweep are transform and
+   opacity only; the streak animates one tiny SVG stroke. Everything holds
+   still under reduced motion.
+   ============================================================ */
+.rf-relay-trace {
+  animation: rf-relay-trace 1.5s linear infinite;
+}
+.rf-relay-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0.35;
+  animation: rf-relay-dot 1.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.rf-relay-dot:nth-of-type(2) {
+  animation-delay: 0.16s;
+}
+.rf-relay-dot:nth-of-type(3) {
+  animation-delay: 0.32s;
+}
+@keyframes rf-relay-trace {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes rf-relay-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0) scale(0.85);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.1);
+  }
+}
+
+.rf-page-loader {
+  width: 120px;
+  height: 120px;
+}
+.rf-page-loader-ripple {
+  position: absolute;
+  inset: 18px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--accent-primary) 45%, transparent);
+  opacity: 0;
+  animation: rf-page-ripple 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.rf-page-loader-ripple--late {
+  animation-delay: 1.2s;
+  border-color: color-mix(in srgb, var(--accent-secondary) 40%, transparent);
+}
+.rf-page-loader-caption {
+  animation: rf-caption-breathe 2.4s ease-in-out infinite;
+}
+@keyframes rf-page-ripple {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+@keyframes rf-caption-breathe {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.rf-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text-muted) 14%, transparent);
+}
+.rf-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--text-primary) 9%, transparent) 50%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: rf-skeleton-sweep 1.6s ease-in-out infinite;
+}
+.rf-skeleton-group {
+  animation: rf-skeleton-in 0.3s ease-out both;
+}
+@keyframes rf-skeleton-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes rf-skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-relay-trace,
+  .rf-relay-dot,
+  .rf-page-loader-ripple,
+  .rf-page-loader-caption,
+  .rf-skeleton::after,
+  .rf-skeleton-group {
+    animation: none;
+  }
+  .rf-relay-dot {
+    opacity: 0.7;
+  }
+}
