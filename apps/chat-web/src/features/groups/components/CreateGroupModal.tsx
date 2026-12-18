@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { RelayLoader } from '@/components/loaders/RelayLoader';
 
 import { useAppDispatch, useAppSelector } from '@/store';
 import type { User } from '@/store/slices/authSlice';
@@ -231,7 +232,12 @@ export function CreateGroupModal({
               />
               {uploading && (
                 <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center">
-                  <div className="w-5 h-5 rounded-full border-2 border-t-transparent animate-spin border-white" />
+                  <RelayLoader
+                    size="sm"
+                    tone="current"
+                    label="Uploading"
+                    className="text-white"
+                  />
                 </div>
               )}
             </div>

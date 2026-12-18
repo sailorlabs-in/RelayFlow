@@ -5,7 +5,8 @@ import React from 'react';
 import type { User } from '@/store/slices/authSlice';
 import type { FriendsDirectory } from '@/features/friends/hooks/useFriendsDirectory';
 import { primaryName } from '@/features/friends/utils/friendIdentity';
-import { FriendsGlyph, Spinner } from './FriendsGlyph';
+import { RelayLoader } from '@/components/loaders/RelayLoader';
+import { FriendsGlyph } from './FriendsGlyph';
 import type { FriendsLayout } from './FriendsParts';
 import {
   EmptyState,
@@ -104,7 +105,7 @@ export function AddFriendView({
           className="flex-1 min-w-0 h-full bg-transparent border-none outline-none text-[16px] md:text-[14.5px] text-theme-primary placeholder:text-theme-muted"
         />
         {search.loading ? (
-          <Spinner className="w-4 h-4 text-(--accent-primary)" />
+          <RelayLoader size="sm" label="Searching" />
         ) : (
           search.query && (
             <button

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { PageLoader } from '@/components/loaders/PageLoader';
 import { useRouter } from 'next/navigation';
 import React, { useState, useEffect, useRef } from 'react';
 import { cachedGet } from '@/utils/ApiRequest';
@@ -756,19 +757,7 @@ export function ProfileSettingsContent({
   };
 
   if (!isAuthenticated || !user) {
-    return (
-      <div
-        className="flex items-center justify-center min-h-screen w-screen"
-        style={{ background: 'var(--bg-primary)' }}
-      >
-        <div
-          className="text-center font-medium animate-float"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          Loading profile settings...
-        </div>
-      </div>
-    );
+    return <PageLoader fullscreen caption="Loading your profile…" />;
   }
 
   const innerContent = (
