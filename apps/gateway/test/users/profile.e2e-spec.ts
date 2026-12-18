@@ -65,6 +65,22 @@ describe('Users: profile (e2e)', () => {
       });
     });
 
+    it('hides secrets from the owner but keeps their device list', async () => {
+      const user = await createUser(t, { prefix: 'meself' });
+      await api(t, 'post', '/users/devices/register', user, {
+        deviceId: 'self-view-device',
+      }).expect(201);
+
+      const me = data(await api(t, 'get', '/users/me', user).expect(200));
+
+      expect(me.loggedInDevices).toContain('self-view-device');
+      for (const field of SECRET_USER_FIELDS.filter(
+        (f) => f !== 'loggedInDevices',
+      )) {
+        expect(me).not.toHaveProperty(field);
+      }
+    });
+
     it('serves the cached profile until the cache entry is dropped', async () => {
       const user = await createUser(t, { prefix: 'mecache' });
       await api(t, 'get', '/users/me', user).expect(200);
@@ -105,8 +121,9 @@ describe('Users: profile (e2e)', () => {
   describe('GET /users/:id', () => {
     it('returns a public profile by id', async () => {
       const user = await createUser(t, { prefix: 'byid' });
+      const viewer = await createUser(t, { prefix: 'byidviewer' });
 
-      const res = await api(t, 'get', `/users/${user.id}`).expect(200);
+      const res = await api(t, 'get', `/users/${user.id}`, viewer).expect(200);
 
       expect(data(res)).toMatchObject({
         id: user.id,
@@ -116,17 +133,24 @@ describe('Users: profile (e2e)', () => {
     });
 
     it('answers 404 for an unknown id', async () => {
-      const res = await api(t, 'get', `/users/${randomUUID()}`);
+      const viewer = await createUser(t, { prefix: 'byid404' });
+
+      const res = await api(t, 'get', `/users/${randomUUID()}`, viewer);
 
       expectError(res, 404, ErrorCodes.USER_NOT_FOUND);
     });
 
-    // KNOWN BUG: GET /users/:id is unauthenticated and returns the raw User
-    // entity, including passwordHash, reset token and device list (IPs).
-    it.failing('does not expose secret fields', async () => {
-      const user = await createUser(t, { prefix: 'byidleak' });
+    it('requires a session', async () => {
+      const user = await createUser(t, { prefix: 'byidanon' });
 
-      const res = await api(t, 'get', `/users/${user.id}`).expect(200);
+      await api(t, 'get', `/users/${user.id}`).expect(401);
+    });
+
+    it('does not expose secret fields', async () => {
+      const user = await createUser(t, { prefix: 'byidleak' });
+      const viewer = await createUser(t, { prefix: 'byidleakv' });
+
+      const res = await api(t, 'get', `/users/${user.id}`, viewer).expect(200);
 
       for (const field of SECRET_USER_FIELDS) {
         expect(data(res)).not.toHaveProperty(field);
@@ -139,12 +163,14 @@ describe('Users: profile (e2e)', () => {
       const marker = `Srch${randomUUID().slice(0, 6)}`;
       const user = await createUser(t, { displayName: `Zed ${marker}` });
       const other = await createUser(t, { prefix: 'srchother' });
+      const viewer = await createUser(t, { prefix: 'srchviewer' });
 
       const byName = data(
         await api(
           t,
           'get',
           `/users/search?query=${marker.toUpperCase()}`,
+          viewer,
         ).expect(200),
       );
       expect(byName.map((u: User) => u.id)).toEqual([user.id]);
@@ -154,6 +180,7 @@ describe('Users: profile (e2e)', () => {
           t,
           'get',
           `/users/search?query=${encodeURIComponent(other.email)}`,
+          viewer,
         ).expect(200),
       );
       expect(byEmail.map((u: User) => u.id)).toEqual([other.id]);
@@ -162,20 +189,24 @@ describe('Users: profile (e2e)', () => {
     it('lists everyone when the query is missing', async () => {
       const user = await createUser(t, { prefix: 'srchall' });
 
-      const res = await api(t, 'get', '/users/search').expect(200);
+      const res = await api(t, 'get', '/users/search', user).expect(200);
 
       expect(data(res).map((u: User) => u.id)).toContain(user.id);
     });
 
-    // KNOWN BUG: GET /users/search is unauthenticated and returns raw User
-    // entities, including every matching user's passwordHash.
-    it.failing('does not expose secret fields', async () => {
+    it('requires a session', async () => {
+      await api(t, 'get', '/users/search?query=a').expect(401);
+    });
+
+    it('does not expose secret fields', async () => {
       const user = await createUser(t, { prefix: 'srchleak' });
+      const viewer = await createUser(t, { prefix: 'srchleakv' });
 
       const res = await api(
         t,
         'get',
         `/users/search?query=${encodeURIComponent(user.email)}`,
+        viewer,
       ).expect(200);
 
       for (const field of SECRET_USER_FIELDS) {

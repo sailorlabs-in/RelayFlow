@@ -45,6 +45,27 @@ describe('HTTP platform: pipeline, crypto, docs, dashboards (e2e)', () => {
       expect(res.headers['x-request-id']).toBe('req-e2e-1');
     });
 
+    it('strips secret user fields from any response, at any depth', async () => {
+      const res = await api(t, 'get', '/__e2e/secrets').expect(200);
+
+      const body = res.text;
+      for (const field of [
+        'passwordHash',
+        'resetPasswordToken',
+        'resetPasswordExpiresAt',
+        'rememberedDevices',
+      ]) {
+        expect(body).not.toContain(field);
+      }
+      expect(data(res)).toMatchObject({
+        user: { id: 'row' },
+        list: [{ keep: 1 }, 'text', 7],
+        shared: [{ id: 'shared' }, { id: 'shared' }],
+        bare: {},
+        when: '2026-01-02T03:04:05.000Z',
+      });
+    });
+
     it('answers unknown routes with common.not-found', async () => {
       const res = await api(t, 'get', '/does-not-exist')
         .set('x-request-id', 'req-404')

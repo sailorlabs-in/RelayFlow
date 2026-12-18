@@ -37,6 +37,13 @@ import { CryptoService } from '../../crypto/services/crypto.service';
 import { UsersService } from '../../users/services/users.service';
 import { FriendSearchResponseDto } from '../dtos/response/friend-search-response.dto';
 import { RealtimeGateway } from '../../realtime/gateways/realtime.gateway';
+import {
+  toPublicFriendship,
+  toPublicUser,
+  toSelfUser,
+  type PublicUser,
+  type SelfUser,
+} from '../../users/utils/user-serializer.util';
 
 @ApiTags('Users')
 @Controller('users')
@@ -57,6 +64,8 @@ export class UsersController {
   ) {}
 
   @Get('search')
+  @UseGuards(JwtAuthGuard)
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Search for active users by email or Name' })
   @ApiQuery({
     name: 'query',
@@ -68,8 +77,9 @@ export class UsersController {
     description: 'List of matching users.',
     type: [User],
   })
-  async search(@Query('query') query: string): Promise<User[]> {
-    return this.usersService.search(query || '');
+  async search(@Query('query') query: string): Promise<PublicUser[]> {
+    const users = await this.usersService.search(query || '');
+    return users.map((user) => toPublicUser(user));
   }
 
   @Get('me')
@@ -81,8 +91,10 @@ export class UsersController {
     description: 'Authenticated user profile details.',
     type: User,
   })
-  async getMe(@CurrentUser() currentUser: { userId: string }): Promise<User> {
-    return this.usersService.findById(currentUser.userId);
+  async getMe(
+    @CurrentUser() currentUser: { userId: string },
+  ): Promise<SelfUser> {
+    return toSelfUser(await this.usersService.findById(currentUser.userId));
   }
 
   @Get('check-username')
@@ -202,7 +214,7 @@ export class UsersController {
       retentionMediaDays?: number;
       retentionMessageDays?: number;
     },
-  ): Promise<User> {
+  ): Promise<SelfUser> {
     // A new password arrives RSA-encrypted, like on login and sign-up.
     const password = body.password
       ? this.cryptoService.requirePassword(body.password)
@@ -215,7 +227,7 @@ export class UsersController {
     // Broadcast update to all other devices/sessions owned by this user
     this.realtimeGateway.server
       .to(`user:${currentUser.userId}`)
-      .emit('user.self.updated', updatedUser);
+      .emit('user.self.updated', toSelfUser(updatedUser));
 
     // Broadcast public profile changes to all connected clients so they
     // don't need to reload to see the updated name / avatar.
@@ -246,7 +258,7 @@ export class UsersController {
       this.realtimeGateway.server.emit('user.profile.updated', publicFields);
     }
 
-    return updatedUser;
+    return toSelfUser(updatedUser);
   }
 
   @Get('search-friend')
@@ -306,18 +318,19 @@ export class UsersController {
       currentUser.userId,
       emailOrUsername,
     );
+    const publicFriendship = toPublicFriendship(friendship);
 
     if (friendship.status === 'accepted') {
       this.realtimeGateway.server
         .to(`user:${friendship.requesterId}`)
-        .emit('friend.request.accepted', friendship);
+        .emit('friend.request.accepted', publicFriendship);
       this.realtimeGateway.server
         .to(`user:${friendship.addresseeId}`)
-        .emit('friend.request.accepted', friendship);
+        .emit('friend.request.accepted', publicFriendship);
     } else {
       this.realtimeGateway.server
         .to(`user:${friendship.addresseeId}`)
-        .emit('friend.request.received', friendship);
+        .emit('friend.request.received', publicFriendship);
 
       // Queue push notification for received friend request
       try {
@@ -373,7 +386,7 @@ export class UsersController {
       }
     }
 
-    return friendship;
+    return publicFriendship;
   }
 
   @Get('friends/requests')
@@ -381,7 +394,13 @@ export class UsersController {
   @ApiCookieAuth()
   @ApiOperation({ summary: 'List all pending friend requests' })
   async getPendingRequests(@CurrentUser() currentUser: { userId: string }) {
-    return this.usersService.getPendingRequests(currentUser.userId);
+    const { incoming, outgoing } = await this.usersService.getPendingRequests(
+      currentUser.userId,
+    );
+    return {
+      incoming: incoming.map((f) => toPublicFriendship(f)),
+      outgoing: outgoing.map((f) => toPublicFriendship(f)),
+    };
   }
 
   @Post('friends/requests/:id/accept')
@@ -397,15 +416,16 @@ export class UsersController {
       currentUser.userId,
       id,
     );
+    const publicFriendship = toPublicFriendship(friendship);
 
     this.realtimeGateway.server
       .to(`user:${friendship.requesterId}`)
-      .emit('friend.request.accepted', friendship);
+      .emit('friend.request.accepted', publicFriendship);
     this.realtimeGateway.server
       .to(`user:${friendship.addresseeId}`)
-      .emit('friend.request.accepted', friendship);
+      .emit('friend.request.accepted', publicFriendship);
 
-    return friendship;
+    return publicFriendship;
   }
 
   @Post('friends/requests/:id/decline')
@@ -437,7 +457,8 @@ export class UsersController {
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Get accepted friends list' })
   async getFriends(@CurrentUser() currentUser: { userId: string }) {
-    return this.usersService.listFriends(currentUser.userId);
+    const friends = await this.usersService.listFriends(currentUser.userId);
+    return friends.map((friend) => toPublicUser(friend));
   }
 
   @Delete('friends/:friendId')
@@ -509,7 +530,7 @@ export class UsersController {
         ip,
       },
     );
-    return { success: true, user: updatedUser };
+    return { success: true, user: toSelfUser(updatedUser) };
   }
 
   @Post('devices/:deviceId/logout')
@@ -698,6 +719,8 @@ export class UsersController {
   }
 
   @Get(':id')
+  @UseGuards(JwtAuthGuard)
+  @ApiCookieAuth()
   @ApiOperation({ summary: 'Get user profile by UUID' })
   @ApiParam({ name: 'id', description: 'User unique UUID' })
   @ApiResponse({
@@ -705,7 +728,7 @@ export class UsersController {
     description: 'User profile details.',
     type: User,
   })
-  async findById(@Param('id') id: string): Promise<User> {
-    return this.usersService.findById(id);
+  async findById(@Param('id') id: string): Promise<PublicUser> {
+    return toPublicUser(await this.usersService.findById(id));
   }
 }

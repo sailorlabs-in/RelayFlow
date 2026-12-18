@@ -392,10 +392,7 @@ describe('Users: friends (e2e)', () => {
       });
     });
 
-    // KNOWN BUG: the response (and the friend.request.received event) embed
-    // the full requester/addressee User entities, so anyone can read another
-    // user's passwordHash and device list just by sending them a request.
-    it.failing("does not leak the other user's secrets", async () => {
+    it("does not leak the other user's secrets", async () => {
       const a = await createUser(t, { prefix: 'frqleak' });
       const b = await createUser(t, { prefix: 'frqleakb' });
 
@@ -578,6 +575,11 @@ describe('Users: friends (e2e)', () => {
       const res = await api(t, 'get', '/users/friends', me).expect(200);
 
       expect(ids(data(res)).sort()).toEqual([asked.id, asker.id].sort());
+      for (const friend of data(res)) {
+        for (const field of SECRET_USER_FIELDS) {
+          expect(friend).not.toHaveProperty(field);
+        }
+      }
     });
 
     it('removes a friendship in either direction and notifies both', async () => {

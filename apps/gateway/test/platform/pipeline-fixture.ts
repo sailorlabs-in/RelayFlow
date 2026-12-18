@@ -92,6 +92,27 @@ class PipelineFixtureController {
   nothing() {
     return null;
   }
+
+  /** Secret user columns at every depth, plus values redaction must keep. */
+  @Get('secrets')
+  secrets() {
+    class Row {
+      constructor(
+        public id: string,
+        public passwordHash: string,
+      ) {}
+    }
+    const shared = { id: 'shared', resetPasswordToken: 'token' };
+    return {
+      passwordHash: 'top',
+      user: new Row('row', 'hash'),
+      list: [{ rememberedDevices: '[]', keep: 1 }, 'text', 7],
+      shared: [shared, shared],
+      bare: Object.assign(Object.create(null), { resetPasswordExpiresAt: 1 }),
+      when: new Date('2026-01-02T03:04:05.000Z'),
+      tags: new Set(['a']),
+    };
+  }
 }
 
 @Module({ controllers: [PipelineFixtureController] })

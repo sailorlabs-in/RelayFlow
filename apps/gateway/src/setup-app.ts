@@ -12,6 +12,7 @@ import { AUTH_COOKIES } from './app/auth/constants/auth.constants';
 import { bodyParserErrorHandler } from './app/common/utils/body-parser-error.util';
 import { corsOrigin } from './app/common/utils/cors.util';
 import { validationExceptionFactory } from './app/common/utils/validation-exception.util';
+import { SECRET_USER_FIELDS } from './app/users/utils/user-serializer.util';
 
 export const GLOBAL_PREFIX = 'api';
 
@@ -44,7 +45,8 @@ export function configureApp(app: NestExpressApplication): void {
       exceptionFactory: validationExceptionFactory,
     }),
   );
-  app.useGlobalInterceptors(new ResponseInterceptor());
+  // Strip secret user columns from every response, whatever a handler returns.
+  app.useGlobalInterceptors(new ResponseInterceptor(SECRET_USER_FIELDS));
   app.useGlobalFilters(new GlobalExceptionFilter());
 
   setupSwagger(app);
