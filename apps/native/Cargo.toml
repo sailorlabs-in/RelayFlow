@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/relayflow-core",
+  "crates/relayflow-app",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["RelayFlow"]
+
+[workspace.dependencies]
+base64 = "0.22"
+cookie_store = { version = "0.22", features = ["serde"] }
+directories = "6.0"
+futures-util = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["cookies", "json", "rustls"] }
+reqwest_cookie_store = { version = "0.10", features = ["serde"] }
+rsa = { version = "0.9", features = ["sha2"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+rust_socketio = { version = "0.6", features = ["async"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+slint = "1.9"
+slint-build = "1.9"
+thiserror = "2.0"
+tokio = { version = "1.43", features = ["macros", "rt-multi-thread", "sync", "time"] }
+url = "2.5"
+uuid = { version = "1.12", features = ["v4"] }

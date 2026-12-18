@@ -1,0 +1,46 @@
+{
+  "name": "@chat-app/native",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/native/crates",
+  "projectType": "application",
+  "tags": ["type:app"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "outputs": ["{projectRoot}/target"],
+      "options": {
+        "command": "node tools/native/run-cargo.js build --release -p relayflow-app"
+      },
+      "configurations": {
+        "development": {
+          "command": "node tools/native/run-cargo.js build -p relayflow-app"
+        }
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/native/run-cargo.js run -p relayflow-app --bin relayflow"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/native/run-cargo.js check --workspace --all-targets"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/native/run-cargo.js clippy --workspace --all-targets -- -D warnings"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/native/run-cargo.js test --workspace"
+      }
+    }
+  }
+}

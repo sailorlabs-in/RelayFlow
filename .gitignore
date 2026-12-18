@@ -63,3 +63,7 @@ out
 .eslintcache
 # e2e test env overrides (local credentials)
 .env.test
+
+# Rust / Cargo native client artifacts
+apps/native/target
+**/*.rs.bk

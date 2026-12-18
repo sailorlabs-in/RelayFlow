@@ -11,6 +11,7 @@ RelayFlow is a real-time chat platform: direct messages, groups with channels, s
 | `@chat-app/chat-web`       | `apps/chat-web`       | Next.js 16, React 19, Redux Toolkit, Tailwind 4, Socket.IO client | 4000                              |
 | `@chat-app/gateway`        | `apps/gateway`        | NestJS 11, TypeORM, Socket.IO, BullMQ producer                    | 4001 (`/api`, Swagger at `/docs`) |
 | `@chat-app/worker-service` | `apps/worker-service` | NestJS 11, BullMQ consumers, Nodemailer + EJS, vibe-message       | 4002                              |
+| `@chat-app/native`         | `apps/native`         | Rust Cargo workspace, Slint native UI, `relayflow-core`           | — (desktop / mobile client)       |
 
 Infrastructure: PostgreSQL (data), Redis (presence, socket maps, rate limits, BullMQ).
 
@@ -20,7 +21,10 @@ Run from the repo root.
 
 ```bash
 npm install                 # also links the @chat-app/* workspace packages
-npm run serve-all           # dev: every app in watch mode
+npm run fe                  # dev: web frontend (@chat-app/chat-web)
+npm run be                  # dev: backend (@chat-app/gateway + @chat-app/worker-service)
+npm run app                 # dev: native Rust desktop app (@chat-app/native)
+npm run serve-all           # dev: web + backend in watch mode (excludes @chat-app/native)
 npx nx serve @chat-app/gateway          # one app
 npx nx build @chat-app/gateway          # builds its libs first (^build)
 npm run build-all           # every backend project, then chat-web
@@ -38,6 +42,7 @@ npm run test:e2e:fast -- apps/gateway/test/auth   # one folder, no coverage
 ```
 apps/
   chat-web/src/            app/ (routes only), features/<domain>/, components/ (shared UI), store/, utils/, styles/
+  native/                  Cargo workspace: crates/relayflow-core (API, RSA-OAEP, auth, socket, cache) + crates/relayflow-app (Slint UI: ui/<feature>/ and src/<feature>/ mirror chat-web features; ui/theme.slint, ui/components/)
   gateway/src/
     main.ts                bootstrap: /api prefix, ValidationPipe, ResponseInterceptor, GlobalExceptionFilter, Swagger
     app/
@@ -137,6 +142,17 @@ Queues (`@chat-app/queues`): `emails`, `notifications`, `system-cleanup`, `realt
 - To add a job: add or reuse a queue name in `libs/modules/queues`, enqueue from a gateway service, and handle `job.name` in the matching worker processor.
 - **Careful:** `system-cleanup` runs repeatable cron jobs **as soon as a worker starts**. These include unverified-account deletion and DM-retention message deletion with bucket media purge. Starting the worker against a database you care about **deletes data** once the jobs are due.
 
+## Native app (apps/native)
+
+The native app is a pure-Rust Slint client (no WebView). Users must see **no difference** from chat-web: same screens, layout, copy, colours, states and animations.
+
+- **Every chat-web UI change has a native twin.** When you add or change a component, screen, flow, verbiage or animation in `apps/chat-web`, make the same change in `apps/native/crates/relayflow-app/ui` (and the Rust side in `src/ui_sync.rs` / `src/lib.rs` / `relayflow-core`) in the same change. A frontend change without its native counterpart is incomplete.
+- **Mirror the structure.** One Slint file per web feature area, named after the web component it mirrors (`MessageBubbleRow.tsx` → `message_row.slint`). Note the web source file in a comment at the top of each Slint component.
+- **Match the tokens.** Colours, radii, font sizes and spacing come from chat-web (Tailwind classes, `global.css` utilities) and live in `ui/theme.slint`. Do not invent new values.
+- **Match the motion.** Reproduce GSAP and CSS transitions with Slint `animate` blocks and states: same properties (transform/opacity), the same durations (entrances about 250ms), and easing close to the web curve. Blur and backdrop glass are approximated with translucent fills.
+- **Behaviour lives in `relayflow-core`.** REST calls, cookies, RSA, the socket contract and the cache stay UI-agnostic. Socket event names follow the real-time contract above.
+- Verify with `npm run app:lint` (clippy `-D warnings`) and `npm run app`.
+
 ## Frontend notes (chat-web)
 
 ```
@@ -169,7 +185,7 @@ src/
 - **Message rows** (`MessageBubbleRow`, `MessageCompactRow`) are `React.memo`. Pass them event handlers through `useStableHandlers` and render-time helpers as `useCallback`s, or every composer keystroke re-renders the whole feed again.
 - **API cache.** Read-heavy GETs go through `cachedGet` (`utils/ApiRequest.ts`): 60s TTL, shared in-flight requests, failures never cached. A successful mutation drops cached reads of its API domain (`/auth` clears all), socket events invalidate what they change (`invalidateForSocketEvent` in `utils/apiCache.ts`), and reconnects and session end clear everything. Do not cache the RSA public key, messages, search or admin data. When you add a socket event that changes cached data, add it to the invalidation map.
 - **Motion.** Import GSAP only from `@/components/motion/gsap`. Use `useMotion` (useGSAP that does nothing under `prefers-reduced-motion`) with a scope ref. Use `clearProps` so transforms do not linger: a transformed ancestor breaks `position: fixed` children. Elements with Tailwind `transition-*` classes need `transition: none` while GSAP animates them. Modals, sheets and popovers marked `animate-slide-up` are animated by `MotionDirector`, so do not animate them again. `MotionDirector` also plays their exit: when one unmounts, an inert copy is animated out (set `data-motion-exited` on a surface that animated itself out). For a whole screen, use `useGhostExit` from `@/components/motion/ghost`. Keep entrances short (about 0.25s, transform and opacity only), never animate `filter`, and never animate anything that sits behind glass continuously, because every blurred surface above it would repaint each frame. Decorative glows are static radial gradients, not blurred blobs. A whole screen that slides (push, pop, edge swipe, and their ghosts) sets `data-motion-moving` while it moves, which drops the `backdrop-filter` of everything inside it until it settles. Do not stagger message rows or list rows in on open.
-- **Mobile** has its own screens in `features/mobile` and must feel native in the installed PWA: `h-dvh`, `env(safe-area-inset-*)` padding on bars and sheets, 44px touch targets, `:active` press feedback, hover styles only under `(hover: hover)`, `native-scroll` on inner scrollers, and bottom sheets (`MobileActionSheet`) instead of centered menus. Tabs and sub-pages share `features/mobile/types.ts`. Surfaces use the `liquid-glass` / `liquid-glass-strong` utilities over `MobileAmbient`. Tab content must pad its bottom with `pb-(--tabbar-space)` (set on the `MobileDashboard` root) so the floating dock never covers the last row. In global.css, write `-webkit-backdrop-filter` **before** `backdrop-filter`: in the other order the minifier drops the standard property and Chromium shows no blur. Check both desktop and mobile when you change shared flows.
+- **Mobile** has its own screens in `features/mobile` and must feel native in the installed PWA: `h-dvh`, `env(safe-area-inset-*)` padding on bars and sheets, 44px touch targets, `:active` press feedback, hover styles only under `(hover: hover)`, `native-scroll` on inner scrollers, and bottom sheets (`MobileActionSheet`) instead of centered menus. Tabs and sub-pages share `features/mobile/types.ts`. Surfaces use the `liquid-glass` / `liquid-glass-strong` utilities over `MobileAmbient`. Tab content must pad its bottom with `pb-(--tabbar-space)` (set on the `MobileDashboard` root) so the floating dock never covers the last row. In global.css, write `-webkit-backdrop-filter` **before** `backdrop-filter`: in the other order the minifier drops the standard property and Chromium shows no blur. Check both desktop and mobile when you change shared flows. Then apply the same change to the native app (see Native app).
 - Verify with `npx nx run @chat-app/chat-web:lint` and `npx next build` (from `apps/chat-web`).
 
 ## E2E tests
