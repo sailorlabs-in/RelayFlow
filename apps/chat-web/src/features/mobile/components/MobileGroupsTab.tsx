@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { RelayLoader } from '@/components/loaders/RelayLoader';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { Avatar } from '@/components/Avatar';
 import {
@@ -93,6 +94,7 @@ export const MobileGroupsTab = ({
     activeChannelId,
     activeVoiceChannelId,
     voiceStates,
+    groupsLoaded,
   } = useAppSelector((s) => s.groups);
   const rawGroupsArray = Array.isArray(rawGroups) ? rawGroups : [];
 
@@ -494,7 +496,15 @@ export const MobileGroupsTab = ({
         className="liquid-glass native-scroll flex flex-col items-center gap-2.5 py-3 px-2.5 shrink-0 h-full scrollbar-none rounded-[26px]"
         style={{ width: '76px' }}
       >
-        {groups.length === 0 ? (
+        {!groupsLoaded && groups.length === 0 ? (
+          [0, 1, 2].map((i) => (
+            <span
+              key={i}
+              aria-hidden
+              className="rf-skeleton shrink-0 w-12 h-12 rounded-2xl"
+            />
+          ))
+        ) : groups.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-4 gap-2 text-center text-theme-muted">
             <IconServer />
           </div>
@@ -598,7 +608,7 @@ export const MobileGroupsTab = ({
           </div>
         ) : !activeGroup ? (
           <div className="flex flex-col items-center justify-center h-full text-center text-theme-muted gap-3 px-4">
-            <div className="w-5 h-5 rounded-full border-2 border-t-transparent animate-spin border-(--accent-primary)" />
+            <RelayLoader size="md" label="Loading channels" />
           </div>
         ) : (
           <div className="flex flex-col gap-3 animate-fade-in pb-4">

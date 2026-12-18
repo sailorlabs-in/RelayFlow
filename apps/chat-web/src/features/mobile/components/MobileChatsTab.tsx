@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { SkeletonRows } from '@/components/loaders/Skeleton';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { Avatar } from '@/components/Avatar';
 import { formatMessageTimestamp } from '@/utils/date';
@@ -52,6 +53,7 @@ export const MobileChatsTab = ({
     onlineUsers,
     userProfiles,
     convoRecipients,
+    conversationsLoaded,
   } = useAppSelector((s) => s.chat);
 
   const sortedConversations = React.useMemo(() => {
@@ -138,7 +140,11 @@ export const MobileChatsTab = ({
         </label>
       </div>
 
-      {sortedConversations.length === 0 ? (
+      {!conversationsLoaded && sortedConversations.length === 0 ? (
+        <div className="liquid-glass mx-3 rounded-[26px] overflow-hidden py-1">
+          <SkeletonRows count={7} avatar={50} />
+        </div>
+      ) : sortedConversations.length === 0 ? (
         <div className="flex flex-col items-center justify-center px-10 pt-20 text-center">
           <div className="liquid-glass w-18 h-18 rounded-full text-(--accent-primary) flex items-center justify-center mb-4">
             <svg

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { SkeletonRows } from '@/components/loaders/Skeleton';
 import ReactDOM from 'react-dom';
 
 import { useAppDispatch, useAppSelector } from '@/store';
@@ -75,6 +76,7 @@ export function ChatSidebar({
     convoRecipients,
     pendingRequests,
     mutedConversationIds,
+    conversationsLoaded,
   } = useAppSelector((s) => s.chat);
 
   const sortedConversations = React.useMemo(() => {
@@ -384,7 +386,9 @@ export function ChatSidebar({
 
         {/* Conversation List */}
         <div className="flex-1 overflow-y-auto px-2 pb-3 custom-scrollbar">
-          {sortedConversations.length === 0 ? (
+          {!conversationsLoaded && sortedConversations.length === 0 ? (
+            <SkeletonRows count={7} avatar={38} className="pt-1" />
+          ) : sortedConversations.length === 0 ? (
             <div className="py-10 px-5 text-center text-[13px] leading-relaxed text-theme-muted flex items-center justify-center flex-col h-full opacity-60">
               <IconChat />
               <p className="mt-3">

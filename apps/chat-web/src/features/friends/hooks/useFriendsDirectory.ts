@@ -62,6 +62,8 @@ export function useFriendsDirectory(
     pendingRequests,
     onlineUsers,
     friendSearchResults: searchResults,
+    friendsLoaded,
+    requestsLoaded,
   } = useAppSelector((s) => s.chat);
 
   const [tab, setTabState] = useState<FriendsTab>('online');
@@ -277,6 +279,8 @@ export function useFriendsDirectory(
 
   return {
     user,
+    friendsLoaded,
+    requestsLoaded,
     friends: allFriends,
     onlineFriends,
     incoming,

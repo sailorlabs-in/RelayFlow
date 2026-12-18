@@ -45,6 +45,7 @@ import { MobileDashboard } from '@/features/mobile/components/MobileDashboard';
 import { CallOverlay } from '@/features/voice/components/CallOverlay';
 import { UpdateNoteModal } from './UpdateNoteModal';
 import { DesktopAmbient } from './DesktopAmbient';
+import { PageLoader } from '@/components/loaders/PageLoader';
 import { useDashboardMotion } from '@/features/dashboard/hooks/useDashboardMotion';
 import { cachedGet } from '@/utils/ApiRequest';
 
@@ -406,7 +407,7 @@ function ChatDashboardContent() {
 
   // ── RENDER: Hydration & Auth Gate ──
   if (!isHydrated) {
-    return <div className="bg-theme-primary h-screen w-screen" />;
+    return <PageLoader fullscreen />;
   }
 
   if (!isAuthenticated || !user) {
