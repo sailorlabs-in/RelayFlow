@@ -246,10 +246,6 @@ export function ProfileSettingsContent({
       ).replace(/\/+$/, '');
       const response = await fetch(`${bucketUrl}/upload`, {
         method: 'POST',
-        headers: {
-          'X-User-Id': user?.id || 'anonymous',
-          'X-Client-Type': 'web',
-        },
         body: formData,
       });
 
