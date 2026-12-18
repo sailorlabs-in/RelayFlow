@@ -1,0 +1,97 @@
+// Mirrors the "Auth ambient" section of apps/chat-web/src/styles/global.css,
+// rendered by features/auth/components/AuthGate.tsx:
+//   <div class="auth-ambient"> with three .auth-ambient-glow spans.
+// Each glow is a radial gradient (closest-side, accent -> transparent) that
+// drifts by transform and opacity, `ease-in-out infinite alternate`, over
+// 26s / 32s / 38s. Sizes and offsets are in vmax.
+//
+// Slint has no translate, so a glow's x/y move, and a CSS scale around the
+// centre becomes a larger box shifted back by half the growth. Everything is
+// driven by one eased progress `t`, which is what CSS interpolates too.
+// Slint's circle radius is the farthest corner (w/sqrt 2 for a square), so
+// CSS closest-side 100% is the 70.71% stop.
+import { Theme } from "../theme.slint";
+
+component Glow inherits Rectangle {
+    in property <color> tint;
+    in property <length> left;
+    in property <length> top;
+    in property <length> size;
+    in property <length> dx;
+    in property <length> dy;
+    in property <float> to-scale: 1;
+    in property <float> from-opacity: 1;
+    in property <duration> period;
+
+    property <bool> forward: false;
+    property <float> t: forward ? 1 : 0;
+    animate t { duration: root.period; easing: ease-in-out; }
+
+    property <float> scale: 1 + (root.to-scale - 1) * root.t;
+    width: root.size * root.scale;
+    height: self.width;
+    x: root.left + root.dx * root.t - (self.width - root.size) / 2;
+    y: root.top + root.dy * root.t - (self.height - root.size) / 2;
+    opacity: root.from-opacity + (1 - root.from-opacity) * root.t;
+    background: @radial-gradient(circle, root.tint 0%, root.tint.with-alpha(0) 70.71%);
+
+    // Start one frame in, then turn around every period (alternate).
+    kick := Timer {
+        interval: 16ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            root.forward = true;
+        }
+    }
+    Timer {
+        interval: root.period;
+        running: !kick.running;
+        triggered => {
+            root.forward = !root.forward;
+        }
+    }
+}
+
+export component AuthAmbient inherits Rectangle {
+    clip: true;
+    property <length> vmax: max(root.width, root.height) / 100;
+
+    // .auth-ambient-glow--a: top -32vmax, left -26vmax, 72vmax,
+    // accent-primary 36%; to translate(9vmax, 7vmax) scale(1.08), 26s.
+    Glow {
+        tint: Theme.accent-primary.with-alpha(0.36);
+        size: 72 * root.vmax;
+        left: -26 * root.vmax;
+        top: -32 * root.vmax;
+        dx: 9 * root.vmax;
+        dy: 7 * root.vmax;
+        to-scale: 1.08;
+        period: 26s;
+    }
+    // .auth-ambient-glow--b: right -28vmax, bottom -34vmax, 72vmax,
+    // accent-secondary 30%; to translate(-8vmax, -6vmax) scale(1.1), 32s.
+    Glow {
+        tint: Theme.accent-secondary.with-alpha(0.30);
+        size: 72 * root.vmax;
+        left: root.width + 28 * root.vmax - self.size;
+        top: root.height + 34 * root.vmax - self.size;
+        dx: -8 * root.vmax;
+        dy: -6 * root.vmax;
+        to-scale: 1.1;
+        period: 32s;
+    }
+    // .auth-ambient-glow--c: top 28%, left 52%, 46vmax, accent-primary 14%;
+    // from opacity .55 to 1, translate(-14vmax, 9vmax) scale(0.9), 38s.
+    Glow {
+        tint: Theme.accent-primary.with-alpha(0.14);
+        size: 46 * root.vmax;
+        left: root.width * 0.52;
+        top: root.height * 0.28;
+        dx: -14 * root.vmax;
+        dy: 9 * root.vmax;
+        to-scale: 0.9;
+        from-opacity: 0.55;
+        period: 38s;
+    }
+}

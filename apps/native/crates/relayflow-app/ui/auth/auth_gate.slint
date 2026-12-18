@@ -11,6 +11,8 @@
 import { Theme } from "../theme.slint";
 import { Icon } from "../components/icon.slint";
 import { ThemeSwitcher } from "../components/theme_switcher.slint";
+import { GlassPanel } from "../components/glass_panel.slint";
+import { AuthAmbient } from "auth_ambient.slint";
 import { AuthState, Prefs } from "auth_state.slint";
 import { LoginForm } from "login_form.slint";
 import { SignUpForm } from "sign_up_form.slint";
@@ -151,43 +153,23 @@ export component AuthGate inherits Rectangle {
         }
     }
 
-    // Ambient light: two static radial gradients behind the card.
-    Rectangle {
-        x: root.width * 0.08 - self.width / 2;
-        y: root.height * 0.04 - self.height / 2;
-        width: max(root.width * 0.8, root.height * 0.9) * 1.4;
-        height: self.width;
-        background: @radial-gradient(circle, Theme.accent-primary.with-alpha(0.38) 0%, Theme.accent-primary.with-alpha(0) 70%);
-    }
-    Rectangle {
-        x: root.width * 0.96 - self.width / 2;
-        y: root.height * 0.98 - self.height / 2;
-        width: max(root.width * 0.84, root.height * 0.96) * 1.4;
-        height: self.width;
-        background: @radial-gradient(circle, Theme.accent-secondary.with-alpha(0.30) 0%, Theme.accent-secondary.with-alpha(0) 70%);
-    }
+    // Ambient light: drifting accent glows (.auth-ambient). The card has no
+    // backdrop blur there, so the drift never re-blurs anything.
+    AuthAmbient { }
 
     // Card: glass-panel, max-w 450px on phones, 900px x min 580px from md.
     property <length> page-pad: root.sm ? 24px : 16px;
     property <length> card-w: root.md ? min(900px, root.width - 2 * page-pad) : min(450px, root.width - 2 * page-pad);
     property <length> card-h: max(root.md ? 580px : 0px, form-panel.preferred-height);
 
-    card := Rectangle {
+    card := GlassPanel {
         x: (root.width - self.width) / 2;
         y: max(root.page-pad, (root.height - self.height) / 2) + (root.entered ? 0px : 16px);
         width: root.card-w;
         height: root.card-h;
         opacity: root.entered ? 1 : 0;
         animate y, opacity { duration: 450ms; easing: cubic-bezier(0.165, 0.84, 0.44, 1); }
-
-        border-radius: 20px;
-        background: Theme.glass-bg;
-        border-width: 1px;
-        border-color: Theme.glass-border;
-        drop-shadow-blur: Theme.glass-shadow-blur;
-        drop-shadow-offset-y: Theme.glass-shadow-y;
-        drop-shadow-color: Theme.glass-shadow-color;
-        clip: true;
+        border-radius: root.md ? 20px : 28px;
 
         HorizontalLayout {
             // Left branding panel (hidden below md): flex-[1.1].

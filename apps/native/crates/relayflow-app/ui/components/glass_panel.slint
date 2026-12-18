@@ -1,0 +1,42 @@
+// Mirrors the `glass-panel` utility in apps/chat-web/src/styles/global.css
+// (the dim desktop liquid glass):
+//   background: linear-gradient(155deg, white/5% 0%, white/0.8% 40%,
+//               white/2.5% 100%), var(--glass-bg);
+//   border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow),
+//   inset 0 1px 0 white/7%, inset 0 -1px 0 white/2%; border-radius: 1.25rem
+//   (28px below md, from the max-width: 767px block).
+// Slint has no backdrop blur: the panel tints whatever ambient sits behind it.
+import { Theme } from "../theme.slint";
+
+export component GlassPanel inherits Rectangle {
+    border-radius: 20px;
+    background: Theme.glass-bg;
+    border-width: 1px;
+    border-color: Theme.glass-border;
+    drop-shadow-blur: Theme.glass-shadow-blur;
+    drop-shadow-offset-y: Theme.glass-shadow-y;
+    drop-shadow-color: Theme.glass-shadow-color;
+    clip: true;
+
+    // Diagonal sheen.
+    Rectangle {
+        background: @linear-gradient(155deg, #ffffff0d 0%, #ffffff02 40%, #ffffff06 100%);
+    }
+    // Inset edge light: top 1px white/7%, bottom 1px white/2%.
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: 1px;
+        background: #ffffff12;
+    }
+    Rectangle {
+        x: 1px;
+        y: parent.height - 2px;
+        width: parent.width - 2px;
+        height: 1px;
+        background: #ffffff05;
+    }
+
+    @children
+}
