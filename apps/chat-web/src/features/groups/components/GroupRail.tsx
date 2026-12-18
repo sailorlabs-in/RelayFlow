@@ -291,7 +291,7 @@ export function GroupRail({
   }
 
   return (
-    <div className="group-rail w-17 min-w-17 h-full flex flex-col items-center py-2.5 gap-1.5 bg-(--bg-rail) rounded-[14px] relative overflow-hidden">
+    <div className="group-rail w-17 min-w-17 h-full flex flex-col items-center py-2.5 gap-1.5 glass-panel relative overflow-hidden">
       {/* DMs Button */}
       <RailButton
         id="rail-dm-btn"
