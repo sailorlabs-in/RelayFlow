@@ -225,29 +225,24 @@ describe('Groups: ownership transfer (e2e)', () => {
       );
     });
 
-    // KNOWN BUG: acceptOwnershipTransfer never checks that the recipient is
-    // still a member. A member removed after the request was sent can still
-    // accept it and becomes the owner of a group they are not part of.
-    it.failing(
-      'refuses a recipient who was removed from the group',
-      async () => {
-        const { owner, members, groupId } = await setupGroup(t, 1, 'accrm');
-        await initiate(owner, groupId, members[0].id).expect(201);
-        const { token } = await repos(t).transfers.findOneByOrFail({ groupId });
-        await api(
-          t,
-          'delete',
-          `/groups/${groupId}/members/${members[0].id}`,
-          owner,
-        ).expect(204);
+    it('refuses a recipient who was removed from the group', async () => {
+      const { owner, members, groupId } = await setupGroup(t, 1, 'accrm');
+      await initiate(owner, groupId, members[0].id).expect(201);
+      const { token } = await repos(t).transfers.findOneByOrFail({ groupId });
+      await api(
+        t,
+        'delete',
+        `/groups/${groupId}/members/${members[0].id}`,
+        owner,
+      ).expect(204);
 
-        const res = await accept(members[0], token);
+      const res = await accept(members[0], token);
 
-        expect(res.status).toBeGreaterThanOrEqual(400);
-        expect(
-          (await repos(t).groups.findOneByOrFail({ id: groupId })).ownerId,
-        ).toBe(owner.id);
-      },
-    );
+      expect(res.status).toBe(403);
+      expect(res.body.errorCode).toBe(ErrorCodes.NOT_GROUP_MEMBER);
+      expect(
+        (await repos(t).groups.findOneByOrFail({ id: groupId })).ownerId,
+      ).toBe(owner.id);
+    });
   });
 });
