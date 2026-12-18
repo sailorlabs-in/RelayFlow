@@ -249,8 +249,12 @@ export function ProfileSettingsContent({
         body: formData,
       });
 
+      if (!response.ok) {
+        throw new Error('Upload failed');
+      }
+
       const data = await response.json();
-      if (data.success && data.files?.[0]?.url) {
+      if (data.files?.[0]?.url) {
         const mainUrl = data.files[0].url;
         const thumbUrl = data.files[1]?.url || mainUrl;
         setAvatarUrl(mainUrl);
