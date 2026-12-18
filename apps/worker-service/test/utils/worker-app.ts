@@ -4,6 +4,7 @@ import type { INestApplication, Type } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { type Job, type JobsOptions, type Queue, QueueEvents } from 'bullmq';
+import Redis from 'ioredis';
 import { DataSource } from 'typeorm';
 
 import { AppModule } from '../../src/app/app.module';
@@ -60,10 +61,33 @@ const JOB_TIMEOUT_MS = 15000;
  * Redis DB. `app.init()` starts the BullMQ workers, so jobs added to the
  * queues are processed in this process.
  */
+async function flushQueues(config: ConfigService): Promise<void> {
+  const db = config.get<number>('redis.db', 0);
+  if (!db) {
+    throw new Error('Refusing to flush Redis DB 0 from the e2e tests');
+  }
+  const redis = new Redis({
+    host: config.get<string>('redis.host'),
+    port: config.get<number>('redis.port'),
+    password: config.get<string>('redis.password') || undefined,
+    db,
+    lazyConnect: true,
+  });
+  try {
+    await redis.connect();
+    await redis.flushdb();
+  } finally {
+    redis.disconnect();
+  }
+}
+
 export async function createWorkerApp(): Promise<WorkerApp> {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
   }).compile();
+  // Gateway suites in the same run leave jobs in the shared queues. Drop
+  // them before the workers start, or they pollute this suite's assertions.
+  await flushQueues(moduleRef.get(ConfigService));
   const app = moduleRef.createNestApplication({
     logger: process.env.E2E_APP_LOGS === 'true' ? undefined : false,
   });
