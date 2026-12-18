@@ -45,11 +45,11 @@ apps/
       auth/                services/ (auth, auth-cookie, auth-session), guards/, decorators/, constants/, types/
       crypto/              CryptoService (RSA-OAEP decryption of passwords sent by clients), utils/password-hash.util.ts (Argon2id)
       common/utils/        cors.util.ts (allowed origins for HTTP and Socket.IO)
-      users/               services/users.service.ts
+      users/               services/users.service.ts, utils/user-serializer.util.ts (public and self views of a user)
       chat/                services/chat.service.ts, services/notification.service.ts
       groups/              services/groups.service.ts
       email/               services/email.service.ts (enqueues to the emails queue)
-      realtime/            gateways/realtime.gateway.ts, processors/, guards/rate-limit.guard.ts
+      realtime/            gateways/realtime.gateway.ts, services/conversation-access.service.ts, processors/, guards/rate-limit.guard.ts
       queue-dashboard/     queue registration + Bull Board at /api/admin/queues
       health/              GET /api/health
       rest/                RestModule: controllers/ (auth, crypto, users, chat, groups, admin) and dtos/
@@ -116,6 +116,8 @@ libs/                      each one is an npm workspace package named @chat-app/
   - `POST /api/crypto/encrypt` exists for testing in Swagger and returns 404 in production.
 - Group-scoped permissions: `@UseGuards(JwtAuthGuard, RolesGuard)` plus `@Permissions(GroupPermission.X)`. The permission values are in `group-role.entity.ts` (`manage_group`, `manage_channels`, `manage_roles`, `kick_members`, `send_messages`, `attach_files`, `invite_members`, `delete_other_messages`).
 - Platform admin endpoints (`/api/admin/*`) use `JwtAuthGuard` with `PlatformAdminGuard`.
+- **Conversation access.** Anything that reads or acts on a conversation by id (REST or socket) goes through `ConversationAccessService.assertCanAccess`: a DM is open only to its members, a group channel to whoever `GroupsService.canUserAccessChannel` allows. Deleting a group channel through the chat API also needs `manage_channels`.
+- **User data.** Never return or emit a raw `User` entity. Use `toPublicUser` for anyone else (also strips `loggedInDevices`) and `toSelfUser` for the owner (`users/utils/user-serializer.util.ts`); friendships go through `toPublicFriendship`. As a backstop, `ResponseInterceptor` strips `passwordHash`, `resetPasswordToken`, `resetPasswordExpiresAt` and `rememberedDevices` from every HTTP response, but socket payloads have no backstop.
 - WebSocket clients authenticate with the same `rf_at` cookie. A namespace middleware in `RealtimeGateway.afterInit` checks it and rejects the handshake with `unauthorized`. Spam-prone socket handlers use `RateLimitGuard`, which is backed by Redis.
 - Swagger (`/docs`) uses basic auth with `SWAGGER_USERNAME` / `SWAGGER_PASSWORD`, falling back to `ADMIN_*`. Bull Board (`/api/admin/queues`; its Nest middleware gets the global prefix) accepts basic auth (`BULL_BOARD_*`, then `ADMIN_*`) or a session cookie belonging to a platform admin.
 
