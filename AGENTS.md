@@ -151,6 +151,8 @@ The native app is a pure-Rust Slint client (no WebView). Users must see **no dif
 - **Match the tokens.** Colours, radii, font sizes and spacing come from chat-web (Tailwind classes, `global.css` utilities) and live in `ui/theme.slint`. Do not invent new values.
 - **Match the motion.** Reproduce GSAP and CSS transitions with Slint `animate` blocks and states: same properties (transform/opacity), the same durations (entrances about 250ms), and easing close to the web curve. Blur and backdrop glass are approximated with translucent fills.
 - **Behaviour lives in `relayflow-core`.** REST calls, cookies, RSA, the socket contract and the cache stay UI-agnostic. Socket event names follow the real-time contract above.
+- Theme tokens and icons are generated from chat-web: run `node tools/native/gen-theme.mjs` after changing theme variables in `global.css`, and `node tools/native/gen-icons.mjs` after changing `Icons.tsx`.
+- `apps/native/AGENTS.md` has the porting guide, Slint gotchas, status and roadmap. Keep it current.
 - Verify with `npm run app:lint` (clippy `-D warnings`) and `npm run app`.
 
 ## Frontend notes (chat-web)
