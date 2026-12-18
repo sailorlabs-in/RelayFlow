@@ -2823,76 +2823,305 @@ html[data-gsap] .animate-slide-up {
 }
 
 /* ============================================================
-   React Toastify Custom Overrides (Theme Schema Compatibility)
+   Toasts (showToast -> components/AppToast.tsx)
+   A glass card tinted by the toast type (--rf-toast-tone): icon badge,
+   hover close button, thin progress line. Slides in from the right.
    ============================================================ */
 .Toastify__toast-container {
   z-index: 99999;
+  --toastify-toast-width: 360px;
 }
 .Toastify__toast {
-  background: var(--glass-bg) !important;
-  -webkit-backdrop-filter: blur(14px) !important;
-  backdrop-filter: blur(14px) !important;
-  border: 1px solid var(--glass-border) !important;
+  --rf-toast-tone: var(--accent-primary);
+  position: relative;
+  min-height: 0 !important;
+  padding: 14px 44px 16px 14px !important;
+  gap: 12px;
+  align-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      120% 140% at 0% 0%,
+      color-mix(in srgb, var(--rf-toast-tone) 16%, transparent),
+      transparent 60%
+    ),
+    var(--glass-bg) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  border: 1px solid
+    color-mix(in srgb, var(--rf-toast-tone) 24%, var(--glass-border)) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
   color: var(--text-primary) !important;
-  border-radius: 12px !important;
-  box-shadow: var(--glass-shadow) !important;
   font-family: inherit !important;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.45;
 }
-.Toastify__toast-icon svg {
-  fill: var(--accent-primary) !important;
+.Toastify__toast--success {
+  --rf-toast-tone: #10b981;
+}
+.Toastify__toast--error {
+  --rf-toast-tone: var(--danger);
+}
+.Toastify__toast--warning {
+  --rf-toast-tone: #f59e0b;
+}
+.Toastify__toast--info {
+  --rf-toast-tone: var(--accent-primary);
+}
+.Toastify__toast-icon {
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  flex-shrink: 0;
+}
+.rf-toast-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  color: var(--rf-toast-tone);
+  background: color-mix(in srgb, var(--rf-toast-tone) 16%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--rf-toast-tone) 32%, transparent);
+}
+.rf-toast-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.rf-toast-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0.75;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease;
+}
+.rf-toast-close:active {
+  transform: scale(0.92);
+}
+@media (hover: hover) {
+  .rf-toast-close:hover {
+    background: var(--bg-input);
+    color: var(--text-primary);
+    opacity: 1;
+  }
+}
+.Toastify__progress-bar--wrp {
+  height: 2px !important;
 }
 .Toastify__progress-bar {
-  background: var(--accent-primary) !important;
+  background: var(--rf-toast-tone) !important;
+}
+.Toastify__progress-bar--bg {
+  background: var(--rf-toast-tone) !important;
+  opacity: 0.12 !important;
+}
+@keyframes rf-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes rf-toast-out {
+  to {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0) scale(0.98);
+  }
+}
+.rf-toast-enter {
+  animation: rf-toast-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.rf-toast-exit {
+  animation: rf-toast-out 0.2s ease-in both;
+}
+/* Phones: react-toastify makes toasts full-bleed strips glued to the top
+   edge. Float them instead: inset from the sides and under the notch, a gap
+   between cards, a 44px close target, and a drop from the top. Swipe
+   sideways still dismisses (toastify's touch drag). */
+@keyframes rf-toast-drop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes rf-toast-lift-out {
+  to {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.98);
+  }
+}
+@media only screen and (max-width: 480px) {
+  .Toastify__toast-container {
+    width: auto !important;
+    left: calc(env(safe-area-inset-left) + 10px) !important;
+    right: calc(env(safe-area-inset-right) + 10px) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .Toastify__toast-container--top-right {
+    top: calc(env(safe-area-inset-top) + 8px) !important;
+  }
+  .Toastify__toast {
+    margin-bottom: 8px !important;
+    border-radius: 18px !important;
+    padding: 12px 50px 14px 12px !important;
+  }
+  .rf-toast-close {
+    top: 3px;
+    right: 3px;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    opacity: 1;
+  }
+  .rf-toast-enter {
+    animation-name: rf-toast-drop-in;
+  }
+  .rf-toast-exit {
+    animation-name: rf-toast-lift-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rf-toast-enter,
+  .rf-toast-exit {
+    animation-name: none;
+  }
 }
 
-/* Custom premium in-app notification toasts styling */
-.custom-inapp-toast-container {
-  background: var(--glass-bg) !important;
-  color: var(--text-primary) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
-  backdrop-filter: blur(20px) saturate(180%) !important;
-  border: 1.5px solid color-mix(in srgb, var(--accent-primary) 25%, transparent) !important;
-  box-shadow:
-    0 12px 40px rgba(0, 0, 0, 0.6),
-    0 0 15px color-mix(in srgb, var(--accent-primary) 15%, transparent) !important;
-  border-radius: 16px !important;
-  padding: 12px 16px !important;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
-  overflow: visible !important;
+/* In-app notification cards (features/notifications/components/NotificationToast.tsx).
+   They are standard toasts: the same glass card, close button and progress line.
+   The kind picks the tone; the avatar carries a small kind badge. */
+.Toastify__toast.rf-notif-toast--dm {
+  --rf-toast-tone: var(--accent-primary);
 }
-.custom-inapp-toast-container .Toastify__toast-body {
-  color: var(--text-primary) !important;
+.Toastify__toast.rf-notif-toast--group {
+  --rf-toast-tone: var(--accent-secondary);
 }
-
-.custom-inapp-toast-container:hover {
-  border-color: color-mix(
-    in srgb,
-    var(--accent-primary) 45%,
-    transparent
-  ) !important;
-  box-shadow:
-    0 16px 48px rgba(0, 0, 0, 0.7),
-    0 0 25px color-mix(in srgb, var(--accent-primary) 25%, transparent) !important;
-  transform: translateY(-2px);
+.Toastify__toast.rf-notif-toast--mention {
+  --rf-toast-tone: #f59e0b;
 }
-
-/* Styled close button overrides for premium dynamic theme compatibility */
-.Toastify__close-button {
-  color: var(--text-muted) !important;
-  opacity: 0.7 !important;
-  align-self: center !important;
-  transition:
-    color 0.2s ease,
-    opacity 0.2s ease !important;
+.Toastify__toast.rf-notif-toast--friend {
+  --rf-toast-tone: #10b981;
 }
-.Toastify__close-button:hover {
-  color: var(--accent-primary) !important;
-  opacity: 1 !important;
+.Toastify__toast.rf-notif-toast--link {
+  cursor: pointer;
+  transition: border-color 0.15s ease;
 }
-.Toastify__close-button > svg {
-  fill: currentColor !important;
-  width: 14px !important;
-  height: 14px !important;
+@media (hover: hover) {
+  .Toastify__toast.rf-notif-toast--link:hover {
+    border-color: color-mix(
+      in srgb,
+      var(--rf-toast-tone) 48%,
+      var(--glass-border)
+    ) !important;
+  }
+}
+.rf-notif {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+.rf-notif-avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+}
+.rf-notif-initial {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: linear-gradient(
+    135deg,
+    var(--accent-primary) 0%,
+    var(--accent-secondary) 100%
+  );
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+.rf-notif-kind {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--rf-toast-tone);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 0 0 2px var(--bg-primary);
+}
+.rf-notif-kind svg {
+  width: 10px;
+  height: 10px;
+}
+.rf-notif-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.rf-notif-context,
+.rf-notif-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rf-notif-context {
+  color: var(--rf-toast-tone);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.rf-notif-title {
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.rf-notif-message {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.45;
 }
 
 /* ============================================================
@@ -2969,162 +3198,6 @@ html[data-gsap] .animate-slide-up {
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-/* ============================================================
-   In-App Notification Toast — Premium Glassmorphism Card
-   ============================================================ */
-
-@keyframes notifSlideIn {
-  from {
-    opacity: 0;
-    transform: translateX(28px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0) scale(1);
-  }
-}
-
-@keyframes notifPulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-}
-
-/* Strip Toastify's default decoration so our card takes full control */
-.custom-inapp-toast-container,
-.custom-inapp-toast-container.Toastify__toast {
-  background: transparent !important;
-  box-shadow: none !important;
-  border: none !important;
-  padding: 0 !important;
-  border-radius: 0 !important;
-  min-height: 0 !important;
-  margin: 0 !important;
-  width: fit-content !important;
-  min-width: 0 !important;
-  max-width: none !important;
-}
-
-.custom-inapp-toast-container .Toastify__toast-body {
-  padding: 0 !important;
-  margin: 0 !important;
-  display: block !important;
-  width: auto !important;
-}
-
-.custom-inapp-toast-container .Toastify__close-button {
-  display: none !important;
-}
-
-.custom-inapp-toast-container .Toastify__progress-bar {
-  display: none !important;
-}
-
-.custom-inapp-toast-container .Toastify__progress-bar--wrp {
-  display: none !important;
-}
-
-/* The actual notification card */
-.notif-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 14px;
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid var(--glass-border);
-  border-left: 3px solid var(--accent-primary);
-  border-radius: 14px;
-  box-shadow:
-    0 8px 32px rgba(0, 0, 0, 0.28),
-    0 0 0 1px var(--glass-border);
-  animation: notifSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  min-width: 280px;
-  max-width: 340px;
-  position: relative;
-}
-
-.notif-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: linear-gradient(
-    135deg,
-    var(--accent-primary) 0%,
-    var(--accent-secondary) 100%
-  );
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  font-size: 15px;
-  color: white;
-  flex-shrink: 0;
-  box-shadow:
-    0 0 0 2px var(--avatar-ring),
-    var(--btn-shadow);
-}
-
-.notif-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.notif-type-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--accent-primary);
-  margin-bottom: 3px;
-  opacity: 0.85;
-}
-
-.notif-title {
-  font-weight: 700;
-  font-size: 13.5px;
-  line-height: 1.25;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-bottom: 3px;
-}
-
-.notif-message {
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--text-muted);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.notif-message .notif-sender-prefix {
-  font-weight: 600;
-  color: var(--accent-primary);
-}
-
-.notif-live-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent-primary);
-  box-shadow: 0 0 6px var(--accent-primary);
-  flex-shrink: 0;
-  margin-top: 4px;
-  animation: notifPulse 1.6s ease-in-out infinite;
 }
 
 /* ============================================================
@@ -3777,4 +3850,189 @@ div:has(> #add-friend-search):focus-within,
   box-shadow: none !important;
   background: transparent !important;
   -webkit-tap-highlight-color: transparent !important;
+}
+
+/* ============================================================
+   Auth ambient (features/auth/components/AuthGate.tsx)
+   Soft accent glows that drift behind the sign-in card. Each glow is its
+   own layer moved by transform and opacity only, over 26-38s, so the
+   compositor does the work. The card drops its backdrop blur here (both
+   halves are near-opaque anyway), so nothing re-blurs per frame.
+   ============================================================ */
+.auth-ambient {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.auth-ambient-glow {
+  position: absolute;
+  width: 72vmax;
+  height: 72vmax;
+  border-radius: 50%;
+  will-change: transform, opacity;
+  animation: auth-drift-a 26s ease-in-out infinite alternate;
+}
+.auth-ambient-glow--a {
+  top: -32vmax;
+  left: -26vmax;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--accent-primary) 36%, transparent),
+    transparent
+  );
+}
+.auth-ambient-glow--b {
+  right: -28vmax;
+  bottom: -34vmax;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--accent-secondary) 30%, transparent),
+    transparent
+  );
+  animation-name: auth-drift-b;
+  animation-duration: 32s;
+}
+.auth-ambient-glow--c {
+  top: 28%;
+  left: 52%;
+  width: 46vmax;
+  height: 46vmax;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--accent-primary) 14%, transparent),
+    transparent
+  );
+  animation-name: auth-drift-c;
+  animation-duration: 38s;
+}
+@keyframes auth-drift-a {
+  to {
+    transform: translate3d(9vmax, 7vmax, 0) scale(1.08);
+  }
+}
+@keyframes auth-drift-b {
+  to {
+    transform: translate3d(-8vmax, -6vmax, 0) scale(1.1);
+  }
+}
+@keyframes auth-drift-c {
+  from {
+    opacity: 0.55;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(-14vmax, 9vmax, 0) scale(0.9);
+  }
+}
+.auth-card.glass-panel {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-ambient-glow {
+    animation: none;
+  }
+}
+
+/* ============================================================
+   Friends (features/friends): liquid glass
+   The desktop panel is real glass (the liquid-glass utility: one backdrop
+   blur). Cards, rows and controls inside reuse its sheen and edge light
+   without a second blur, which would repaint a lot and add nothing visible.
+   Mobile uses liquid-glass groups directly, like the Chats tab.
+   ============================================================ */
+.friends-card {
+  background:
+    linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.1) 0%,
+      rgba(255, 255, 255, 0.02) 45%,
+      rgba(255, 255, 255, 0.06) 100%
+    ),
+    color-mix(in srgb, var(--glass-bg) 55%, transparent);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.friends-card-link {
+  transition:
+    border-color 0.15s ease,
+    transform 0.1s ease;
+}
+.friends-card-link:active {
+  transform: scale(0.99);
+}
+.friends-segment,
+.friends-field,
+.friends-icon-btn,
+.friends-ghost-btn,
+.friends-chip {
+  background: color-mix(in srgb, var(--bg-input) 55%, transparent);
+  border: 1px solid var(--glass-border);
+}
+.friends-segment,
+.friends-field {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.friends-segment-active {
+  background:
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.16),
+      rgba(255, 255, 255, 0.05)
+    ),
+    color-mix(in srgb, var(--glass-bg) 80%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 8px rgba(0, 0, 0, 0.18);
+}
+.friends-field {
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.friends-field:focus-within {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+.friends-ghost-btn {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.friends-row {
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.friends-row-selected {
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--accent-primary) 16%, transparent),
+    color-mix(in srgb, var(--accent-primary) 6%, transparent)
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 30%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+@media (hover: hover) {
+  .friends-row:not(.friends-row-static):not(.friends-row-selected):hover,
+  .friends-icon-btn:hover,
+  .friends-ghost-btn:hover {
+    background: color-mix(in srgb, var(--bg-input) 85%, transparent);
+  }
+  .friends-card-link:hover {
+    border-color: color-mix(
+      in srgb,
+      var(--accent-primary) 40%,
+      var(--glass-border)
+    );
+  }
+}
+.friends-tabs-scroll {
+  scrollbar-width: none;
+}
+.friends-tabs-scroll::-webkit-scrollbar {
+  display: none;
 }

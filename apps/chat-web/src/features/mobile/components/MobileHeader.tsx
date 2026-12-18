@@ -12,7 +12,7 @@ interface MobileHeaderProps {
   setProfileSubPage: (page: ProfileSubPage) => void;
   setIsComposeOpen: (open: boolean) => void;
   setIsCreateGroupOpen: (open: boolean) => void;
-  /** True once the content below has scrolled: the large title collapses. */
+  /** True once the content below has scrolled: the bar turns to glass. */
   isScrolled: boolean;
 }
 
@@ -60,9 +60,10 @@ const PlusGlyph = (): React.JSX.Element => (
 );
 
 /**
- * Native-style navigation bar: translucent, padded under the status bar, with
- * a large title that folds into a small centered one once content scrolls.
- * Sub-pages get a back button and only the small title.
+ * Native-style navigation bar, padded under the status bar: the tab title and
+ * its action share one row; once content scrolls the bar turns to glass and
+ * the title shrinks.
+ * Sub-pages get a back button and a small centered title.
  */
 export const MobileHeader = ({
   activeTab,
@@ -76,7 +77,6 @@ export const MobileHeader = ({
   const title = isSubPage
     ? PROFILE_SUBPAGE_TITLES[profileSubPage as Exclude<ProfileSubPage, 'root'>]
     : MOBILE_TAB_TITLES[activeTab];
-  const showLargeTitle = !isSubPage && !isScrolled;
 
   const action =
     activeTab === 'chats' ? (
@@ -107,10 +107,11 @@ export const MobileHeader = ({
           : 'bg-transparent border-b border-transparent'
       }`}
     >
-      {/* Compact bar: back button, small title, actions */}
-      <div className="relative h-13 px-2 flex items-center justify-between">
-        <div className="min-w-11 flex items-center">
-          {isSubPage && (
+      {/* One bar: the tab title (or back button and small title on a
+          sub-page) on the left, the tab's action on the right. */}
+      {isSubPage ? (
+        <div className="relative h-13 px-2 flex items-center justify-between">
+          <div className="min-w-11 flex items-center">
             <button
               type="button"
               onClick={() => setProfileSubPage('root')}
@@ -120,34 +121,25 @@ export const MobileHeader = ({
               <BackChevron />
               <span className="text-[16px]">Settings</span>
             </button>
-          )}
+          </div>
+          <h1 className="absolute left-1/2 -translate-x-1/2 max-w-[55%] truncate text-[16.5px] font-semibold text-theme-primary">
+            {title}
+          </h1>
+          <div className="min-w-11" />
         </div>
-
-        <h1
-          aria-hidden={showLargeTitle}
-          className={`absolute left-1/2 -translate-x-1/2 max-w-[55%] truncate text-[16.5px] font-semibold text-theme-primary transition-opacity duration-200 ${
-            showLargeTitle ? 'opacity-0' : 'opacity-100'
-          }`}
-        >
-          {title}
-        </h1>
-
-        <div className="min-w-11 flex items-center justify-end">{action}</div>
-      </div>
-
-      {/* Large title folds away on scroll */}
-      {!isSubPage && (
-        <div
-          className={`grid transition-[grid-template-rows,opacity] duration-250 ease-out ${
-            showLargeTitle
-              ? 'grid-rows-[1fr] opacity-100'
-              : 'grid-rows-[0fr] opacity-0'
-          }`}
-        >
-          <div className="overflow-hidden">
-            <h2 className="px-4 pb-2 text-[32px] leading-[1.1] font-bold tracking-tight text-theme-primary">
-              {title}
-            </h2>
+      ) : (
+        <div className="h-15 pl-4 pr-2 flex items-center justify-between gap-3">
+          {/* Shrinks to ~19px once content scrolls. A scale from the left
+              edge, so nothing reflows while it animates. */}
+          <h1
+            className={`min-w-0 truncate text-[28px] leading-[1.1] font-bold tracking-tight text-theme-primary origin-left transition-transform duration-250 ease-out motion-reduce:transition-none ${
+              isScrolled ? 'scale-[0.68]' : 'scale-100'
+            }`}
+          >
+            {title}
+          </h1>
+          <div className="min-w-11 flex items-center justify-end shrink-0">
+            {action}
           </div>
         </div>
       )}
