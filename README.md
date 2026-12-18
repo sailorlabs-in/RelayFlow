@@ -55,7 +55,7 @@ src/
     ├── groups/           # GroupsService (groups, roles, sections, invites)
     ├── email/            # EmailService (pushes jobs to the emails queue)
     ├── realtime/         # gateways/realtime.gateway.ts, processors/, guards/rate-limit.guard.ts
-    ├── queue-dashboard/  # BullMQ queues + Bull Board at /admin/queues
+    ├── queue-dashboard/  # BullMQ queues + Bull Board at /api/admin/queues
     ├── health/           # /health controller
     └── rest/             # RestModule: controllers/ (auth, users, chat, groups, admin) and dtos/
 ```

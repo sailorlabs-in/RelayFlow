@@ -23,6 +23,7 @@ import { PlatformAdminGuard } from '../../auth/guards/platform-admin.guard';
 import { UsersService } from '../../users/services/users.service';
 import { GroupsService } from '../../groups/services/groups.service';
 import { RealtimeGateway } from '../../realtime/gateways/realtime.gateway';
+import { toPublicFriendship } from '../../users/utils/user-serializer.util';
 
 @Controller('admin')
 export class AdminController {
@@ -426,22 +427,23 @@ export class AdminController {
       adminUserId,
       targetUser.email,
     );
+    const publicFriendship = toPublicFriendship(friendship);
 
     // Notify target user via WebSocket
     if (friendship.status === 'accepted') {
       this.realtimeGateway.server
         .to(`user:${friendship.requesterId}`)
-        .emit('friend.request.accepted', friendship);
+        .emit('friend.request.accepted', publicFriendship);
       this.realtimeGateway.server
         .to(`user:${friendship.addresseeId}`)
-        .emit('friend.request.accepted', friendship);
+        .emit('friend.request.accepted', publicFriendship);
     } else {
       this.realtimeGateway.server
         .to(`user:${targetUserId}`)
-        .emit('friend.request.received', friendship);
+        .emit('friend.request.received', publicFriendship);
     }
 
-    return { success: true, friendship };
+    return { success: true, friendship: publicFriendship };
   }
 
   /**

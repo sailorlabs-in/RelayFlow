@@ -22,6 +22,7 @@ import {
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RealtimeGateway } from '../../realtime/gateways/realtime.gateway';
+import { ConversationAccessService } from '../../realtime/services/conversation-access.service';
 import { UsersService } from '../../users/services/users.service';
 
 import { ChatService } from '../../chat/services/chat.service';
@@ -35,6 +36,7 @@ export class ChatController {
     private readonly chatService: ChatService,
     private readonly realtimeGateway: RealtimeGateway,
     private readonly usersService: UsersService,
+    private readonly conversationAccess: ConversationAccessService,
   ) {}
 
   @Post('conversations')
@@ -98,9 +100,11 @@ export class ChatController {
   })
   async getMessages(
     @Param('id') id: string,
+    @CurrentUser() currentUser: { userId: string },
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
   ): Promise<Message[]> {
+    await this.conversationAccess.assertCanAccess(id, currentUser.userId);
     const limitNum = limit ? parseInt(limit, 10) : 50;
     const offsetNum = offset ? parseInt(offset, 10) : 0;
     return this.chatService.getMessages(id, limitNum, offsetNum);
@@ -120,6 +124,8 @@ export class ChatController {
     @Param('id') id: string,
     @CurrentUser() currentUser: { userId: string },
   ): Promise<{ success: boolean }> {
+    await this.conversationAccess.assertCanDelete(id, currentUser.userId);
+
     // Fetch members BEFORE deleting so we can still notify them in real-time
     const members = await this.chatService.getConversationMembers(id);
 

@@ -60,6 +60,7 @@ export const ErrorCodes = {
   // chat
   DM_FRIENDS_ONLY: 'chat.dm-friends-only',
   CONVERSATION_NOT_FOUND: 'chat.conversation-not-found',
+  CONVERSATION_ACCESS_DENIED: 'chat.conversation-access-denied',
   MESSAGE_NOT_FOUND: 'chat.message-not-found',
   MESSAGE_NOT_IN_CONVERSATION: 'chat.message-not-in-conversation',
   MESSAGE_EDIT_FORBIDDEN: 'chat.message-edit-forbidden',
@@ -279,6 +280,10 @@ export const ERROR_DEFINITIONS: Record<ErrorCode, ErrorDefinition> = {
   [ErrorCodes.CONVERSATION_NOT_FOUND]: {
     statusCode: 404,
     message: 'Conversation not found',
+  },
+  [ErrorCodes.CONVERSATION_ACCESS_DENIED]: {
+    statusCode: 403,
+    message: 'You are not part of this conversation',
   },
   [ErrorCodes.MESSAGE_NOT_FOUND]: {
     statusCode: 404,

@@ -27,6 +27,8 @@ npm run build-all           # every backend project, then chat-web
 npm run lint:all            # eslint on all sources
 npx nx run-many -t lint     # per-project lint, including package.json dependency checks
 npx nx sync                 # fix TS project references after changing lib imports
+npm run test:e2e            # e2e suites (gateway + worker) on a fresh relayflow-test DB, coverage + 85% thresholds
+npm run test:e2e:fast -- apps/gateway/test/auth   # one folder, no coverage
 ```
 
 `.env` lives at the repo root (copy `.env.example`). Every key is validated in `libs/config/src/lib/config.schema.ts`. Add new keys there **and** to `.env.example`.
@@ -43,12 +45,12 @@ apps/
       auth/                services/ (auth, auth-cookie, auth-session), guards/, decorators/, constants/, types/
       crypto/              CryptoService (RSA-OAEP decryption of passwords sent by clients), utils/password-hash.util.ts (Argon2id)
       common/utils/        cors.util.ts (allowed origins for HTTP and Socket.IO)
-      users/               services/users.service.ts
+      users/               services/users.service.ts, utils/user-serializer.util.ts (public and self views of a user)
       chat/                services/chat.service.ts, services/notification.service.ts
       groups/              services/groups.service.ts
       email/               services/email.service.ts (enqueues to the emails queue)
-      realtime/            gateways/realtime.gateway.ts, processors/, guards/rate-limit.guard.ts
-      queue-dashboard/     queue registration + Bull Board at /admin/queues
+      realtime/            gateways/realtime.gateway.ts, services/conversation-access.service.ts, processors/, guards/rate-limit.guard.ts
+      queue-dashboard/     queue registration + Bull Board at /api/admin/queues
       health/              GET /api/health
       rest/                RestModule: controllers/ (auth, crypto, users, chat, groups, admin) and dtos/
   worker-service/src/
@@ -114,8 +116,10 @@ libs/                      each one is an npm workspace package named @chat-app/
   - `POST /api/crypto/encrypt` exists for testing in Swagger and returns 404 in production.
 - Group-scoped permissions: `@UseGuards(JwtAuthGuard, RolesGuard)` plus `@Permissions(GroupPermission.X)`. The permission values are in `group-role.entity.ts` (`manage_group`, `manage_channels`, `manage_roles`, `kick_members`, `send_messages`, `attach_files`, `invite_members`, `delete_other_messages`).
 - Platform admin endpoints (`/api/admin/*`) use `JwtAuthGuard` with `PlatformAdminGuard`.
+- **Conversation access.** Anything that reads or acts on a conversation by id (REST or socket) goes through `ConversationAccessService.assertCanAccess`: a DM is open only to its members, a group channel to whoever `GroupsService.canUserAccessChannel` allows. Deleting a group channel through the chat API also needs `manage_channels`.
+- **User data.** Never return or emit a raw `User` entity. Use `toPublicUser` for anyone else (also strips `loggedInDevices`) and `toSelfUser` for the owner (`users/utils/user-serializer.util.ts`); friendships go through `toPublicFriendship`. As a backstop, `ResponseInterceptor` strips `passwordHash`, `resetPasswordToken`, `resetPasswordExpiresAt` and `rememberedDevices` from every HTTP response, but socket payloads have no backstop.
 - WebSocket clients authenticate with the same `rf_at` cookie. A namespace middleware in `RealtimeGateway.afterInit` checks it and rejects the handshake with `unauthorized`. Spam-prone socket handlers use `RateLimitGuard`, which is backed by Redis.
-- Swagger (`/docs`) uses basic auth with `SWAGGER_USERNAME` / `SWAGGER_PASSWORD`, falling back to `ADMIN_*`. Bull Board (`/admin/queues`) accepts basic auth (`BULL_BOARD_*`, then `ADMIN_*`) or a session cookie belonging to a platform admin.
+- Swagger (`/docs`) uses basic auth with `SWAGGER_USERNAME` / `SWAGGER_PASSWORD`, falling back to `ADMIN_*`. Bull Board (`/api/admin/queues`; its Nest middleware gets the global prefix) accepts basic auth (`BULL_BOARD_*`, then `ADMIN_*`) or a session cookie belonging to a platform admin.
 
 ## Real-time contract
 
@@ -167,6 +171,15 @@ src/
 - **Mobile** has its own screens in `features/mobile` and must feel native in the installed PWA: `h-dvh`, `env(safe-area-inset-*)` padding on bars and sheets, 44px touch targets, `:active` press feedback, hover styles only under `(hover: hover)`, `native-scroll` on inner scrollers, and bottom sheets (`MobileActionSheet`) instead of centered menus. Tabs and sub-pages share `features/mobile/types.ts`. Surfaces use the `liquid-glass` / `liquid-glass-strong` utilities over `MobileAmbient`. Tab content must pad its bottom with `pb-(--tabbar-space)` (set on the `MobileDashboard` root) so the floating dock never covers the last row. In global.css, write `-webkit-backdrop-filter` **before** `backdrop-filter`: in the other order the minifier drops the standard property and Chromium shows no blur. Check both desktop and mobile when you change shared flows.
 - Verify with `npx nx run @chat-app/chat-web:lint` and `npx next build` (from `apps/chat-web`).
 
+## E2E tests
+
+- Suites live in `apps/gateway/test/<domain>/*.e2e-spec.ts` and `apps/worker-service/test/`, with shared infra in `tools/e2e/` and config in `jest.e2e.config.js` (swc, `@chat-app/*` mapped to lib sources, v8 coverage, 85% global thresholds).
+- Each suite boots the real `AppModule` (`createTestApp()` in `apps/gateway/test/utils/test-app.ts`, the same pipeline as `main.ts` through `configureApp()` in `src/setup-app.ts`) against real Postgres and Redis. Only external services are stubbed: `vibe-message` (mapped to `tools/e2e/mocks/vibe-message.ts`), SMTP and bucket HTTP calls. Throttling is off unless a suite passes `realThrottler: true`.
+- Environment: `.env.test.example` (committed) plus an optional, git-ignored `.env.test` for local credentials. It lists every key on purpose, because `ConfigModule` also loads the root `.env`.
+- `npm run test:e2e` goes through `tools/e2e/run-e2e.js`. Jest's global setup creates a fresh `DB_NAME` database (`relayflow-test` by default; the name must contain `e2e` or `test`), builds every table from the entities, runs the migrations and flushes `REDIS_DB`, which must not be 0. When the run ends the database is dropped and Redis flushed, even after failures, crashes or Ctrl+C. Set `E2E_KEEP_DB=true` to keep the database. Override `DB_NAME` and `REDIS_DB` to run two suites side by side, for example `DB_NAME=relayflow-test-b REDIS_DB=14 npm run test:e2e:fast`.
+- Sign users in through the real flow (`createUser()` registers and verifies with the OTP from the queued email). Change user rows only through `updateUserRow()`, which also drops the Redis profile cache. Create fresh users per test and never assume an empty database.
+- When a test exposes a bug, keep the assertion of correct behaviour as `it.failing` with a `// KNOWN BUG:` comment until the code is fixed.
+
 ## Conventions and guardrails
 
 - Lint: `eslint.config.mjs` (`eqeqeq`, `prefer-const`, no unused vars except `_`-prefixed). A Husky + lint-staged pre-commit hook runs Prettier and `eslint --max-warnings=0` on staged files. Do not bypass it.
@@ -188,7 +201,7 @@ src/
   - Codes are a client contract: add new codes, and never rename or reuse existing ones.
 - **Reading errors in chat-web.** Use `error.response.data.message` for display. Branch on `error.response.data.errorCode` (compare with `ErrorCodes`), never on the message text.
 - Never commit `.env` or real credentials. Read secrets only through `ConfigService` or the config schema.
-- After any backend change: `npx nx build @chat-app/gateway` (and/or `@chat-app/worker-service`) plus lint. Ideally also boot the gateway against local Postgres and Redis, because Nest DI errors only show at startup.
+- After any backend change: `npx nx build @chat-app/gateway` (and/or `@chat-app/worker-service`) plus lint, then `npm run test:e2e`. The e2e suites boot the real modules, so they also catch Nest DI errors that only show at startup.
 
 ## Keeping this file current
 

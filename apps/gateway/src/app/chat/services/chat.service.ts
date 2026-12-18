@@ -202,6 +202,13 @@ export class ChatService {
     return this.memberRepository.find({ where: { conversationId } });
   }
 
+  async isConversationMember(
+    conversationId: string,
+    userId: string,
+  ): Promise<boolean> {
+    return this.memberRepository.exists({ where: { conversationId, userId } });
+  }
+
   async deleteConversation(conversationId: string): Promise<void> {
     // 1. Fetch messages with media first
     try {
