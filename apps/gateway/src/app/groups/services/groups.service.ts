@@ -1808,6 +1808,15 @@ export class GroupsService {
       );
     }
 
+    // A member removed after the request was sent can no longer take over.
+    const isStillMember = await this.groupMemberRepo.exists({
+      where: { groupId: transfer.groupId, userId: transfer.newOwnerId },
+    });
+    if (!isStillMember) {
+      await this.groupOwnershipTransferRepo.delete({ id: transfer.id });
+      throw CustomExceptionFactory.create(ErrorCodes.NOT_GROUP_MEMBER);
+    }
+
     // Perform ownership transfer
     group.ownerId = transfer.newOwnerId;
     const savedGroup = await this.groupRepo.save(group);

@@ -61,3 +61,5 @@ out
 
 # ESLint cache
 .eslintcache
+# e2e test env overrides (local credentials)
+.env.test

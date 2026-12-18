@@ -9,6 +9,7 @@ import { UsersModule } from '../users/users.module';
 
 import { RealtimeGateway } from './gateways/realtime.gateway';
 import { PresenceCleanupProcessor } from './processors/presence-cleanup.processor';
+import { ConversationAccessService } from './services/conversation-access.service';
 
 @Module({
   imports: [
@@ -27,7 +28,11 @@ import { PresenceCleanupProcessor } from './processors/presence-cleanup.processo
       },
     ),
   ],
-  providers: [RealtimeGateway, PresenceCleanupProcessor],
-  exports: [RealtimeGateway],
+  providers: [
+    RealtimeGateway,
+    PresenceCleanupProcessor,
+    ConversationAccessService,
+  ],
+  exports: [RealtimeGateway, ConversationAccessService],
 })
 export class RealtimeModule {}

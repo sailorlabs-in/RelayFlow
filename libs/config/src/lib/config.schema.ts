@@ -29,6 +29,8 @@ export const environmentSchema = z.object({
   REDIS_HOST: z.string().default('localhost'),
   REDIS_PORT: z.coerce.number().default(6379),
   REDIS_PASSWORD: z.string().optional(),
+  // Logical database index (0-15); e2e tests use their own so they never touch dev data
+  REDIS_DB: z.coerce.number().int().min(0).default(0),
 
   // Auth JWT Configurations
   JWT_SECRET: z.string().default('relayflow-super-secret-key-12345'),

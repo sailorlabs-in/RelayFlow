@@ -25,6 +25,7 @@ import { corsOrigin } from '../../common/utils/cors.util';
 import { ChatService } from '../../chat/services/chat.service';
 import { UsersService } from '../../users/services/users.service';
 import { GroupsService } from '../../groups/services/groups.service';
+import { ConversationAccessService } from '../services/conversation-access.service';
 
 function isUserMentioned(content: string, user: any): boolean {
   if (!content) {
@@ -81,6 +82,7 @@ export class RealtimeGateway
     private readonly redisService: RedisService,
     private readonly usersService: UsersService,
     private readonly groupsService: GroupsService,
+    private readonly conversationAccess: ConversationAccessService,
     @InjectQueue(QueueNames.NOTIFICATIONS)
     private readonly notificationsQueue: Queue,
     @InjectQueue(QueueNames.REALTIME_TASKS)
@@ -535,21 +537,7 @@ export class RealtimeGateway
         ? (conversationId as any).conversationId
         : conversationId;
 
-    const conversation = await this.chatService.getConversation(targetConvoId);
-    if (!conversation) {
-      throw CustomExceptionFactory.create(ErrorCodes.CONVERSATION_NOT_FOUND);
-    }
-
-    if (conversation.groupId) {
-      const hasAccess = await this.groupsService.canUserAccessChannel(
-        conversation.groupId,
-        targetConvoId,
-        userId,
-      );
-      if (!hasAccess) {
-        throw CustomExceptionFactory.create(ErrorCodes.CHANNEL_ACCESS_DENIED);
-      }
-    }
+    await this.conversationAccess.assertCanAccess(targetConvoId, userId);
 
     const roomName = `conv:${targetConvoId}`;
 
@@ -658,6 +646,8 @@ export class RealtimeGateway
       `📥 Received messages.read for: ${targetConvoId} from user ${userId}`,
     );
 
+    await this.conversationAccess.assertCanAccess(targetConvoId, userId);
+
     await this.chatService.markMessagesAsRead(targetConvoId, userId);
 
     const readerUser = await this.usersService.findById(userId, true);
@@ -707,21 +697,12 @@ export class RealtimeGateway
 
     const mediaItems = media || undefined;
 
-    const conversation = await this.chatService.getConversation(conversationId);
-    if (!conversation) {
-      throw CustomExceptionFactory.create(ErrorCodes.CONVERSATION_NOT_FOUND);
-    }
+    const conversation = await this.conversationAccess.assertCanAccess(
+      conversationId,
+      userId,
+    );
 
     if (conversation.groupId) {
-      const hasAccess = await this.groupsService.canUserAccessChannel(
-        conversation.groupId,
-        conversationId,
-        userId,
-      );
-      if (!hasAccess) {
-        throw CustomExceptionFactory.create(ErrorCodes.CHANNEL_ACCESS_DENIED);
-      }
-
       const canSend = await this.groupsService.hasPermission(
         conversation.groupId,
         userId,
@@ -1299,6 +1280,8 @@ export class RealtimeGateway
         ErrorCodes.MESSAGE_NOT_IN_CONVERSATION,
       );
     }
+
+    await this.conversationAccess.assertCanAccess(conversationId, userId);
 
     const updatedMessage = await this.chatService.toggleMessageReaction(
       messageId,

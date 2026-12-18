@@ -1,0 +1,24 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "emitDeclarationOnly": false,
+    "noEmit": true,
+    "target": "es2021",
+    "esModuleInterop": true,
+    "types": ["node", "jest"],
+    "baseUrl": "../../..",
+    "paths": {
+      "@chat-app/common": ["libs/common/src/index.ts"],
+      "@chat-app/config": ["libs/config/src/index.ts"],
+      "@chat-app/logger": ["libs/logger/src/index.ts"],
+      "@chat-app/shared-constants": ["libs/shared-constants/src/index.ts"],
+      "@chat-app/queues": ["libs/modules/queues/src/index.ts"],
+      "@chat-app/redis": ["libs/modules/redis/src/index.ts"],
+      "@chat-app/database": ["libs/persistence/database/src/index.ts"]
+    }
+  },
+  "include": ["**/*.ts"]
+}

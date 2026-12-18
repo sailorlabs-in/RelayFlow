@@ -697,13 +697,18 @@ export class UsersService {
   }
 
   async resetUserPassword(id: string, passwordHash: string): Promise<User> {
-    const user = await this.findById(id);
-    user.passwordHash = passwordHash;
-    user.resetPasswordToken = undefined;
-    user.resetPasswordExpiresAt = undefined;
-    const saved = await this.userRepository.save(user);
-    await this.updateRedisCache(saved);
-    return saved;
+    // Clear the token in SQL: save() skips undefined columns, which would
+    // leave the reset link usable again until it expires.
+    await this.userRepository.update(
+      { id },
+      {
+        passwordHash,
+        resetPasswordToken: () => 'NULL',
+        resetPasswordExpiresAt: () => 'NULL',
+      },
+    );
+    // Reload from the database, which also refreshes the cached profile.
+    return this.findById(id, true);
   }
 
   async registerLoggedInDevice(
