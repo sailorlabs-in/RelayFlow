@@ -3748,7 +3748,6 @@ div:has(> em-emoji-picker) {
   input.border-none,
   input[class*='bg-transparent'],
   input[class*='border-none'],
-  input#add-friend-search,
   textarea.bg-transparent,
   textarea.border-none,
   textarea[class*='bg-transparent'],
@@ -3767,7 +3766,6 @@ div:has(> em-emoji-picker) {
   input.border-none:focus,
   input[class*='bg-transparent']:focus,
   input[class*='border-none']:focus,
-  input#add-friend-search:focus,
   textarea.bg-transparent:focus,
   textarea.border-none:focus,
   textarea[class*='bg-transparent']:focus,
@@ -3784,8 +3782,7 @@ div:has(> em-emoji-picker) {
   input.bg-transparent:focus,
   input.border-none:focus,
   input[class*='bg-transparent']:focus,
-  input[class*='border-none']:focus,
-  input#add-friend-search:focus {
+  input[class*='border-none']:focus {
     border: none !important;
     background: transparent !important;
     box-shadow: none !important;
@@ -3828,28 +3825,18 @@ div:has(> em-emoji-picker) {
   }
 }
 
-/* Add Friend search input reset — ensures clean single border and no concentric rings across all viewports */
-#add-friend-search,
-#add-friend-search:focus,
-#add-friend-search:focus-visible,
-#add-friend-search:active {
-  border: none !important;
-  outline: none !important;
-  box-shadow: none !important;
-  background: transparent !important;
-  border-radius: 0 !important;
+/* Inputs inside a field that draws its own focus ring (friends fields and
+   liquid-glass search pills): no second outline on the input itself. The
+   pills show keyboard focus on the pill instead. Friend rows draw their own
+   focus ring as well. */
+.friends-field input:focus-visible,
+label.liquid-glass input:focus-visible,
+.friends-row:focus-visible {
+  outline: none;
 }
-
-div:has(> #add-friend-search),
-.add-friend-search-wrapper {
-  outline: none !important;
-}
-
-div:has(> #add-friend-search):focus-within,
-.add-friend-search-wrapper:focus-within {
-  border-color: var(--accent-primary) !important;
-  box-shadow: 0 0 12px var(--accent-ring) !important;
-  outline: none !important;
+label.liquid-glass:has(input:focus-visible) {
+  outline: 2px solid var(--accent-ring);
+  outline-offset: 0;
 }
 
 /* Message edit textarea reset — suppresses browser :focus-visible cyan outline ring */
