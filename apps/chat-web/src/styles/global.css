@@ -3851,3 +3851,87 @@ div:has(> #add-friend-search):focus-within,
   background: transparent !important;
   -webkit-tap-highlight-color: transparent !important;
 }
+
+/* ============================================================
+   Auth ambient (features/auth/components/AuthGate.tsx)
+   Soft accent glows that drift behind the sign-in card. Each glow is its
+   own layer moved by transform and opacity only, over 26-38s, so the
+   compositor does the work. The card drops its backdrop blur here (both
+   halves are near-opaque anyway), so nothing re-blurs per frame.
+   ============================================================ */
+.auth-ambient {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.auth-ambient-glow {
+  position: absolute;
+  width: 72vmax;
+  height: 72vmax;
+  border-radius: 50%;
+  will-change: transform, opacity;
+  animation: auth-drift-a 26s ease-in-out infinite alternate;
+}
+.auth-ambient-glow--a {
+  top: -32vmax;
+  left: -26vmax;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--accent-primary) 36%, transparent),
+    transparent
+  );
+}
+.auth-ambient-glow--b {
+  right: -28vmax;
+  bottom: -34vmax;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--accent-secondary) 30%, transparent),
+    transparent
+  );
+  animation-name: auth-drift-b;
+  animation-duration: 32s;
+}
+.auth-ambient-glow--c {
+  top: 28%;
+  left: 52%;
+  width: 46vmax;
+  height: 46vmax;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--accent-primary) 14%, transparent),
+    transparent
+  );
+  animation-name: auth-drift-c;
+  animation-duration: 38s;
+}
+@keyframes auth-drift-a {
+  to {
+    transform: translate3d(9vmax, 7vmax, 0) scale(1.08);
+  }
+}
+@keyframes auth-drift-b {
+  to {
+    transform: translate3d(-8vmax, -6vmax, 0) scale(1.1);
+  }
+}
+@keyframes auth-drift-c {
+  from {
+    opacity: 0.55;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(-14vmax, 9vmax, 0) scale(0.9);
+  }
+}
+.auth-card.glass-panel {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-ambient-glow {
+    animation: none;
+  }
+}
