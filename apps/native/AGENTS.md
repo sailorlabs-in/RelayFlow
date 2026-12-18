@@ -19,14 +19,18 @@ apps/native/
     src/lib.rs               run_app: prefs, client, tokio runtime, binds features
     src/prefs.rs             prefs.json (theme mode/schema, time format, device id)
     src/toast.rs             showToast equivalent (success/info/warning/error)
+    src/loaders.rs           RelayLoader streak geometry (the dash Slint paths lack)
     src/auth/mod.rs          authSlice thunks + reducers -> AuthState global
     src/chat/message_format.rs  role colour, emoji-only sizing, hot reactions
     ui/app.slint             shell: fonts, theme mode sync, AuthGate, Toaster
     ui/theme.slint           GENERATED from chat-web global.css (do not edit)
     ui/assets/icons/*.svg    GENERATED from chat-web components/Icons.tsx (do not edit)
     ui/assets/fonts/         Outfit (OFL), same font as the web
-    ui/components/           icon, theme_switcher, toaster, primitives (old, to be replaced)
-    ui/auth/                 auth_gate, six forms, auth_fields, auth_state (globals)
+    ui/components/           icon, theme_switcher, toaster, glass_panel (glass-panel utility),
+                             loaders (RelayLoader, PageLoader, SkeletonRows/Messages),
+                             primitives (old, to be replaced)
+    ui/auth/                 auth_gate, auth_ambient (drifting glows), six forms,
+                             auth_fields, auth_state (globals)
     ui/chat/message_row.slint
 tools/native/
   run-cargo.js               runs cargo from ~/.cargo/bin (used by nx targets)
@@ -59,6 +63,10 @@ Commands (repo root): `npm run app` (run), `npm run app:lint` (clippy `-D warnin
 - A drop shadow needs a `background` on the same element; children don't cast it.
 - `ui/assets/logo.png` is a real PNG converted from the web's `logo.png`, which is actually a JPEG. Slint does not sniff formats.
 - `Palette.color-scheme` (std-widgets) gives the OS scheme for `Theme.mode == "system"`.
+- **No dash arrays on `Path`.** A dashed or traced stroke is built in Rust as its own path (`src/loaders.rs` flattens the bubble and returns the visible slice). `Path.commands` can be bound to a pure callback.
+- **Looping keyframes** (loaders, skeleton sweep): compute them from `animation-tick()` (`mod(animation-tick() / 1ms, period) / period`). It redraws every frame while visible, so keep it to loaders and small areas. Long alternating drifts (the auth ambient) use an eased `t` that a `Timer` flips every period instead.
+- **Radial gradient radius.** `@radial-gradient(circle, ...)` reaches 100% at the farthest corner (w/sqrt 2 for a square). CSS `closest-side` 100% is the 70.71% stop.
+- **Glass.** `GlassPanel` (`components/glass_panel.slint`) is the `glass-panel` utility: tint, 155deg sheen, border, shadow and the 1px inset edge light. It is 28px round below 768px, like the web's mobile override.
 - Cookies: only persistent cookies are saved (`cookies.json`), so "keep me signed in" off ends the session when the app closes, like the browser.
 - react-toastify v11 defaults: `closeOnClick` false, pause on hover and on focus loss, new toasts appended at the bottom.
 
@@ -70,7 +78,9 @@ Commands (repo root): `npm run app` (run), `npm run app:lint` (clippy `-D warnin
 | Icons                                                                   | done (generated)   | `node tools/native/gen-icons.mjs` after Icons.tsx changes                                 |
 | Toasts (AppToast.tsx)                                                   | done               | pause on window focus loss not wired (`Toasts.window-active`)                             |
 | Auth: AuthGate + Login, SignUp, VerifyEmail, 2FA, Forgot, Reset         | done               | bold email in subtitles missing; reset token via `--reset-token` or a link with `?token=` |
-| Session restore at startup                                              | done (`get_me`)    | web also hydrates `chat_user` offline; native shows nothing until the check finishes      |
+| Auth ambient (drifting glows) and the glass-panel recipe                | done               | reduced motion is not wired (the web stops the drift under `prefers-reduced-motion`)      |
+| Loaders (RelayLoader, PageLoader, SkeletonRows, SkeletonMessages)       | done               | PageLoader shows during the saved-session check; skeletons wait for the lists             |
+| Session restore at startup                                              | done (`get_me`)    | web also hydrates `chat_user` offline; native shows PageLoader until the check finishes   |
 | Message row (MessageBubbleRow + hover actions, reactions, context menu) | UI done, not wired | needs the chat store; reaction picker and profile popover not built                       |
 | Everything else                                                         | not started        | see the roadmap                                                                           |
 
