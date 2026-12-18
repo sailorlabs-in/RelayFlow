@@ -3935,3 +3935,104 @@ div:has(> #add-friend-search):focus-within,
     animation: none;
   }
 }
+
+/* ============================================================
+   Friends (features/friends): liquid glass
+   The desktop panel is real glass (the liquid-glass utility: one backdrop
+   blur). Cards, rows and controls inside reuse its sheen and edge light
+   without a second blur, which would repaint a lot and add nothing visible.
+   Mobile uses liquid-glass groups directly, like the Chats tab.
+   ============================================================ */
+.friends-card {
+  background:
+    linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.1) 0%,
+      rgba(255, 255, 255, 0.02) 45%,
+      rgba(255, 255, 255, 0.06) 100%
+    ),
+    color-mix(in srgb, var(--glass-bg) 55%, transparent);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.friends-card-link {
+  transition:
+    border-color 0.15s ease,
+    transform 0.1s ease;
+}
+.friends-card-link:active {
+  transform: scale(0.99);
+}
+.friends-segment,
+.friends-field,
+.friends-icon-btn,
+.friends-ghost-btn,
+.friends-chip {
+  background: color-mix(in srgb, var(--bg-input) 55%, transparent);
+  border: 1px solid var(--glass-border);
+}
+.friends-segment,
+.friends-field {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.friends-segment-active {
+  background:
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.16),
+      rgba(255, 255, 255, 0.05)
+    ),
+    color-mix(in srgb, var(--glass-bg) 80%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 8px rgba(0, 0, 0, 0.18);
+}
+.friends-field {
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.friends-field:focus-within {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+.friends-ghost-btn {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.friends-row {
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.friends-row-selected {
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--accent-primary) 16%, transparent),
+    color-mix(in srgb, var(--accent-primary) 6%, transparent)
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 30%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+@media (hover: hover) {
+  .friends-row:not(.friends-row-static):not(.friends-row-selected):hover,
+  .friends-icon-btn:hover,
+  .friends-ghost-btn:hover {
+    background: color-mix(in srgb, var(--bg-input) 85%, transparent);
+  }
+  .friends-card-link:hover {
+    border-color: color-mix(
+      in srgb,
+      var(--accent-primary) 40%,
+      var(--glass-border)
+    );
+  }
+}
+.friends-tabs-scroll {
+  scrollbar-width: none;
+}
+.friends-tabs-scroll::-webkit-scrollbar {
+  display: none;
+}

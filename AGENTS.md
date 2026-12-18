@@ -147,7 +147,7 @@ src/
     dashboard/         ChatDashboard (desktop shell), UpdateNoteModal
     chat/              ChatArea, ChatSidebar, message rows, reactions, input
     groups/            GroupRail, channels, sections, roles, members, invites
-    friends/           FriendsDashboard
+    friends/           FriendsDashboard (desktop and mobile layouts), FriendsParts, AddFriendView, FriendSidePanel; data and actions in hooks/useFriendsDirectory
     voice/             VoiceDashboard, CallOverlay, participant cards
     mobile/            MobileDashboard, nav bar, tab bar, action sheet, mobile tabs, useMobileBackHandler
     admin/             admin page tabs and modals
