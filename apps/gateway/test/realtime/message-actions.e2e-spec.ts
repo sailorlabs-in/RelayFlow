@@ -470,31 +470,25 @@ describe('Realtime message actions (e2e)', () => {
       expect((await messageRow(t, message.id))?.reactions ?? null).toBeNull();
     });
 
-    // KNOWN BUG: handleToggleReaction (realtime.gateway.ts:1280) never checks
-    // that the caller belongs to the conversation, so anyone who learns a
-    // message id can react to (and broadcast updates of) a private DM.
-    it.failing(
-      'refuses reactions from users outside the conversation',
-      async () => {
-        const { a, dm, bSocket } = await dmPair();
-        const outsider = await createUser(t);
-        const outsiderSocket = await connectReady(t, outsider);
-        const message = await insertMessage(t, {
-          conversationId: dm.id,
-          senderId: a.id,
-        });
+    it('refuses reactions from users outside the conversation', async () => {
+      const { a, dm, bSocket } = await dmPair();
+      const outsider = await createUser(t);
+      const outsiderSocket = await connectReady(t, outsider);
+      const message = await insertMessage(t, {
+        conversationId: dm.id,
+        senderId: a.id,
+      });
 
-        const noBroadcast = expectNoEvent(bSocket, 'message.updated');
-        outsiderSocket.emit('toggle.reaction', {
-          messageId: message.id,
-          conversationId: dm.id,
-          emoji: '👀',
-        });
+      const noBroadcast = expectNoEvent(bSocket, 'message.updated');
+      outsiderSocket.emit('toggle.reaction', {
+        messageId: message.id,
+        conversationId: dm.id,
+        emoji: '👀',
+      });
 
-        await noBroadcast;
-        expect((await messageRow(t, message.id))?.reactions ?? null).toBeNull();
-      },
-    );
+      await noBroadcast;
+      expect((await messageRow(t, message.id))?.reactions ?? null).toBeNull();
+    });
   });
 
   describe('ChatService guards', () => {

@@ -156,6 +156,20 @@ describe('Realtime conversation rooms (e2e)', () => {
       expect(await roomMembers(conversationId)).toEqual([]);
     });
 
+    it('rejects a DM the user is not part of', async () => {
+      const a = await createUser(t);
+      const b = await createUser(t);
+      const outsider = await createUser(t);
+      const dm = await createDm(t, a, b);
+      const socket = await connectReady(t, outsider);
+
+      const error = waitForException(socket, 'join.conversation');
+      socket.emit('join.conversation', { conversationId: dm.id });
+
+      await error;
+      expect(await roomMembers(dm.id)).not.toContain(outsider.id);
+    });
+
     it('rejects a channel the user cannot read', async () => {
       const owner = await createUser(t);
       const member = await createUser(t);
@@ -342,6 +356,28 @@ describe('Realtime conversation rooms (e2e)', () => {
       bSocket.emit('messages.read', { conversationId: dm.id });
 
       expect((await read).readByName).toBe(`@${b.email.split('@')[0]}`);
+    });
+
+    it('refuses read marks from users outside the conversation', async () => {
+      const { a, dm, aSocket } = await dmWithAInRoom();
+      const outsider = await createUser(t);
+      const outsiderSocket = await connectReady(t, outsider);
+      const message = await insertMessage(t, {
+        conversationId: dm.id,
+        senderId: a.id,
+      });
+
+      const error = waitForException(outsiderSocket, 'messages.read');
+      const nothing = expectNoEvent(
+        aSocket,
+        'messages.read',
+        (p) => p.readBy === outsider.id,
+      );
+      outsiderSocket.emit('messages.read', { conversationId: dm.id });
+
+      await error;
+      await nothing;
+      expect(await receiptsOf(t, message.id)).toEqual([]);
     });
 
     it('ignores an event without a conversation', async () => {

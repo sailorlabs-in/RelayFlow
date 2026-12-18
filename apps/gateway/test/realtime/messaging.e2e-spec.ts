@@ -11,7 +11,7 @@ import {
   type ClientSocket,
 } from '../utils/socket';
 import { createTestApp, type TestApp } from '../utils/test-app';
-import { createUser, updateUserRow } from '../utils/users';
+import { befriend, createUser, updateUserRow } from '../utils/users';
 
 import {
   closeSockets,
@@ -199,6 +199,21 @@ describe('Realtime messaging (e2e)', () => {
       const b = await createUser(t);
       const outsider = await createUser(t);
       const dm = await createDm(t, a, b);
+      const socket = await connectReady(t, outsider);
+
+      const error = waitForException(socket, 'send.message');
+      socket.emit('send.message', { conversationId: dm.id, content: 'spam' });
+
+      await error;
+      expect(await messageCount(dm.id)).toBe(0);
+    });
+
+    it("does not let a friend of one participant post into the other's DM", async () => {
+      const a = await createUser(t);
+      const b = await createUser(t);
+      const outsider = await createUser(t);
+      const dm = await createDm(t, a, b);
+      await befriend(t, outsider, a);
       const socket = await connectReady(t, outsider);
 
       const error = waitForException(socket, 'send.message');

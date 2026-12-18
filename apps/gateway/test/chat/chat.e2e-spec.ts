@@ -355,32 +355,69 @@ describe('Chat REST API (e2e)', () => {
       expect(data(res)).toEqual([]);
     });
 
-    // KNOWN BUG: ChatController.getMessages (chat.controller.ts:99) never
-    // checks that the caller belongs to the conversation, so any signed-in
-    // user can read any DM or channel history by id.
-    it.failing(
-      "refuses to show a conversation's history to outsiders",
-      async () => {
-        const a = await createUser(t);
-        const b = await createUser(t);
-        const outsider = await createUser(t);
-        const dm = await createDm(t, a, b);
-        await insertMessage(t, {
-          conversationId: dm.id,
-          senderId: a.id,
-          content: 'private',
-        });
+    it("refuses to show a conversation's history to outsiders", async () => {
+      const a = await createUser(t);
+      const b = await createUser(t);
+      const outsider = await createUser(t);
+      const dm = await createDm(t, a, b);
+      await insertMessage(t, {
+        conversationId: dm.id,
+        senderId: a.id,
+        content: 'private',
+      });
 
-        const res = await api(
-          t,
-          'get',
-          `/chat/conversations/${dm.id}/messages`,
-          outsider,
-        );
+      const res = await api(
+        t,
+        'get',
+        `/chat/conversations/${dm.id}/messages`,
+        outsider,
+      );
 
-        expect([403, 404]).toContain(res.status);
-      },
-    );
+      expect(res.status).toBe(403);
+      expect(res.body.errorCode).toBe(ErrorCodes.CONVERSATION_ACCESS_DENIED);
+    });
+
+    it('answers 404 for an unknown conversation', async () => {
+      const a = await createUser(t);
+
+      const res = await api(
+        t,
+        'get',
+        `/chat/conversations/${randomUUID()}/messages`,
+        a,
+      );
+
+      expect(res.status).toBe(404);
+      expect(res.body.errorCode).toBe(ErrorCodes.CONVERSATION_NOT_FOUND);
+    });
+
+    it('applies channel permissions to group history', async () => {
+      const owner = await createUser(t);
+      const member = await createUser(t);
+      const hidden = await createUser(t);
+      const { channel } = await createGroupWithChannel(
+        t,
+        owner,
+        [member, hidden],
+        { hiddenFromUserIds: [hidden.id] },
+      );
+
+      await api(
+        t,
+        'get',
+        `/chat/conversations/${channel.id}/messages`,
+        member,
+      ).expect(200);
+      const res = await api(
+        t,
+        'get',
+        `/chat/conversations/${channel.id}/messages`,
+        hidden,
+      );
+
+      expect(res.status).toBe(403);
+      expect(res.body.errorCode).toBe(ErrorCodes.CHANNEL_ACCESS_DENIED);
+    });
   });
 
   describe('DELETE /chat/conversations/:id', () => {
@@ -521,10 +558,7 @@ describe('Chat REST API (e2e)', () => {
       ).toBeNull();
     });
 
-    // KNOWN BUG: ChatController.deleteConversation (chat.controller.ts:119)
-    // does not check membership, so any signed-in user can wipe any DM or
-    // channel (messages, memberships and media) by id.
-    it.failing('refuses to let outsiders delete a conversation', async () => {
+    it('refuses to let outsiders delete a conversation', async () => {
       const a = await createUser(t);
       const b = await createUser(t);
       const outsider = await createUser(t);
@@ -537,12 +571,38 @@ describe('Chat REST API (e2e)', () => {
         outsider,
       );
 
-      expect([403, 404]).toContain(res.status);
+      expect(res.status).toBe(403);
+      expect(res.body.errorCode).toBe(ErrorCodes.CONVERSATION_ACCESS_DENIED);
       expect(
         await t.dataSource
           .getRepository(Conversation)
           .findOne({ where: { id: dm.id } }),
       ).not.toBeNull();
+    });
+
+    it('leaves deleting a group channel to members who manage channels', async () => {
+      const owner = await createUser(t);
+      const member = await createUser(t);
+      const { channel } = await createGroupWithChannel(t, owner, [member]);
+      const channels = t.dataSource.getRepository(Conversation);
+
+      const res = await api(
+        t,
+        'delete',
+        `/chat/conversations/${channel.id}`,
+        member,
+      );
+
+      expect(res.status).toBe(403);
+      expect(res.body.errorCode).toBe(ErrorCodes.FORBIDDEN);
+      expect(
+        await channels.findOne({ where: { id: channel.id } }),
+      ).not.toBeNull();
+
+      await api(t, 'delete', `/chat/conversations/${channel.id}`, owner).expect(
+        200,
+      );
+      expect(await channels.findOne({ where: { id: channel.id } })).toBeNull();
     });
   });
 });
