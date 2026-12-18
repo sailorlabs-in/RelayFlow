@@ -163,16 +163,7 @@ class SocketManager {
         groups: { groups: any[] };
       };
 
-      // Mark as read immediately if the receiver has this conversation active
-      if (
-        state.chat?.activeConversationId === message.conversationId &&
-        state.auth?.user?.id !== message.senderId
-      ) {
-        PrintLog(
-          `📖 Active viewer marking received message as read: ${message.id}`,
-        );
-        this.markMessagesAsRead(message.conversationId);
-      }
+      // Read receipts for the open conversation: useMarkConversationRead.
 
       if (state.chat && state.chat.conversations && state.auth.user) {
         // Bypass if this is a group channel message

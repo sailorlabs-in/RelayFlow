@@ -21,6 +21,7 @@ import { FriendsDashboard } from '@/features/friends/components/FriendsDashboard
 import { IconChat } from '@/components/Icons';
 import { useStableHandlers } from '@/features/chat/hooks/useStableHandlers';
 import { useMessageFeedMotion } from '@/features/chat/hooks/useMessageFeedMotion';
+import { useMarkConversationRead } from '@/features/chat/hooks/useMarkConversationRead';
 import { showToast } from '@/utils/toast';
 import type { Message, MessageMediaItem } from '@/store/slices/chatSlice';
 
@@ -652,6 +653,10 @@ export function ChatArea({
     activeConversationId && activeConversationId !== 'friends'
       ? messages[activeConversationId] || []
       : [];
+
+  useMarkConversationRead(
+    activeConversationId === 'friends' ? null : activeConversationId,
+  );
 
   useMessageFeedMotion(
     feedContainerRef,
