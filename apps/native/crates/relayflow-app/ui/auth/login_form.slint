@@ -1,0 +1,88 @@
+// Mirrors apps/chat-web/src/features/auth/components/LoginForm.tsx
+import { Theme } from "../theme.slint";
+import { AuthState } from "auth_state.slint";
+import { AuthHeader, ErrorBanner, AuthField, AuthInput, AuthCheckbox, SubmitButton, TextLink } from "auth_fields.slint";
+
+export component LoginForm inherits VerticalLayout {
+    in property <string> prefilled-email;
+    callback switch-to-sign-up();
+    callback switch-to-forgot-password();
+
+    in-out property <string> email: prefilled-email;
+    property <string> password;
+    property <bool> keep-me-signed-in: false;
+
+    function submit() {
+        if email == "" { email-input.focus-input(); return; }
+        if password == "" { password-input.focus-input(); return; }
+        AuthState.login(email, password, keep-me-signed-in);
+    }
+
+    AuthHeader {
+        title: "Welcome back";
+        subtitle: "Enter your credentials to open your workspace.";
+    }
+
+    if AuthState.error != "" : ErrorBanner { message: AuthState.error; }
+
+    VerticalLayout {
+        spacing: 16px;
+
+        AuthField {
+            label: "Email or Username";
+            email-input := AuthInput {
+                text <=> root.email;
+                placeholder: "Enter your email or username";
+                accepted => { password-input.focus-input(); }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 6px;
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "PASSWORD";
+                    font-size: 11.5px;
+                    font-weight: 600;
+                    letter-spacing: 0.29px;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                }
+                TextLink {
+                    label: "Forgot Password?";
+                    font-size: 11.5px;
+                    underline-on-hover: true;
+                    clicked => { root.switch-to-forgot-password(); }
+                }
+            }
+            password-input := AuthInput {
+                text <=> root.password;
+                placeholder: "••••••••";
+                password: true;
+                reveal-toggle: true;
+                accepted => { root.submit(); }
+            }
+        }
+
+        AuthCheckbox {
+            label: "Keep me signed in";
+            checked <=> root.keep-me-signed-in;
+        }
+
+        SubmitButton {
+            label: AuthState.status == "loading" ? "Processing…" : "Sign In";
+            enabled: AuthState.status != "loading";
+            clicked => { root.submit(); }
+        }
+    }
+
+    // text-center mt-6 text-[14px] text-(--text-secondary)
+    HorizontalLayout {
+        padding-top: 24px;
+        alignment: center;
+        spacing: 6px;
+        Text { text: "Don't have an account?"; font-size: 14px; color: Theme.text-secondary; }
+        TextLink { label: "Create account"; clicked => { root.switch-to-sign-up(); } }
+    }
+}

@@ -1,0 +1,339 @@
+// Building blocks shared by the auth forms in
+// apps/chat-web/src/features/auth/components/*Form.tsx. Each one mirrors a
+// Tailwind class list those forms repeat inline; the class list is quoted on
+// each component.
+import { Theme } from "../theme.slint";
+import { Icon } from "../components/icon.slint";
+
+// animate-fade-in: fadeIn 0.22s ease-out (opacity 0 -> 1, translateY 8px -> 0).
+export component FadeIn inherits Rectangle {
+    property <bool> shown: false;
+    init => { shown = true; }
+    @children
+    opacity: shown ? 1 : 0;
+    animate opacity { duration: 220ms; easing: ease-out; }
+}
+
+// <div className="mb-8"><h2 .../><p .../></div>
+export component AuthHeader inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    // Bold part of the subtitle (<strong>{email}</strong>) and the text after it.
+    in property <string> subtitle-strong;
+    in property <string> subtitle-after;
+
+    padding-bottom: 32px;
+    spacing: 8px;
+
+    // text-[28px] font-bold tracking-tight text-(--text-primary)
+    Text {
+        text: root.title;
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: -0.7px;
+        color: Theme.text-primary;
+        wrap: word-wrap;
+    }
+    // text-[14px] text-(--text-secondary)
+    Text {
+        text: root.subtitle-strong == "" ? root.subtitle
+            : root.subtitle + root.subtitle-strong + root.subtitle-after;
+        font-size: 14px;
+        color: Theme.text-secondary;
+        wrap: word-wrap;
+    }
+}
+
+// flex items-center gap-2 rounded-xl px-4 py-3 mb-5 text-[13.5px] animate-fade-in
+// bg-(--danger-bg) border border-(--danger-border) text-(--danger)
+export component ErrorBanner inherits Rectangle {
+    in property <string> message;
+    // Bumped on every new error so the shake replays even for the same text.
+    property <bool> shown: false;
+
+    height: row.preferred-height + 20px;
+    init => { shown = true; }
+
+    box := Rectangle {
+        y: root.shown ? 0px : 8px;
+        height: parent.height - 20px;
+        border-radius: 12px;
+        background: Theme.danger-bg;
+        border-width: 1px;
+        border-color: Theme.danger-border;
+        opacity: root.shown ? 1 : 0;
+        animate opacity, y { duration: 220ms; easing: ease-out; }
+
+        row := HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 12px;
+            padding-bottom: 12px;
+            spacing: 8px;
+            Icon {
+                source: @image-url("../assets/icons/alert-circle.svg");
+                width: 15px;
+                height: 15px;
+                y: (parent.height - self.height) / 2;
+                tint: Theme.danger;
+            }
+            Text {
+                text: root.message;
+                font-size: 13.5px;
+                color: Theme.danger;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+        }
+    }
+}
+
+// rounded-xl px-4 py-3 bg-[rgba(16,185,129,0.08)] border border-[rgba(16,185,129,0.2)]
+// text-emerald-600 text-[13.5px] leading-relaxed animate-fade-in
+export component SuccessBanner inherits FadeIn {
+    in property <string> message;
+    height: msg.preferred-height + 24px;
+    border-radius: 12px;
+    background: #10b98114;
+    border-width: 1px;
+    border-color: #10b98133;
+    msg := Text {
+        x: 16px;
+        width: parent.width - 32px;
+        text: root.message;
+        font-size: 13.5px;
+        color: #059669;
+        wrap: word-wrap;
+        vertical-alignment: center;
+    }
+}
+
+// text-[11.5px] font-semibold uppercase tracking-wide text-(--text-secondary)
+export component FieldLabel inherits Text {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.29px;
+    color: Theme.text-secondary;
+}
+
+// input-base rounded-[10px] px-4 py-3 text-[14.5px] focus:outline-none
+// focus:border-(--accent-primary) focus:ring-[3px] focus:ring-(--accent-ring)
+// Password fields add the eye toggle (absolute right-3, text-(--text-muted)).
+// OTP fields: text-[18px] tracking-[4px] text-center font-bold, maxLength 6, digits only.
+export component AuthInput inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <bool> password: false;
+    in property <bool> reveal-toggle: false;
+    in property <bool> otp: false;
+    property <bool> revealed: false;
+    callback accepted();
+    callback edited(string);
+
+    height: otp ? 54px : 49px;
+
+    // focus:ring-[3px] - an outline 3px outside the border box.
+    Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: 13px;
+        border-width: 3px;
+        border-color: Theme.accent-ring;
+        opacity: input.has-focus ? 1 : 0;
+        animate opacity { duration: 200ms; easing: ease; }
+    }
+
+    Rectangle {
+        border-radius: 10px;
+        border-width: 1.5px;
+        border-color: input.has-focus ? Theme.accent-primary : Theme.glass-border;
+        background: Theme.bg-input;
+        animate border-color { duration: 200ms; easing: ease; }
+    }
+
+    // ::placeholder (Tailwind preflight: currentColor at 50%).
+    if root.text == "" : Text {
+        x: input.x;
+        width: input.width;
+        height: parent.height;
+        text: root.placeholder;
+        font-size: input.font-size;
+        font-weight: input.font-weight;
+        letter-spacing: input.letter-spacing;
+        horizontal-alignment: input.horizontal-alignment;
+        vertical-alignment: center;
+        color: Theme.text-primary.with-alpha(0.5);
+        overflow: elide;
+    }
+
+    input := TextInput {
+        x: 16px;
+        width: parent.width - 32px - (root.reveal-toggle ? 24px : 0px);
+        height: parent.height;
+        text <=> root.text;
+        single-line: true;
+        vertical-alignment: center;
+        horizontal-alignment: root.otp ? center : left;
+        font-size: root.otp ? 18px : 14.5px;
+        font-weight: root.otp ? 700 : 400;
+        letter-spacing: root.otp ? 4px : 0px;
+        color: Theme.text-primary;
+        selection-background-color: Theme.accent-primary.with-alpha(0.35);
+        selection-foreground-color: Theme.text-primary;
+        input-type: root.password && !root.revealed ? InputType.password : InputType.text;
+        accepted => { root.accepted(); }
+        edited => { root.edited(self.text); }
+    }
+
+    if root.reveal-toggle : Rectangle {
+        x: parent.width - 12px - 18px;
+        width: 18px;
+        height: 18px;
+        Icon {
+            width: 18px;
+            height: 18px;
+            source: root.revealed ? @image-url("../assets/icons/eye-off.svg") : @image-url("../assets/icons/eye.svg");
+            tint: Theme.text-muted;
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.revealed = !root.revealed; }
+        }
+    }
+
+    public function focus-input() { input.focus(); }
+}
+
+// Label + input column: flex flex-col gap-1.5
+export component AuthField inherits VerticalLayout {
+    in property <string> label;
+    spacing: 6px;
+    FieldLabel { text: root.label.to-uppercase(); }
+    @children
+}
+
+// A native <input type="checkbox" className="w-4 h-4 ..."> with its label
+// (text-[13px] text-(--text-secondary) ml-1). Chat-web leaves the checkbox
+// unstyled, so this draws Chromium's default checkbox.
+export component AuthCheckbox inherits HorizontalLayout {
+    in-out property <bool> checked;
+    in property <string> label;
+    spacing: 12px;
+
+    Rectangle {
+        width: 16px;
+        height: 16px;
+        y: (parent.height - self.height) / 2;
+        border-radius: 3px;
+        background: root.checked ? (touch.has-hover ? #005cc8 : #0075ff) : #ffffff;
+        border-width: root.checked ? 0px : 1px;
+        border-color: touch.has-hover ? #4f4f4f : #767676;
+        if root.checked : Path {
+            width: 12px;
+            height: 12px;
+            viewbox-width: 12;
+            viewbox-height: 12;
+            stroke: white;
+            stroke-width: 2px;
+            commands: "M 2.5 6.2 L 5 8.6 L 9.6 3.4";
+        }
+    }
+    Text {
+        text: root.label;
+        font-size: 13px;
+        color: Theme.text-secondary;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.checked = !root.checked; }
+    }
+}
+
+// mt-2 rounded-[10px] py-3.5 text-[15px] font-semibold text-white btn-send
+// hover:-translate-y-0.5 hover:shadow-(--btn-shadow) active-press
+// disabled:opacity-50 disabled:cursor-not-allowed
+export component SubmitButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 50px + 8px; // py-3.5 + 15px * 1.5 line height, plus mt-2
+
+    btn := Rectangle {
+        y: 8px + (touch.has-hover && root.enabled ? -2px : 0px);
+        height: 50px;
+        border-radius: 10px;
+        background: @linear-gradient(135deg, Theme.accent-primary 0%, Theme.accent-secondary 100%);
+        drop-shadow-blur: Theme.btn-shadow-blur;
+        drop-shadow-offset-y: Theme.btn-shadow-y;
+        drop-shadow-color: Theme.btn-shadow-color;
+        opacity: root.enabled ? 1 : 0.5;
+        // active-press: scale(0.96) over 0.12s.
+        transform-scale: touch.pressed && root.enabled ? 0.96 : 1;
+        animate y { duration: 200ms; easing: ease; }
+        animate transform-scale { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
+
+        Text {
+            text: root.label;
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        y: btn.y;
+        height: btn.height;
+        mouse-cursor: root.enabled ? pointer : not-allowed;
+        clicked => {
+            if root.enabled { root.clicked(); }
+        }
+    }
+}
+
+// Borderless text button: font-semibold cursor-pointer transition-colors
+// duration-200 bg-transparent border-none active-press, plus the colour and
+// hover classes each form passes in.
+export component TextLink inherits Rectangle {
+    in property <string> label;
+    in property <color> link-color: Theme.accent-primary;
+    in property <color> hover-color: link-color;
+    in property <bool> underline-on-hover: false;
+    in property <length> font-size: 14px;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    width: txt.preferred-width;
+    height: txt.preferred-height;
+    opacity: enabled ? 1 : 0.5;
+    transform-scale: touch.pressed && enabled ? 0.96 : 1;
+    animate transform-scale { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
+
+    txt := Text {
+        text: root.label;
+        font-size: root.font-size;
+        font-weight: 600;
+        color: touch.has-hover && root.enabled ? root.hover-color : root.link-color;
+        animate color { duration: 200ms; }
+    }
+    if root.underline-on-hover && touch.has-hover : Rectangle {
+        y: txt.height - 2px;
+        height: 1px;
+        width: txt.width;
+        background: txt.color;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? pointer : not-allowed;
+        clicked => {
+            if root.enabled { root.clicked(); }
+        }
+    }
+}

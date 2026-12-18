@@ -1,0 +1,74 @@
+// Mirrors apps/chat-web/src/features/auth/components/VerifyEmailForm.tsx
+import { Theme } from "../theme.slint";
+import { AuthState } from "auth_state.slint";
+import { AuthHeader, ErrorBanner, AuthField, AuthInput, SubmitButton, TextLink } from "auth_fields.slint";
+
+export component VerifyEmailForm inherits VerticalLayout {
+    callback cancel();
+
+    property <string> otp;
+    property <string> local-error;
+    property <string> error: local-error != "" ? local-error
+        : AuthState.resend-error != "" ? AuthState.resend-error : AuthState.error;
+
+    function submit() {
+        if otp == "" { otp-input.focus-input(); return; }
+        local-error = "";
+        if otp.character-count != 6 {
+            local-error = "Please enter a valid 6-digit code.";
+            return;
+        }
+        AuthState.verify-email(otp);
+    }
+
+    AuthHeader {
+        title: "Verify email";
+        subtitle: "We sent a 6-digit OTP to ";
+        subtitle-strong: AuthState.verification-email;
+        subtitle-after: ". Enter it below within 24 hours or the account will be deleted.";
+    }
+
+    if root.error != "" : ErrorBanner { message: root.error; }
+
+    VerticalLayout {
+        spacing: 16px;
+        AuthField {
+            label: "Verification OTP";
+            otp-input := AuthInput {
+                text <=> root.otp;
+                otp: true;
+                placeholder: "123456";
+                edited(value) => {
+                    self.text = AuthState.digits-only(value);
+                }
+                accepted => { root.submit(); }
+            }
+        }
+        SubmitButton {
+            label: AuthState.status == "loading" ? "Verifying…" : "Verify Account";
+            enabled: AuthState.status != "loading";
+            clicked => { root.submit(); }
+        }
+    }
+
+    // flex justify-between items-center mt-6 text-[14px]
+    HorizontalLayout {
+        padding-top: 24px;
+        alignment: space-between;
+        TextLink {
+            label: "Back to Login";
+            link-color: Theme.text-muted;
+            hover-color: Theme.text-primary;
+            clicked => { root.cancel(); }
+        }
+        TextLink {
+            label: AuthState.resend-status == "sending" ? "Sending..."
+                : AuthState.resend-status == "sent" ? "Sent!" : "Resend Code";
+            enabled: AuthState.resend-status == "idle";
+            clicked => {
+                root.local-error = "";
+                AuthState.resend-verification();
+            }
+        }
+    }
+}

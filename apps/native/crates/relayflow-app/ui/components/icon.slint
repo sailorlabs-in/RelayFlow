@@ -1,0 +1,12 @@
+// Mirrors apps/chat-web/src/components/Icons.tsx. The SVGs in assets/icons
+// are generated from that file by tools/native/gen-icons.mjs; `tint` plays
+// the role of CSS `currentColor`.
+import { Theme } from "../theme.slint";
+
+export component Icon inherits Image {
+    in property <color> tint: Theme.text-primary;
+    width: 16px;
+    height: 16px;
+    colorize: tint;
+    image-fit: contain;
+}

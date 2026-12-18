@@ -1,0 +1,399 @@
+// Mirrors apps/chat-web/src/features/auth/components/AuthGate.tsx and its
+// motion hook features/auth/hooks/useAuthGateMotion.ts:
+// - the card settles in (y 16 -> 0, opacity, 0.45s power3.out) and the brand
+//   column reads in top to bottom (.auth-reveal: y 10 -> 0, 0.4s, 0.05s
+//   stagger, starting at 0.12s);
+// - each new form fades up as one block (y 8 -> 0, 0.28s power2.out; the
+//   first one waits 0.18s for the card);
+// - a new auth error nudges the form sideways (x: 0 -8 6 -4 2 0 over 0.36s).
+// GSAP eases: power2.out = cubic-bezier(0.215, 0.61, 0.355, 1),
+//             power3.out = cubic-bezier(0.165, 0.84, 0.44, 1).
+import { Theme } from "../theme.slint";
+import { Icon } from "../components/icon.slint";
+import { ThemeSwitcher } from "../components/theme_switcher.slint";
+import { AuthState, Prefs } from "auth_state.slint";
+import { LoginForm } from "login_form.slint";
+import { SignUpForm } from "sign_up_form.slint";
+import { VerifyEmailForm } from "verify_email_form.slint";
+import { TwoFactorForm } from "two_factor_form.slint";
+import { ForgotPasswordForm } from "forgot_password_form.slint";
+import { ResetPasswordForm } from "reset_password_form.slint";
+
+// .auth-reveal item: rises 10px and fades in after `delay`.
+component Reveal inherits Rectangle {
+    in property <bool> play;
+    in property <duration> delay;
+    in property <length> rise: 10px;
+
+    inner := Rectangle {
+        y: root.play ? 0px : root.rise;
+        opacity: root.play ? 1 : 0;
+        animate y, opacity {
+            duration: 400ms;
+            delay: root.delay;
+            easing: cubic-bezier(0.165, 0.84, 0.44, 1);
+        }
+        @children
+    }
+}
+
+// Brand feature row: rounded-xl px-3.5 py-2.5 text-[13px] bg-white/12.
+component FeatureRow inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    height: 40px;
+    border-radius: 12px;
+    background: #ffffff1f;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 10px;
+        Icon {
+            source: root.icon;
+            width: 14px;
+            height: 14px;
+            y: (parent.height - self.height) / 2;
+            tint: white;
+        }
+        Text {
+            text: root.label;
+            font-size: 13px;
+            color: white;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+export component AuthGate inherits Rectangle {
+    // md: breakpoint (768px) shows the branding panel; sm: (640px) pads more.
+    property <bool> md: root.width >= 768px;
+    property <bool> sm: root.width >= 640px;
+
+    property <bool> is-login-mode: true;
+    property <bool> is-forgot-password-mode: false;
+    property <string> prefilled-email;
+
+    property <string> form-key: AuthState.reset-token != "" ? "reset"
+        : AuthState.requires-verification && AuthState.verification-email != "" ? "verify"
+        : AuthState.requires-2fa && AuthState.temp-2fa-user-id != "" && AuthState.verification-email != "" ? "2fa"
+        : is-forgot-password-mode ? "forgot"
+        : is-login-mode ? "login" : "signup";
+
+    // ---- Motion state ----
+    property <bool> entered: false;
+    // Stage: the form wrapper. `stage-anim` switches the animation off for
+    // the instant reset before each fade-up.
+    property <bool> stage-anim: false;
+    property <length> stage-y: 8px;
+    property <float> stage-opacity: 0;
+    property <duration> stage-delay: 180ms;
+    property <length> shake-x: 0px;
+    property <int> shake-step: 0;
+
+    function play-stage() {
+        stage-anim = false;
+        stage-y = 8px;
+        stage-opacity = 0;
+        stage-kick.running = true;
+    }
+
+    changed form-key => {
+        stage-delay = 0ms;
+        play-stage();
+    }
+    changed error-seq => {
+        if AuthState.error != "" {
+            shake-step = 0;
+            shake-timer.running = true;
+        }
+    }
+    property <int> error-seq: AuthState.error-seq;
+
+    function cancel-verification() {
+        AuthState.cancel-verification();
+        is-login-mode = true;
+        is-forgot-password-mode = false;
+    }
+
+    background: Theme.bg-primary;
+
+    // One frame after creation: start the entrance.
+    Timer {
+        interval: 16ms;
+        running: !root.entered;
+        triggered => {
+            root.entered = true;
+            root.play-stage();
+        }
+    }
+    stage-kick := Timer {
+        interval: 16ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.stage-anim = true;
+            root.stage-y = 0px;
+            root.stage-opacity = 1;
+        }
+    }
+    // keyframes x: [0, -8, 6, -4, 2, 0] over 0.36s (5 segments of 72ms).
+    shake-timer := Timer {
+        interval: 72ms;
+        running: false;
+        triggered => {
+            root.shake-step += 1;
+            root.shake-x = root.shake-step == 1 ? -8px
+                : root.shake-step == 2 ? 6px
+                : root.shake-step == 3 ? -4px
+                : root.shake-step == 4 ? 2px : 0px;
+            if root.shake-step >= 5 { self.running = false; }
+        }
+    }
+
+    // Ambient light: two static radial gradients behind the card.
+    Rectangle {
+        x: root.width * 0.08 - self.width / 2;
+        y: root.height * 0.04 - self.height / 2;
+        width: max(root.width * 0.8, root.height * 0.9) * 1.4;
+        height: self.width;
+        background: @radial-gradient(circle, Theme.accent-primary.with-alpha(0.38) 0%, Theme.accent-primary.with-alpha(0) 70%);
+    }
+    Rectangle {
+        x: root.width * 0.96 - self.width / 2;
+        y: root.height * 0.98 - self.height / 2;
+        width: max(root.width * 0.84, root.height * 0.96) * 1.4;
+        height: self.width;
+        background: @radial-gradient(circle, Theme.accent-secondary.with-alpha(0.30) 0%, Theme.accent-secondary.with-alpha(0) 70%);
+    }
+
+    // Card: glass-panel, max-w 450px on phones, 900px x min 580px from md.
+    property <length> page-pad: root.sm ? 24px : 16px;
+    property <length> card-w: root.md ? min(900px, root.width - 2 * page-pad) : min(450px, root.width - 2 * page-pad);
+    property <length> card-h: max(root.md ? 580px : 0px, form-panel.preferred-height);
+
+    card := Rectangle {
+        x: (root.width - self.width) / 2;
+        y: max(root.page-pad, (root.height - self.height) / 2) + (root.entered ? 0px : 16px);
+        width: root.card-w;
+        height: root.card-h;
+        opacity: root.entered ? 1 : 0;
+        animate y, opacity { duration: 450ms; easing: cubic-bezier(0.165, 0.84, 0.44, 1); }
+
+        border-radius: 20px;
+        background: Theme.glass-bg;
+        border-width: 1px;
+        border-color: Theme.glass-border;
+        drop-shadow-blur: Theme.glass-shadow-blur;
+        drop-shadow-offset-y: Theme.glass-shadow-y;
+        drop-shadow-color: Theme.glass-shadow-color;
+        clip: true;
+
+        HorizontalLayout {
+            // Left branding panel (hidden below md): flex-[1.1].
+            if root.md : Rectangle {
+                horizontal-stretch: 1.1;
+                background: @linear-gradient(135deg, Theme.accent-primary 0%, Theme.accent-secondary 100%);
+                clip: true;
+
+                // Soft highlights at 30% 20% and 85% 90%.
+                Rectangle {
+                    x: parent.width * 0.3 - self.width / 2;
+                    y: parent.height * 0.2 - self.height / 2;
+                    width: max(parent.width, parent.height) * 1.6;
+                    height: self.width;
+                    background: @radial-gradient(circle, #ffffff2e 0%, #ffffff00 65%);
+                }
+                Rectangle {
+                    x: parent.width * 0.85 - self.width / 2;
+                    y: parent.height * 0.9 - self.height / 2;
+                    width: max(parent.width, parent.height) * 1.4;
+                    height: self.width;
+                    background: @radial-gradient(circle, #ffffff1a 0%, #ffffff00 55%);
+                }
+
+                VerticalLayout {
+                    padding: 48px;
+                    alignment: center;
+
+                    Reveal {
+                        play: root.entered;
+                        delay: 120ms;
+                        height: 56px + 24px;
+                        Rectangle {
+                            x: (parent.width - self.width) / 2;
+                            width: 56px;
+                            height: 56px;
+                            border-radius: 16px;
+                            background: #ffffff1a;
+                            border-width: 1px;
+                            border-color: #ffffff26;
+                            drop-shadow-blur: 30px;
+                            drop-shadow-offset-y: 10px;
+                            drop-shadow-color: #0000002e;
+                            clip: true;
+                            Image {
+                                source: @image-url("../assets/logo.png");
+                                width: parent.width;
+                                height: parent.height;
+                                image-fit: cover;
+                            }
+                        }
+                    }
+                    Reveal {
+                        play: root.entered;
+                        delay: 170ms;
+                        height: title.preferred-height + 12px;
+                        title := Text {
+                            text: "RelayFlow";
+                            font-size: 38px;
+                            font-weight: 700;
+                            letter-spacing: -0.95px;
+                            color: white;
+                            horizontal-alignment: center;
+                        }
+                    }
+                    Reveal {
+                        play: root.entered;
+                        delay: 220ms;
+                        height: tagline.preferred-height;
+                        tagline := Text {
+                            x: (parent.width - self.width) / 2;
+                            width: min(260px, parent.width);
+                            text: "Ultra-fast, real-time messaging with NestJS WebSocket Gateway.";
+                            font-size: 15px;
+                            color: #ffffffd9;
+                            wrap: word-wrap;
+                            horizontal-alignment: center;
+                        }
+                    }
+                    Rectangle { height: 32px; }
+                    VerticalLayout {
+                        spacing: 10px;
+                        Reveal {
+                            play: root.entered;
+                            delay: 270ms;
+                            height: 40px;
+                            FeatureRow { icon: @image-url("../assets/icons/zap.svg"); label: "Sub-millisecond delivery"; }
+                        }
+                        Reveal {
+                            play: root.entered;
+                            delay: 320ms;
+                            height: 40px;
+                            FeatureRow { icon: @image-url("../assets/icons/shield.svg"); label: "JWT-secured channels"; }
+                        }
+                        Reveal {
+                            play: root.entered;
+                            delay: 370ms;
+                            height: 40px;
+                            FeatureRow { icon: @image-url("../assets/icons/globe.svg"); label: "Real-time presence sync"; }
+                        }
+                    }
+                }
+            }
+
+            // Right form panel: flex-1 p-6 sm:p-12 bg-theme-chat.
+            Rectangle {
+                horizontal-stretch: 1;
+                background: Theme.bg-chat;
+
+                form-panel := VerticalLayout {
+                    padding: root.sm ? 48px : 24px;
+                    alignment: center;
+
+                    // Compact brand on phones (md:hidden): mb-7.
+                    if !root.md : Reveal {
+                        play: root.entered;
+                        delay: 120ms;
+                        height: 44px + 28px;
+                        HorizontalLayout {
+                            height: 44px;
+                            spacing: 12px;
+                            alignment: start;
+                            Rectangle {
+                                width: 44px;
+                                height: 44px;
+                                border-radius: 14px;
+                                background: Theme.bg-chat;
+                                clip: true;
+                                drop-shadow-blur: Theme.btn-shadow-blur;
+                                drop-shadow-offset-y: Theme.btn-shadow-y;
+                                drop-shadow-color: Theme.btn-shadow-color;
+                                Image {
+                                    source: @image-url("../assets/logo.png");
+                                    width: parent.width;
+                                    height: parent.height;
+                                    image-fit: cover;
+                                }
+                            }
+                            Text {
+                                text: "RelayFlow";
+                                font-size: 22px;
+                                font-weight: 700;
+                                letter-spacing: -0.55px;
+                                color: Theme.text-primary;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    // Stage: the active form, keyed by form-key.
+                    stage := Rectangle {
+                        height: forms.preferred-height;
+                        forms := VerticalLayout {
+                            x: root.shake-x;
+                            y: root.stage-y;
+                            opacity: root.stage-opacity;
+                            animate x { duration: 72ms; easing: cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+                            animate y, opacity {
+                                duration: root.stage-anim ? 280ms : 0ms;
+                                delay: root.stage-anim ? root.stage-delay : 0ms;
+                                easing: cubic-bezier(0.215, 0.61, 0.355, 1);
+                            }
+
+                            if root.form-key == "reset" : ResetPasswordForm {}
+                            if root.form-key == "verify" : VerifyEmailForm {
+                                cancel => { root.cancel-verification(); }
+                            }
+                            if root.form-key == "2fa" : TwoFactorForm {
+                                cancel => { root.cancel-verification(); }
+                            }
+                            if root.form-key == "forgot" : ForgotPasswordForm {
+                                cancel => {
+                                    root.is-forgot-password-mode = false;
+                                    AuthState.forgot-status = "idle";
+                                    AuthState.forgot-error = "";
+                                }
+                            }
+                            if root.form-key == "login" : LoginForm {
+                                prefilled-email: root.prefilled-email;
+                                switch-to-sign-up => {
+                                    root.is-login-mode = false;
+                                    AuthState.clear-error();
+                                }
+                                switch-to-forgot-password => {
+                                    root.is-forgot-password-mode = true;
+                                    AuthState.clear-error();
+                                }
+                            }
+                            if root.form-key == "signup" : SignUpForm {
+                                switch-to-sign-in => {
+                                    root.is-login-mode = true;
+                                    AuthState.clear-error();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Theme switcher: top-right, 20px in.
+    ThemeSwitcher {
+        x: root.width - self.width - 20px;
+        y: 20px;
+        mode: Prefs.theme-mode;
+        mode-selected(mode) => { Prefs.set-theme-mode(mode); }
+    }
+}

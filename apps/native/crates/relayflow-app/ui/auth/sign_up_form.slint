@@ -1,0 +1,115 @@
+// Mirrors apps/chat-web/src/features/auth/components/SignUpForm.tsx
+import { Theme } from "../theme.slint";
+import { AuthState } from "auth_state.slint";
+import { AuthHeader, ErrorBanner, AuthField, AuthInput, SubmitButton, TextLink } from "auth_fields.slint";
+
+export component SignUpForm inherits VerticalLayout {
+    callback switch-to-sign-in();
+
+    property <string> display-name;
+    property <string> username;
+    property <string> email;
+    property <string> password;
+    property <string> confirm-password;
+    in-out property <string> local-error;
+    property <string> error: local-error != "" ? local-error : AuthState.error;
+
+    function fail(message: string) {
+        local-error = message;
+    }
+
+    function submit() {
+        // HTML `required` on every field.
+        if display-name == "" { name-input.focus-input(); return; }
+        if username == "" { username-input.focus-input(); return; }
+        if email == "" { email-input.focus-input(); return; }
+        if password == "" { password-input.focus-input(); return; }
+        if confirm-password == "" { confirm-input.focus-input(); return; }
+        local-error = "";
+        if AuthState.trim(username).character-count < 3 {
+            fail("Username must be at least 3 characters long.");
+            return;
+        }
+        if !AuthState.is-valid-username(AuthState.trim(username)) {
+            fail("Username can only contain alphanumeric characters, underscores, and hyphens.");
+            return;
+        }
+        if password.character-count < 6 {
+            fail("Password must be at least 6 characters long.");
+            return;
+        }
+        if password != confirm-password {
+            fail("Passwords do not match.");
+            return;
+        }
+        AuthState.register(email, password, AuthState.trim(username).to-lowercase(), display-name);
+    }
+
+    AuthHeader {
+        title: "Create account";
+        subtitle: "Register a profile to start instant messaging.";
+    }
+
+    if root.error != "" : ErrorBanner { message: root.error; }
+
+    VerticalLayout {
+        spacing: 16px;
+        AuthField {
+            label: "Name";
+            name-input := AuthInput {
+                text <=> root.display-name;
+                placeholder: "e.g. Umang";
+                accepted => { username-input.focus-input(); }
+            }
+        }
+        AuthField {
+            label: "Username";
+            username-input := AuthInput {
+                text <=> root.username;
+                placeholder: "e.g. umang";
+                accepted => { email-input.focus-input(); }
+            }
+        }
+        AuthField {
+            label: "Email";
+            email-input := AuthInput {
+                text <=> root.email;
+                placeholder: "user@example.com";
+                accepted => { password-input.focus-input(); }
+            }
+        }
+        AuthField {
+            label: "Password";
+            password-input := AuthInput {
+                text <=> root.password;
+                placeholder: "••••••••";
+                password: true;
+                reveal-toggle: true;
+                accepted => { confirm-input.focus-input(); }
+            }
+        }
+        AuthField {
+            label: "Confirm Password";
+            confirm-input := AuthInput {
+                text <=> root.confirm-password;
+                placeholder: "••••••••";
+                password: true;
+                reveal-toggle: true;
+                accepted => { root.submit(); }
+            }
+        }
+        SubmitButton {
+            label: AuthState.status == "loading" ? "Processing…" : "Sign Up";
+            enabled: AuthState.status != "loading";
+            clicked => { root.submit(); }
+        }
+    }
+
+    HorizontalLayout {
+        padding-top: 24px;
+        alignment: center;
+        spacing: 6px;
+        Text { text: "Already registered?"; font-size: 14px; color: Theme.text-secondary; }
+        TextLink { label: "Sign In"; clicked => { root.switch-to-sign-in(); } }
+    }
+}

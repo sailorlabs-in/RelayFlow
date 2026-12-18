@@ -1,0 +1,61 @@
+// Mirrors apps/chat-web/src/components/ThemeSwitcher.tsx
+// (.theme-switcher / .theme-btn / .theme-btn-active in global.css).
+import { Theme } from "../theme.slint";
+import { Icon } from "icon.slint";
+
+component ThemeButton inherits Rectangle {
+    in property <image> icon;
+    in property <bool> active;
+    callback clicked();
+
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background: active ? Theme.theme-btn-active : touch.has-hover ? Theme.theme-btn-hover : transparent;
+    animate background { duration: 180ms; easing: ease; }
+
+    Icon {
+        source: root.icon;
+        width: 14px;
+        height: 14px;
+        tint: root.active ? Theme.theme-btn-active-text : Theme.text-muted;
+        animate tint { duration: 180ms; easing: ease; }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ThemeSwitcher inherits Rectangle {
+    in property <string> mode;
+    callback mode-selected(string);
+
+    width: row.preferred-width;
+    height: row.preferred-height;
+    background: Theme.theme-btn;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.glass-border;
+
+    row := HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        ThemeButton {
+            icon: @image-url("../assets/icons/sun.svg");
+            active: root.mode == "light";
+            clicked => { root.mode-selected("light"); }
+        }
+        ThemeButton {
+            icon: @image-url("../assets/icons/moon.svg");
+            active: root.mode == "dark";
+            clicked => { root.mode-selected("dark"); }
+        }
+        ThemeButton {
+            icon: @image-url("../assets/icons/monitor.svg");
+            active: root.mode == "system";
+            clicked => { root.mode-selected("system"); }
+        }
+    }
+}

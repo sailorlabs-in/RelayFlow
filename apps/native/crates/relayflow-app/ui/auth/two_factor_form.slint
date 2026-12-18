@@ -1,0 +1,73 @@
+// Mirrors apps/chat-web/src/features/auth/components/TwoFactorForm.tsx
+import { Theme } from "../theme.slint";
+import { AuthState } from "auth_state.slint";
+import { AuthHeader, ErrorBanner, AuthField, AuthInput, AuthCheckbox, SubmitButton, TextLink } from "auth_fields.slint";
+
+export component TwoFactorForm inherits VerticalLayout {
+    callback cancel();
+
+    property <string> otp;
+    property <bool> remember-device: false;
+    property <string> local-error;
+    property <string> error: local-error != "" ? local-error : AuthState.error;
+
+    function submit() {
+        if otp == "" { otp-input.focus-input(); return; }
+        local-error = "";
+        if otp.character-count != 6 {
+            local-error = "Please enter a valid 6-digit code.";
+            return;
+        }
+        AuthState.verify-2fa(otp, remember-device);
+    }
+
+    AuthHeader {
+        title: "2FA Check";
+        subtitle: "Enter the security verification code sent to your email ";
+        subtitle-strong: AuthState.verification-email;
+        subtitle-after: ".";
+    }
+
+    if root.error != "" : ErrorBanner { message: root.error; }
+
+    VerticalLayout {
+        spacing: 16px;
+        AuthField {
+            label: "2FA Security Code";
+            otp-input := AuthInput {
+                text <=> root.otp;
+                otp: true;
+                placeholder: "123456";
+                edited(value) => {
+                    self.text = AuthState.digits-only(value);
+                }
+                accepted => { root.submit(); }
+            }
+        }
+        // my-1.5
+        HorizontalLayout {
+            padding-top: 6px;
+            padding-bottom: 6px;
+            AuthCheckbox {
+                label: "Remember this device for future logins";
+                checked <=> root.remember-device;
+            }
+        }
+        SubmitButton {
+            label: AuthState.status == "loading" ? "Verifying…" : "Verify Code";
+            enabled: AuthState.status != "loading";
+            clicked => { root.submit(); }
+        }
+    }
+
+    HorizontalLayout {
+        padding-top: 24px;
+        alignment: start;
+        TextLink {
+            label: "Cancel Login";
+            link-color: Theme.text-muted;
+            hover-color: Theme.text-primary;
+            clicked => { root.cancel(); }
+        }
+    }
+}

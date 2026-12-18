@@ -1,0 +1,53 @@
+// Mirrors the auth slice in apps/chat-web/src/store/slices/authSlice.ts and
+// its thunks. Rust (src/auth) implements the callbacks and updates the state.
+export global AuthState {
+    // status: "idle" | "loading" | "succeeded" | "failed"
+    in-out property <string> status: "idle";
+    in-out property <string> error: "";
+    // Bumped whenever a new error is set (drives the form shake).
+    in-out property <int> error-seq: 0;
+    in-out property <bool> is-authenticated: false;
+    // True until the saved session has been checked at startup.
+    in-out property <bool> restoring: true;
+    in-out property <bool> requires-verification: false;
+    in-out property <bool> requires-2fa: false;
+    in-out property <string> verification-email: "";
+    in-out property <string> temp-2fa-user-id: "";
+    // Password reset token (the web reads ?token= from the reset link).
+    in-out property <string> reset-token: "";
+
+    // Signed-in user (subset used before the dashboard is ported).
+    in-out property <string> user-name: "";
+
+    // Per-form request states, like the local useState in each form.
+    in-out property <string> resend-status: "idle"; // idle | sending | sent
+    in-out property <string> resend-error: "";
+    in-out property <string> forgot-status: "idle"; // idle | loading | success | failed
+    in-out property <string> forgot-error: "";
+    in-out property <string> reset-status: "idle"; // idle | loading | success | failed
+    in-out property <string> reset-error: "";
+
+    callback login(string, string, bool); // email or username, password, keepMeSignedIn
+    callback register(string, string, string, string); // email, password, username, displayName
+    callback verify-email(string); // otp
+    callback verify-2fa(string, bool); // otp, rememberDevice
+    callback resend-verification();
+    callback forgot-password(string); // email
+    callback reset-password(string); // new password
+    callback reset-finished();
+    callback cancel-verification();
+    callback clear-error();
+    callback logout();
+
+    // Same checks as SignUpForm.tsx (/^[a-zA-Z0-9_-]+$/) and the OTP input
+    // filter (value.replace(/\D/g, '')).
+    pure callback is-valid-username(string) -> bool;
+    pure callback digits-only(string) -> string;
+    pure callback trim(string) -> string;
+}
+
+// Mirrors themeMode in authSlice (setThemeMode, persisted like rf-theme).
+export global Prefs {
+    in-out property <string> theme-mode: "system";
+    callback set-theme-mode(string);
+}

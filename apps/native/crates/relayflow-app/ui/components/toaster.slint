@@ -1,0 +1,223 @@
+// Mirrors the toasts in apps/chat-web: components/AppToast.tsx (icon badge,
+// close button, transition, AppToastContainer: top-right, autoClose 7000,
+// closeOnClick off, pause on hover) and the "Toasts" section of global.css.
+import { Theme } from "../theme.slint";
+import { Icon } from "icon.slint";
+
+export struct ToastItem {
+    id: int,
+    kind: string, // "success" | "error" | "info" | "warning" | "default"
+    message: string,
+}
+
+export global Toasts {
+    in-out property <[ToastItem]> items: [];
+    // Ask a toast to leave (it animates out, then calls `remove`).
+    callback dismiss(int);
+    // Drop a toast from the list once its exit has finished.
+    callback remove(int);
+    // Window focus, for pauseOnFocusLoss.
+    in-out property <bool> window-active: true;
+    // Id of the toast asked to leave, consumed by that toast.
+    in-out property <int> leaving-id: -1;
+}
+
+// Close button: .rf-toast-close
+component ToastClose inherits Rectangle {
+    callback clicked();
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    background: touch.has-hover ? Theme.bg-input : transparent;
+    opacity: touch.has-hover ? 1 : 0.75;
+    transform-scale: touch.pressed ? 0.92 : 1;
+    animate background, opacity { duration: 150ms; easing: ease; }
+    animate transform-scale { duration: 100ms; }
+    Icon {
+        source: @image-url("../assets/icons/x.svg");
+        width: 12px;
+        height: 12px;
+        tint: touch.has-hover ? Theme.text-primary : Theme.text-muted;
+        animate tint { duration: 150ms; }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component ToastCard inherits Rectangle {
+    in property <ToastItem> toast;
+
+    // --rf-toast-tone
+    property <color> tone: toast.kind == "success" ? #10b981
+        : toast.kind == "error" ? Theme.danger
+        : toast.kind == "warning" ? #f59e0b
+        : Theme.accent-primary;
+
+    // Motion: rf-toast-in (0.32s cubic-bezier(0.16, 1, 0.3, 1)),
+    // rf-toast-out (0.2s ease-in), then the 220ms collapse.
+    property <bool> shown: false;
+    property <bool> leaving: false;
+    property <bool> collapsed: false;
+    property <bool> paused: touch.has-hover || !Toasts.window-active;
+    property <duration> elapsed: 0ms;
+    property <length> natural-height: max(64px, body.preferred-height + 30px);
+
+    width: 360px;
+    height: collapsed ? 0px : natural-height;
+    animate height { duration: 220ms; easing: ease; }
+
+    init => { shown = true; }
+
+    function leave() {
+        if !leaving {
+            leaving = true;
+            exit-timer.running = true;
+        }
+    }
+
+    // Toasts.dismiss(id) sets leaving-id; the matching card leaves.
+    property <bool> asked-to-leave: Toasts.leaving-id == toast.id;
+    changed asked-to-leave => {
+        if asked-to-leave { leave(); }
+    }
+
+    exit-timer := Timer {
+        interval: 200ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.collapsed = true;
+            remove-timer.running = true;
+        }
+    }
+    remove-timer := Timer {
+        interval: 220ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            Toasts.remove(root.toast.id);
+        }
+    }
+
+    card := Rectangle {
+        x: root.shown && !root.leaving ? 0px : 28px;
+        width: parent.width;
+        height: root.natural-height;
+        opacity: root.shown && !root.leaving ? 1 : 0;
+        transform-scale: !root.shown ? 0.96 : root.leaving ? 0.98 : 1;
+        animate x, opacity, transform-scale {
+            duration: root.leaving ? 200ms : 320ms;
+            easing: root.leaving ? ease-in : cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        border-radius: 16px;
+        // backdrop-filter: blur(18px) has no Slint equivalent; an opaque base in
+        // the page colour stands in for the blurred backdrop.
+        background: Theme.bg-primary.mix(Theme.glass-bg.with-alpha(1), 0.55);
+        border-width: 1px;
+        border-color: root.tone.mix(Theme.glass-border, 0.24);
+        drop-shadow-blur: 36px;
+        drop-shadow-offset-y: 14px;
+        drop-shadow-color: #00000047;
+        clip: true;
+
+        // Tint: radial-gradient(120% 140% at 0% 0%, tone 16%, transparent 60%).
+        Rectangle {
+            x: -self.width / 2;
+            y: -self.height / 2;
+            width: parent.width * 1.45;
+            height: self.width;
+            background: @radial-gradient(circle, root.tone.with-alpha(0.16) 0%, root.tone.with-alpha(0) 70%);
+        }
+        // inset 0 1px 0 rgba(255, 255, 255, 0.05)
+        Rectangle {
+            x: 16px;
+            y: 0;
+            width: parent.width - 32px;
+            height: 1px;
+            background: #ffffff0d;
+        }
+
+        body := HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 44px;
+            padding-top: 14px;
+            padding-bottom: 16px;
+            spacing: 12px;
+
+            // .rf-toast-icon
+            if root.toast.kind != "default" : VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 34px;
+                    height: 34px;
+                    border-radius: 11px;
+                    background: root.tone.with-alpha(0.16);
+                    border-width: 1px;
+                    border-color: root.tone.with-alpha(0.32);
+                    Icon {
+                        width: 17px;
+                        height: 17px;
+                        tint: root.tone;
+                        source: root.toast.kind == "success" ? @image-url("../assets/icons/check.svg")
+                            : root.toast.kind == "error" ? @image-url("../assets/icons/alert-circle.svg")
+                            : root.toast.kind == "warning" ? @image-url("../assets/icons/alert-triangle.svg")
+                            : @image-url("../assets/icons/info-circle.svg");
+                    }
+                }
+            }
+            Text {
+                text: root.toast.message;
+                color: Theme.text-primary;
+                font-size: 13.5px;
+                font-weight: 500;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+        }
+
+        // Hover target for pause-on-hover (closeOnClick is off).
+        touch := TouchArea {}
+
+        ToastClose {
+            x: parent.width - self.width - 10px;
+            y: 10px;
+            clicked => { root.leave(); }
+        }
+
+        // Progress: 2px track (tone 12%) and a bar that runs down over 7s.
+        Rectangle {
+            y: parent.height - 2px;
+            height: 2px;
+            background: root.tone.with-alpha(0.12);
+        }
+        Rectangle {
+            x: 0;
+            y: parent.height - 2px;
+            height: 2px;
+            width: parent.width * max(0, 1 - root.elapsed / 7000ms);
+            background: root.tone;
+        }
+    }
+
+    Timer {
+        interval: 50ms;
+        running: !root.paused && !root.leaving;
+        triggered => {
+            root.elapsed += 50ms;
+            if root.elapsed >= 7000ms { root.leave(); }
+        }
+    }
+}
+
+// .Toastify__toast-container (top-right). Toasts sit 16px apart.
+export component Toaster inherits VerticalLayout {
+    spacing: 16px;
+    alignment: start;
+    for toast in Toasts.items : ToastCard {
+        toast: toast;
+    }
+}

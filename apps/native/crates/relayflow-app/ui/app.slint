@@ -1,0 +1,67 @@
+// App shell. Mirrors apps/chat-web/src/app/layout.tsx (fonts, theme, toast
+// container) and the auth switch in features/dashboard/ChatDashboard.tsx.
+import "assets/fonts/Outfit-Light.ttf";
+import "assets/fonts/Outfit-Regular.ttf";
+import "assets/fonts/Outfit-Medium.ttf";
+import "assets/fonts/Outfit-SemiBold.ttf";
+import "assets/fonts/Outfit-Bold.ttf";
+import { Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Toaster, Toasts, ToastItem } from "components/toaster.slint";
+import { AuthState, Prefs } from "auth/auth_state.slint";
+import { AuthGate } from "auth/auth_gate.slint";
+import { SubmitButton } from "auth/auth_fields.slint";
+import { MessageRow, ReactionChip } from "chat/message_row.slint";
+
+export { Theme, Toasts, ToastItem, AuthState, Prefs, MessageRow, ReactionChip }
+
+export component AppWindow inherits Window {
+    title: "RelayFlow";
+    icon: @image-url("assets/logo.png");
+    preferred-width: 1280px;
+    preferred-height: 820px;
+    min-width: 360px;
+    min-height: 560px;
+    default-font-family: "Outfit";
+    background: Theme.bg-primary;
+
+    // "system" theme mode follows the OS colour scheme.
+    property <bool> os-dark: Palette.color-scheme != ColorScheme.light;
+    init => { Theme.system-dark = os-dark; }
+    changed os-dark => { Theme.system-dark = os-dark; }
+
+    if !AuthState.restoring && !AuthState.is-authenticated : AuthGate {
+        width: parent.width;
+        height: parent.height;
+    }
+
+    // Placeholder until the dashboard flow is ported.
+    if AuthState.is-authenticated : Rectangle {
+        VerticalLayout {
+            alignment: center;
+            padding: 24px;
+            spacing: 16px;
+            Text {
+                text: "Signed in as " + AuthState.user-name;
+                color: Theme.text-primary;
+                font-size: 20px;
+                font-weight: 600;
+                horizontal-alignment: center;
+            }
+            HorizontalLayout {
+                alignment: center;
+                SubmitButton {
+                    width: 200px;
+                    label: "Sign out";
+                    clicked => { AuthState.logout(); }
+                }
+            }
+        }
+    }
+
+    Toaster {
+        x: parent.width - 360px - 16px;
+        y: 16px;
+        width: 360px;
+    }
+}
