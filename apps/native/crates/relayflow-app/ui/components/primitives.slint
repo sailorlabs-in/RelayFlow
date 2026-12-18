@@ -1,0 +1,358 @@
+import { Theme } from "../theme.slint";
+
+export component StatusDot inherits Rectangle {
+    in property <string> status: "offline";
+    in property <length> size: 9px;
+    in property <bool> show-border: false;
+
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    border-width: show-border ? 2px : 0px;
+    border-color: Theme.online-border;
+    background: status == "online" ? Theme.presence-online
+        : status == "away" ? Theme.presence-away
+        : status == "dnd" ? Theme.presence-dnd
+        : Theme.presence-offline;
+}
+
+export component AvatarCircle inherits Rectangle {
+    in property <string> initials: "?";
+    in property <string> status: "";
+    in property <bool> show-status: false;
+    in property <length> avatar-size: 38px;
+    in property <length> font-size: 14px;
+
+    width: avatar-size;
+    height: avatar-size;
+
+    circle := Rectangle {
+        width: avatar-size;
+        height: avatar-size;
+        border-radius: avatar-size / 2;
+        background: @linear-gradient(135deg, Theme.accent-primary 0%, Theme.accent-secondary 100%);
+        border-width: 1.5px;
+        border-color: Theme.avatar-ring;
+        drop-shadow-blur: 10px;
+        drop-shadow-color: Theme.accent-ring;
+
+        Text {
+            text: root.initials;
+            color: #ffffff;
+            font-size: root.font-size;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    if show-status : StatusDot {
+        x: parent.width - self.width + 1px;
+        y: parent.height - self.height + 1px;
+        size: avatar-size >= 40px ? 11px : avatar-size >= 34px ? 10px : 8px;
+        status: root.status;
+        show-border: true;
+    }
+}
+
+export component GlassPanel inherits Rectangle {
+    in property <length> radius: 20px;
+    in property <color> panel-bg: Theme.glass-bg;
+
+    border-radius: radius;
+    background: panel-bg;
+    border-width: 1px;
+    border-color: Theme.glass-border;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 6px;
+    drop-shadow-color: Theme.dark ? #00000066 : #00000018;
+}
+
+export component GlassInput inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder: "";
+    in property <bool> password: false;
+    in property <bool> enabled: true;
+    in property <length> radius: 11px;
+    in property <length> input-height: 44px;
+
+    callback accepted();
+    callback edited(string);
+
+    height: input-height;
+    border-radius: radius;
+    background: input.has-focus ? Theme.bg-input-focus : Theme.bg-input;
+    border-width: 1.5px;
+    border-color: input.has-focus ? Theme.accent-primary : Theme.glass-border;
+
+    animate border-color { duration: 150ms; }
+    animate background { duration: 150ms; }
+
+    if root.text == "" : Text {
+        x: 14px;
+        width: parent.width - 28px;
+        height: parent.height;
+        text: root.placeholder;
+        color: Theme.text-muted;
+        font-size: 14px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    input := TextInput {
+        x: 14px;
+        width: parent.width - 28px;
+        height: parent.height;
+        text <=> root.text;
+        enabled: root.enabled;
+        input-type: root.password ? InputType.password : InputType.text;
+        color: Theme.text-primary;
+        font-size: 14px;
+        vertical-alignment: center;
+        single-line: true;
+        accepted => { root.accepted(); }
+        edited => { root.edited(self.text); }
+    }
+}
+
+export component PrimaryButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <length> radius: 11px;
+    in property <length> btn-height: 44px;
+    callback clicked();
+
+    height: btn-height;
+    border-radius: radius;
+    opacity: enabled ? (touch.pressed ? 0.88 : 1.0) : 0.5;
+    background: @linear-gradient(135deg, Theme.accent-primary 0%, Theme.accent-secondary 100%);
+    drop-shadow-blur: 14px;
+    drop-shadow-offset-y: 3px;
+    drop-shadow-color: Theme.accent-ring;
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+
+    Text {
+        text: root.label;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component SubtleButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> danger: false;
+    in property <bool> active: false;
+    in property <bool> enabled: true;
+    in property <length> radius: 9px;
+    in property <length> btn-height: 34px;
+    callback clicked();
+
+    height: btn-height;
+    border-radius: radius;
+    opacity: enabled ? 1.0 : 0.5;
+    background: danger ? (touch.has-hover ? Theme.danger.with-alpha(0.22) : Theme.danger-bg)
+        : active ? Theme.theme-btn-active
+        : (touch.has-hover ? Theme.theme-btn-hover : Theme.theme-btn);
+    border-width: 1px;
+    border-color: danger ? Theme.danger-border : active ? Theme.accent-primary.with-alpha(0.4) : Theme.glass-border;
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Text {
+            text: root.label;
+            color: danger ? Theme.danger : active ? Theme.theme-btn-active-text : Theme.text-primary;
+            font-size: 12.5px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component IconButton inherits Rectangle {
+    in property <string> icon-kind: "chat";
+    in property <bool> active: false;
+    in property <bool> danger: false;
+    in property <bool> primary-fill: false;
+    in property <length> btn-size: 32px;
+    in property <length> radius: 9px;
+    callback clicked();
+
+    width: btn-size;
+    height: btn-size;
+    border-radius: radius;
+    background: primary-fill
+        ? @linear-gradient(135deg, Theme.accent-primary 0%, Theme.accent-secondary 100%)
+        : danger ? (touch.has-hover ? Theme.danger.with-alpha(0.24) : Theme.danger-bg)
+        : active ? Theme.theme-btn-active
+        : (touch.has-hover ? Theme.theme-btn-hover : Theme.theme-btn);
+    border-width: primary-fill ? 0px : 1px;
+    border-color: danger ? Theme.danger-border : active ? Theme.accent-primary.with-alpha(0.35) : Theme.glass-border;
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    property <color> fg: primary-fill ? #ffffff
+        : danger ? Theme.danger
+        : active ? Theme.theme-btn-active-text
+        : Theme.text-muted;
+
+    if icon-kind == "chat" : Path {
+        width: 16px; height: 16px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2px;
+        commands: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z";
+    }
+    if icon-kind == "friends" : Path {
+        width: 16px; height: 16px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2px;
+        commands: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M9 7a4 4 0 1 0 0 8 4 4 0 1 0 0-8z M23 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75";
+    }
+    if icon-kind == "plus" : Path {
+        width: 16px; height: 16px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2.2px;
+        commands: "M12 5v14 M5 12h14";
+    }
+    if icon-kind == "send" : Path {
+        width: 17px; height: 17px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2.2px;
+        commands: "M22 2L11 13 M22 2l-7 20-4-9-9-4 20-7z";
+    }
+    if icon-kind == "settings" : Path {
+        width: 15px; height: 15px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2px;
+        commands: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z";
+    }
+    if icon-kind == "logout" : Path {
+        width: 15px; height: 15px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2px;
+        commands: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9";
+    }
+    if icon-kind == "refresh" : Path {
+        width: 15px; height: 15px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2px;
+        commands: "M23 4v6h-6 M1 20v-6h6 M3.51 9a9 9 0 0 1 14.85-3.36L23 10 M1 14l4.64 4.36A9 9 0 0 0 20.49 15";
+    }
+    if icon-kind == "sun" : Path {
+        width: 15px; height: 15px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2px;
+        commands: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z M12 1v2 M12 21v2 M4.22 4.22l1.42 1.42 M18.36 18.36l1.42 1.42 M1 12h2 M21 12h2 M4.22 19.78l1.42-1.42 M18.36 5.64l1.42-1.42";
+    }
+    if icon-kind == "moon" : Path {
+        width: 15px; height: 15px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2px;
+        commands: "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z";
+    }
+    if icon-kind == "back" : Path {
+        width: 15px; height: 15px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2.2px;
+        commands: "M15 18l-6-6 6-6";
+    }
+    if icon-kind == "reply" : Path {
+        width: 13px; height: 13px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2.2px;
+        commands: "M9 17l-5-5 5-5 M4 12h11a4 4 0 0 1 4 4v1";
+    }
+    if icon-kind == "edit" : Path {
+        width: 13px; height: 13px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2.1px;
+        commands: "M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7 M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z";
+    }
+    if icon-kind == "trash" : Path {
+        width: 13px; height: 13px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2.1px;
+        commands: "M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2";
+    }
+    if icon-kind == "check" : Path {
+        width: 13px; height: 13px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2.4px;
+        commands: "M20 6L9 17l-5-5";
+    }
+    if icon-kind == "close" : Path {
+        width: 13px; height: 13px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2.4px;
+        commands: "M18 6L6 18 M6 6l12 12";
+    }
+    if icon-kind == "hash" : Path {
+        width: 15px; height: 15px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent; stroke: fg; stroke-width: 2.2px;
+        commands: "M4 9h16 M4 15h16 M10 3L8 21 M16 3l-2 18";
+    }
+}
+
+export component CustomCheckBox inherits HorizontalLayout {
+    in-out property <bool> checked: false;
+    in property <string> label;
+    in property <bool> enabled: true;
+
+    spacing: 8px;
+    height: 24px;
+
+    TouchArea {
+        width: box.width;
+        height: parent.height;
+        enabled: root.enabled;
+        mouse-cursor: enabled ? pointer : default;
+        clicked => { root.checked = !root.checked; }
+
+        box := Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 18px;
+            height: 18px;
+            border-radius: 5px;
+            background: checked ? Theme.accent-primary : Theme.bg-input;
+            border-width: 1.5px;
+            border-color: checked ? Theme.accent-primary : Theme.glass-border;
+
+            if checked : Path {
+                width: 11px;
+                height: 11px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                fill: transparent;
+                stroke: #ffffff;
+                stroke-width: 3px;
+                commands: "M20 6L9 17l-5-5";
+            }
+        }
+    }
+
+    Text {
+        text: root.label;
+        color: Theme.text-muted;
+        font-size: 13px;
+        vertical-alignment: center;
+    }
+}

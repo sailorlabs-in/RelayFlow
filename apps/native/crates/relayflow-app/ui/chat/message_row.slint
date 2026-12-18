@@ -1,0 +1,522 @@
+// Mirrors apps/chat-web/src/features/chat/components:
+//   MessageBubbleRow.tsx, MessageHoverActions.tsx, MessageReactions.tsx,
+//   ReactionItem.tsx and MessageContextMenu.tsx.
+import { Theme } from "../theme.slint";
+import { AvatarCircle } from "../components/primitives.slint";
+
+export struct ReactionChip {
+    emoji: string,
+    count: int,
+    mine: bool,
+    names: string,
+}
+
+export struct MessageRow {
+    id: string,
+    sender-id: string,
+    sender-name: string,
+    sender-initials: string,
+    sender-status: string,
+    // Role colour in channels (owner gold, else highest role colour).
+    sender-color: color,
+    has-sender-color: bool,
+    timestamp: string,
+    content: string,
+    // Emoji-only messages render large without a bubble: 84px for one
+    // glyph, 68px for two, 60px for more; 0 means normal text.
+    emoji-size: int,
+    media-label: string,
+    reply-sender: string,
+    reply-preview: string,
+    reactions: [ReactionChip],
+    // Whether the user already reacted with each hot reaction, in order.
+    hot-mine: [bool],
+    is-mine: bool,
+    is-edited: bool,
+    is-read: bool,
+    can-delete: bool,
+}
+
+// Round icon button used by the hover toolbar (w-6.5 h-6.5 rounded-full).
+component ToolbarButton inherits Rectangle {
+    in property <string> glyph;
+    in property <string> icon-kind;
+    in property <bool> highlighted: false;
+    callback clicked();
+
+    width: 26px;
+    height: 26px;
+    border-radius: 13px;
+    background: highlighted ? Theme.accent-ring
+        : touch.has-hover ? Theme.bg-input.with-alpha(0.8) : transparent;
+    border-width: highlighted ? 1px : 0px;
+    border-color: Theme.accent-primary.with-alpha(0.6);
+    animate background { duration: 150ms; }
+
+    // hover:scale-130 active:scale-110 on emoji, colour shift on icons.
+    transform-scale: glyph != "" ? (touch.pressed ? 1.1 : touch.has-hover ? 1.3 : 1.0) : 1.0;
+    animate transform-scale { duration: 150ms; easing: ease-out; }
+
+    if glyph != "" : Text {
+        text: glyph;
+        font-size: 15px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if icon-kind == "plus" : Path {
+        width: 13px;
+        height: 13px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: touch.has-hover ? Theme.text-primary : Theme.text-muted;
+        stroke-width: 2.5px;
+        commands: "M12 5 L12 19 M5 12 L19 12";
+    }
+    if icon-kind == "reply" : Path {
+        width: 13px;
+        height: 13px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: touch.has-hover ? Theme.text-primary : Theme.text-muted;
+        stroke-width: 2.5px;
+        commands: "M9 17 L4 12 L9 7 M20 18 L20 16 A4 4 0 0 0 16 12 L4 12";
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// MessageHoverActions: glass pill shown on row hover (opacity 150ms).
+component HoverActions inherits Rectangle {
+    in property <MessageRow> msg;
+    in property <[string]> hot-reactions;
+    in property <bool> shown;
+    callback toggle-reaction(string);
+    callback open-reaction-picker();
+    callback reply();
+
+    height: 30px;
+    width: bar.preferred-width;
+    border-radius: 15px;
+    background: Theme.glass-bg;
+    border-width: 1px;
+    border-color: Theme.glass-border;
+    drop-shadow-blur: 8px;
+    drop-shadow-offset-y: 3px;
+    drop-shadow-color: #00000026;
+    opacity: shown ? 1 : 0;
+    animate opacity { duration: 150ms; }
+
+    bar := HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 2px;
+        alignment: center;
+
+        for emoji[i] in root.hot-reactions : ToolbarButton {
+            y: 2px;
+            glyph: emoji;
+            highlighted: i < msg.hot-mine.length && msg.hot-mine[i];
+            clicked => { root.toggle-reaction(emoji); }
+        }
+        ToolbarButton {
+            y: 2px;
+            icon-kind: "plus";
+            clicked => { root.open-reaction-picker(); }
+        }
+        Rectangle {
+            width: 1px;
+            height: 14px;
+            y: 8px;
+            background: Theme.text-primary.with-alpha(0.2);
+        }
+        ToolbarButton {
+            y: 2px;
+            icon-kind: "reply";
+            clicked => { root.reply(); }
+        }
+    }
+
+}
+
+// ReactionItem: pill with emoji + count, accent when the user reacted.
+component ReactionPill inherits Rectangle {
+    in property <ReactionChip> chip;
+    callback clicked();
+
+    height: 26px;
+    width: row.preferred-width;
+    border-radius: 13px;
+    background: chip.mine ? Theme.accent-ring
+        : touch.has-hover ? Theme.bg-input : Theme.bg-input.with-alpha(0.5);
+    border-width: 1px;
+    border-color: chip.mine ? Theme.accent-primary
+        : touch.has-hover ? Theme.glass-border : Theme.glass-border.with-alpha(0.4);
+    animate background, border-color { duration: 150ms; }
+    transform-scale: touch.pressed ? 0.95 : (touch.has-hover && !chip.mine) ? 1.05 : 1.0;
+    animate transform-scale { duration: 150ms; easing: ease-out; }
+
+    row := HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 6px;
+        alignment: center;
+        Text { text: chip.emoji; font-size: 17px; vertical-alignment: center; }
+        Text {
+            text: chip.count;
+            font-size: 12px;
+            font-weight: chip.mine ? 600 : 500;
+            color: chip.mine ? Theme.accent-primary : Theme.text-secondary;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    // Tooltip: who reacted (dark pill above, fades in).
+    if touch.has-hover && chip.names != "" : Rectangle {
+        y: -self.height - 8px;
+        x: (parent.width - self.width) / 2;
+        width: min(tip.preferred-width + 24px, 220px);
+        height: tip.preferred-height + 12px;
+        border-radius: 12px;
+        background: #18181bf2;
+        border-width: 1px;
+        border-color: #ffffff1a;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: #00000059;
+        opacity: 0;
+        init => { self.opacity = 1; }
+        animate opacity { duration: 150ms; }
+        tip := Text {
+            text: chip.names;
+            color: white;
+            font-size: 11px;
+            font-weight: 500;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// MessageContextMenu: right-click menu (convo-context-menu).
+component MenuItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> danger: false;
+    callback clicked();
+
+    height: 34px;
+    border-radius: 8px;
+    background: touch.has-hover
+        ? (danger ? #ef44441f : Theme.bg-input.with-alpha(0.7))
+        : transparent;
+    animate background { duration: 120ms; }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        Text {
+            text: label;
+            font-size: 13px;
+            font-weight: 500;
+            color: danger ? #ef4444 : Theme.text-primary;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component MessageBubbleRow inherits Rectangle {
+    in property <MessageRow> msg;
+    in property <bool> is-channel-mode: false;
+    in property <[string]> hot-reactions: ["👍", "❤️", "😂", "😮", "🔥"];
+    in property <length> feed-width;
+
+    callback toggle-reaction(string, string);
+    callback open-reaction-picker(string);
+    callback reply(string, string);
+    callback start-edit(string, string);
+    callback delete-message(string);
+    callback open-profile(string);
+
+    // max-w-[85%] md:max-w-[72%]
+    property <length> max-bubble: feed-width * (feed-width >= 768px ? 0.72 : 0.85);
+    property <bool> show-avatar: !msg.is-mine && is-channel-mode;
+    property <bool> show-actions: hover.has-hover;
+    property <length> menu-x;
+    property <length> menu-y;
+
+    min-height: layout.preferred-height;
+    background: transparent;
+
+    hover := TouchArea {
+        pointer-event(ev) => {
+            if ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up {
+                root.menu-x = self.mouse-x;
+                root.menu-y = self.mouse-y;
+                menu.show();
+            }
+        }
+    }
+
+    layout := HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        spacing: 10px;
+        alignment: msg.is-mine ? end : start;
+
+        if msg.is-mine : HoverActions {
+            msg: root.msg;
+            hot-reactions: root.hot-reactions;
+            shown: root.show-actions;
+            y: (parent.height - self.height) / 2;
+            toggle-reaction(e) => { root.toggle-reaction(msg.id, e); }
+            open-reaction-picker => { root.open-reaction-picker(msg.id); }
+            reply => { root.reply(msg.id, msg.content); }
+        }
+
+        if show-avatar : Rectangle {
+            width: 32px;
+            height: 32px;
+            y: 2px;
+            transform-scale: av-touch.has-hover ? 1.05 : 1.0;
+            animate transform-scale { duration: 150ms; }
+            AvatarCircle {
+                avatar-size: 32px;
+                font-size: 11px;
+                initials: msg.sender-initials;
+                status: msg.sender-status;
+                show-status: true;
+            }
+            av-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.open-profile(msg.sender-id); }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 0px;
+            alignment: start;
+            max-width: root.max-bubble;
+
+            if !msg.is-mine && is-channel-mode : Text {
+                text: msg.sender-name;
+                color: msg.has-sender-color ? msg.sender-color : Theme.text-secondary;
+                font-size: 11.5px;
+                font-weight: 700;
+                horizontal-alignment: left;
+            }
+            if !msg.is-mine && is-channel-mode : Rectangle { height: 4px; }
+
+            // Reply quote banner (border-l-[3px] accent, rounded-r-xl).
+            if msg.reply-preview != "" : HorizontalLayout {
+                alignment: msg.is-mine ? end : start;
+                Rectangle {
+                    border-top-right-radius: 12px;
+                    border-bottom-right-radius: 12px;
+                    background: quote-touch.has-hover ? Theme.bg-input.with-alpha(0.7) : Theme.bg-input.with-alpha(0.4);
+                    animate background { duration: 150ms; }
+                    Rectangle {
+                        x: 0;
+                        width: 3px;
+                        background: Theme.accent-primary;
+                    }
+                    VerticalLayout {
+                        padding-left: 13px;
+                        padding-right: 10px;
+                        padding-top: 4px;
+                        padding-bottom: 4px;
+                        Text {
+                            text: msg.reply-sender;
+                            color: Theme.accent-primary;
+                            font-size: 10.5px;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: msg.reply-preview;
+                            color: Theme.text-muted;
+                            font-size: 11px;
+                            overflow: elide;
+                        }
+                    }
+                    quote-touch := TouchArea { mouse-cursor: pointer; }
+                }
+            }
+            if msg.reply-preview != "" : Rectangle { height: 6px; }
+
+            // Emoji-only: large glyphs, no bubble.
+            if (msg.emoji-size > 0) : Text {
+                text: msg.content;
+                font-size: msg.emoji-size * 1px;
+                horizontal-alignment: msg.is-mine ? right : left;
+            }
+
+            // Bubble: msg-bubble-out / msg-bubble-in.
+            if !(msg.emoji-size > 0) && msg.content != "" : HorizontalLayout {
+                alignment: msg.is-mine ? end : start;
+                Rectangle {
+                    border-radius: 18px;
+                    border-bottom-right-radius: msg.is-mine ? 4px : 18px;
+                    border-bottom-left-radius: msg.is-mine ? 18px : 4px;
+                    background: msg.is-mine
+                        ? @linear-gradient(135deg, Theme.accent-primary 0%, Theme.accent-secondary.mix(white, 0.85) 100%)
+                        : Theme.msg-in-bg;
+                    border-width: msg.is-mine ? 0px : 1px;
+                    border-color: Theme.msg-in-border;
+                    drop-shadow-blur: 12px;
+                    drop-shadow-offset-y: 3px;
+                    drop-shadow-color: msg.is-mine ? #0000001a : #0000000d;
+
+                    VerticalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        padding-top: 10px;
+                        padding-bottom: 10px;
+                        Text {
+                            text: msg.content;
+                            color: msg.is-mine ? #ffffff : Theme.text-primary;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            if msg.media-label != "" : HorizontalLayout {
+                alignment: msg.is-mine ? end : start;
+                padding-top: 4px;
+                Rectangle {
+                    border-radius: 14px;
+                    background: Theme.bg-input.with-alpha(0.5);
+                    border-width: 1px;
+                    border-color: Theme.glass-border;
+                    HorizontalLayout {
+                        padding: 10px;
+                        Text { text: msg.media-label; color: Theme.text-secondary; font-size: 12.5px; }
+                    }
+                }
+            }
+
+            // Reactions (flex-wrap gap-1.5 mt-1.5).
+            if msg.reactions.length > 0 : HorizontalLayout {
+                padding-top: 6px;
+                spacing: 6px;
+                alignment: msg.is-mine ? end : start;
+                for chip in msg.reactions : ReactionPill {
+                    chip: chip;
+                    clicked => { root.toggle-reaction(msg.id, chip.emoji); }
+                }
+            }
+
+            // Footer: time, (edited), read ticks.
+            HorizontalLayout {
+                padding-top: 4px;
+                padding-left: 4px;
+                padding-right: 4px;
+                spacing: 6px;
+                alignment: msg.is-mine ? end : start;
+                Text {
+                    text: msg.timestamp;
+                    color: Theme.text-muted;
+                    font-size: 10px;
+                    font-family: "Consolas";
+                    vertical-alignment: center;
+                }
+                if msg.is-edited : Text {
+                    text: "(edited)";
+                    color: Theme.text-muted.with-alpha(0.85);
+                    font-size: 9.5px;
+                    font-italic: true;
+                    vertical-alignment: center;
+                }
+                if msg.is-mine && !is-channel-mode : Text {
+                    text: msg.is-read ? "✓✓" : "✓";
+                    color: msg.is-read ? Theme.accent-primary : Theme.text-muted;
+                    font-size: 10px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        if !msg.is-mine : HoverActions {
+            msg: root.msg;
+            hot-reactions: root.hot-reactions;
+            shown: root.show-actions;
+            y: (parent.height - self.height) / 2;
+            toggle-reaction(e) => { root.toggle-reaction(msg.id, e); }
+            open-reaction-picker => { root.open-reaction-picker(msg.id); }
+            reply => { root.reply(msg.id, msg.content); }
+        }
+    }
+
+    menu := PopupWindow {
+        x: root.menu-x;
+        y: root.menu-y;
+        width: 210px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            border-radius: 12px;
+            background: Theme.glass-bg;
+            border-width: 1px;
+            border-color: Theme.glass-border;
+            drop-shadow-blur: 30px;
+            drop-shadow-offset-y: 12px;
+            drop-shadow-color: #0000004d;
+            // Entrance: fade + slight scale, like MotionDirector popovers.
+            opacity: 0;
+            transform-scale: 0.96;
+            init => {
+                self.opacity = 1;
+                self.transform-scale = 1;
+            }
+            animate opacity, transform-scale { duration: 160ms; easing: ease-out; }
+
+            VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+                HorizontalLayout {
+                    padding-bottom: 4px;
+                    spacing: 2px;
+                    for emoji in root.hot-reactions : ToolbarButton {
+                        glyph: emoji;
+                        clicked => {
+                            root.toggle-reaction(msg.id, emoji);
+                        }
+                    }
+                    ToolbarButton {
+                        icon-kind: "plus";
+                        clicked => {
+                            root.open-reaction-picker(msg.id);
+                        }
+                    }
+                }
+                Rectangle { height: 1px; background: Theme.glass-border; }
+                MenuItem {
+                    label: "Reply to Message";
+                    clicked => { root.reply(msg.id, msg.content); menu.close(); }
+                }
+                if msg.is-mine : MenuItem {
+                    label: "Edit Message";
+                    clicked => { root.start-edit(msg.id, msg.content); menu.close(); }
+                }
+                if msg.is-mine || msg.can-delete : MenuItem {
+                    label: "Delete Message";
+                    danger: true;
+                    clicked => { root.delete-message(msg.id); menu.close(); }
+                }
+            }
+        }
+    }
+}
