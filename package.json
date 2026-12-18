@@ -22,8 +22,8 @@
     "lint:queues": "eslint libs/modules/queues/src --ext .ts",
     "lint:redis": "eslint libs/modules/redis/src --ext .ts",
     "lint:shared-constants": "eslint libs/shared-constants/src --ext .ts",
-    "test:e2e": "jest --config jest.e2e.config.js --coverage",
-    "test:e2e:fast": "jest --config jest.e2e.config.js"
+    "test:e2e": "node tools/e2e/run-e2e.js",
+    "test:e2e:fast": "node tools/e2e/run-e2e.js --mode=fast"
   },
   "private": true,
   "dependencies": {

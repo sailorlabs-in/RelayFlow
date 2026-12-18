@@ -27,7 +27,7 @@ npm run build-all           # every backend project, then chat-web
 npm run lint:all            # eslint on all sources
 npx nx run-many -t lint     # per-project lint, including package.json dependency checks
 npx nx sync                 # fix TS project references after changing lib imports
-npm run test:e2e            # e2e suites (gateway + worker) with coverage and the 85% thresholds
+npm run test:e2e            # e2e suites (gateway + worker) on a fresh relayflow-test DB, coverage + 85% thresholds
 npm run test:e2e:fast -- apps/gateway/test/auth   # one folder, no coverage
 ```
 
@@ -174,7 +174,7 @@ src/
 - Suites live in `apps/gateway/test/<domain>/*.e2e-spec.ts` and `apps/worker-service/test/`, with shared infra in `tools/e2e/` and config in `jest.e2e.config.js` (swc, `@chat-app/*` mapped to lib sources, v8 coverage, 85% global thresholds).
 - Each suite boots the real `AppModule` (`createTestApp()` in `apps/gateway/test/utils/test-app.ts`, the same pipeline as `main.ts` through `configureApp()` in `src/setup-app.ts`) against real Postgres and Redis. Only external services are stubbed: `vibe-message` (mapped to `tools/e2e/mocks/vibe-message.ts`), SMTP and bucket HTTP calls. Throttling is off unless a suite passes `realThrottler: true`.
 - Environment: `.env.test.example` (committed) plus an optional, git-ignored `.env.test` for local credentials. It lists every key on purpose, because `ConfigModule` also loads the root `.env`.
-- Every run drops and recreates `DB_NAME`, which must contain `e2e` or `test`, then builds the schema from the entities and runs the migrations. It also flushes `REDIS_DB`, which must not be 0. Override both to run two suites side by side, for example `DB_NAME=relayflow_e2e_b REDIS_DB=14 npm run test:e2e:fast`.
+- `npm run test:e2e` goes through `tools/e2e/run-e2e.js`. Jest's global setup creates a fresh `DB_NAME` database (`relayflow-test` by default; the name must contain `e2e` or `test`), builds every table from the entities, runs the migrations and flushes `REDIS_DB`, which must not be 0. When the run ends the database is dropped and Redis flushed, even after failures, crashes or Ctrl+C. Set `E2E_KEEP_DB=true` to keep the database. Override `DB_NAME` and `REDIS_DB` to run two suites side by side, for example `DB_NAME=relayflow-test-b REDIS_DB=14 npm run test:e2e:fast`.
 - Sign users in through the real flow (`createUser()` registers and verifies with the OTP from the queued email). Change user rows only through `updateUserRow()`, which also drops the Redis profile cache. Create fresh users per test and never assume an empty database.
 - When a test exposes a bug, keep the assertion of correct behaviour as `it.failing` with a `// KNOWN BUG:` comment until the code is fixed.
 
