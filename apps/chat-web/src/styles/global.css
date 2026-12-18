@@ -2823,26 +2823,142 @@ html[data-gsap] .animate-slide-up {
 }
 
 /* ============================================================
-   React Toastify Custom Overrides (Theme Schema Compatibility)
+   Toasts (showToast -> components/AppToast.tsx)
+   A glass card tinted by the toast type (--rf-toast-tone): icon badge,
+   hover close button, thin progress line. Slides in from the right.
    ============================================================ */
 .Toastify__toast-container {
   z-index: 99999;
+  --toastify-toast-width: 360px;
 }
 .Toastify__toast {
-  background: var(--glass-bg) !important;
-  -webkit-backdrop-filter: blur(14px) !important;
-  backdrop-filter: blur(14px) !important;
-  border: 1px solid var(--glass-border) !important;
+  --rf-toast-tone: var(--accent-primary);
+  position: relative;
+  min-height: 0 !important;
+  padding: 14px 44px 16px 14px !important;
+  gap: 12px;
+  align-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      120% 140% at 0% 0%,
+      color-mix(in srgb, var(--rf-toast-tone) 16%, transparent),
+      transparent 60%
+    ),
+    var(--glass-bg) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  border: 1px solid
+    color-mix(in srgb, var(--rf-toast-tone) 24%, var(--glass-border)) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
   color: var(--text-primary) !important;
-  border-radius: 12px !important;
-  box-shadow: var(--glass-shadow) !important;
   font-family: inherit !important;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.45;
 }
-.Toastify__toast-icon svg {
-  fill: var(--accent-primary) !important;
+.Toastify__toast--success {
+  --rf-toast-tone: #10b981;
+}
+.Toastify__toast--error {
+  --rf-toast-tone: var(--danger);
+}
+.Toastify__toast--warning {
+  --rf-toast-tone: #f59e0b;
+}
+.Toastify__toast--info {
+  --rf-toast-tone: var(--accent-primary);
+}
+.Toastify__toast-icon {
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  flex-shrink: 0;
+}
+.rf-toast-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  color: var(--rf-toast-tone);
+  background: color-mix(in srgb, var(--rf-toast-tone) 16%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--rf-toast-tone) 32%, transparent);
+}
+.rf-toast-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.rf-toast-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0.75;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease;
+}
+.rf-toast-close:active {
+  transform: scale(0.92);
+}
+@media (hover: hover) {
+  .rf-toast-close:hover {
+    background: var(--bg-input);
+    color: var(--text-primary);
+    opacity: 1;
+  }
+}
+.Toastify__progress-bar--wrp {
+  height: 2px !important;
 }
 .Toastify__progress-bar {
-  background: var(--accent-primary) !important;
+  background: var(--rf-toast-tone) !important;
+}
+.Toastify__progress-bar--bg {
+  background: var(--rf-toast-tone) !important;
+  opacity: 0.12 !important;
+}
+@keyframes rf-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes rf-toast-out {
+  to {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0) scale(0.98);
+  }
+}
+.rf-toast-enter {
+  animation: rf-toast-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.rf-toast-exit {
+  animation: rf-toast-out 0.2s ease-in both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rf-toast-enter,
+  .rf-toast-exit {
+    animation-name: none;
+  }
 }
 
 /* Custom premium in-app notification toasts styling */

@@ -1,8 +1,8 @@
 import type { Viewport } from 'next';
 
 import '@/styles/global.css';
-import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import { AppToastContainer } from '@/components/AppToast';
 import { MotionDirector } from '@/components/motion/MotionDirector';
 import { PWARegister } from '@/components/PWARegister';
 import { ThemeColorSync } from '@/components/ThemeColorSync';
@@ -73,11 +73,7 @@ export default function RootLayout({
         <MotionDirector />
         <ThemeColorSync />
         {children}
-        <ToastContainer
-          position="top-right"
-          autoClose={7000}
-          hideProgressBar={false}
-        />
+        <AppToastContainer />
       </body>
     </html>
   );
