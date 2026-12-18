@@ -235,10 +235,7 @@ describe('Users: UsersService (e2e)', () => {
       expect(data(res).user.id).toBe(user.id);
     });
 
-    // KNOWN BUG: UsersService.resetUserPassword "clears" the token by setting
-    // it to undefined, which TypeORM's save() skips, so the reset link stays
-    // valid (and reusable) until it expires.
-    it.failing('makes a used reset link unusable', async () => {
+    it('makes a used reset link unusable', async () => {
       const user = await createUser(t, { prefix: 'svcreset2' });
       await api(t, 'post', '/auth/forgot-password', null, {
         email: user.email,
