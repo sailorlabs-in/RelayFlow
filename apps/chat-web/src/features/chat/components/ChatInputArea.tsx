@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
+import { RelayLoader } from '@/components/loaders/RelayLoader';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Message } from '@/store/slices/chatSlice';
@@ -410,7 +411,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
               }
             >
               {uploading ? (
-                <div className="w-5 h-5 rounded-full border-2 border-t-transparent animate-spin border-(--text-primary)" />
+                <RelayLoader size="sm" tone="current" label="Uploading" />
               ) : (
                 <svg
                   viewBox="0 0 24 24"
@@ -459,7 +460,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
                 title="Attach options"
               >
                 {uploading ? (
-                  <div className="w-5 h-5 rounded-full border-2 border-t-transparent animate-spin border-(--text-primary)" />
+                  <RelayLoader size="sm" tone="current" label="Uploading" />
                 ) : (
                   <svg
                     viewBox="0 0 24 24"

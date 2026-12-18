@@ -40,6 +40,7 @@ export function GroupRail({
     groups: rawGroups,
     activeGroupId,
     activeChannelId,
+    groupsLoaded,
   } = useAppSelector((s) => s.groups);
   const groups = Array.isArray(rawGroups) ? rawGroups : [];
   const { conversations, messages, activeConversationId } = useAppSelector(
@@ -314,6 +315,16 @@ export function GroupRail({
 
       {/* Scrollable Groups Container */}
       <div className="flex-1 w-full flex flex-col items-center gap-1.5 overflow-y-auto overflow-x-hidden pr-0 mr-0 custom-scrollbar select-none">
+        {/* Placeholder tiles until the first group fetch settles */}
+        {!groupsLoaded &&
+          orderedGroups.length === 0 &&
+          [0, 1, 2].map((i) => (
+            <span
+              key={i}
+              aria-hidden
+              className="rf-skeleton shrink-0 w-11 h-11 rounded-[14px]"
+            />
+          ))}
         {/* Group Buttons */}
         {orderedGroups.map((group, index) => {
           const isActive = group.id === activeGroupId && !isDMMode;

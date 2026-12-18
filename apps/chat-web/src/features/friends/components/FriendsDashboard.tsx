@@ -2,6 +2,7 @@
 
 import React from 'react';
 
+import { SkeletonRows } from '@/components/loaders/Skeleton';
 import { ConfirmationModal } from '@/components/ConfirmationModal';
 import type { FriendsDirectory } from '@/features/friends/hooks/useFriendsDirectory';
 import { useFriendsDirectory } from '@/features/friends/hooks/useFriendsDirectory';
@@ -232,8 +233,21 @@ function FriendsLists({
     </p>
   );
 
+  const loading =
+    d.tab === 'requests'
+      ? !d.requestsLoaded && !hasAnything
+      : !d.friendsLoaded && !hasAnything;
+
   let body: React.ReactNode;
-  if (d.tab === 'requests') {
+  if (loading) {
+    body = mobile ? (
+      <div className="liquid-glass rounded-[26px] overflow-hidden py-1">
+        <SkeletonRows count={6} avatar={50} />
+      </div>
+    ) : (
+      <SkeletonRows count={6} avatar={38} />
+    );
+  } else if (d.tab === 'requests') {
     const { incoming, outgoing } = d.visible;
     body = !hasAnything ? (
       <EmptyState
