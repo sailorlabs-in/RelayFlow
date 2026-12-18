@@ -428,11 +428,13 @@ const groupsSlice = createSlice({
       })
       .addCase(fetchGroups.fulfilled, (state, action) => {
         state.status = 'succeeded';
+        state.groupsLoaded = true;
         state.groups = Array.isArray(action.payload) ? action.payload : [];
         state.error = null;
       })
       .addCase(fetchGroups.rejected, (state, action) => {
         state.status = 'failed';
+        state.groupsLoaded = true;
         state.error = action.payload as string;
       });
 
