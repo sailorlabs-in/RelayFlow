@@ -335,14 +335,26 @@ body {
    ============================================================ */
 
 /* Glass panel */
+/* Desktop liquid glass. The same recipe as liquid-glass (mobile) at about a
+   third of the light: a faint diagonal sheen and a thin top-edge highlight
+   over the dark glass tint, so large panels on big screens stay dim. Reads
+   as glass over DesktopAmbient (features/dashboard). */
 @utility glass-panel {
-  background: var(--glass-bg);
+  background:
+    linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.05) 0%,
+      rgba(255, 255, 255, 0.008) 40%,
+      rgba(255, 255, 255, 0.025) 100%
+    ),
+    var(--glass-bg);
   -webkit-backdrop-filter: blur(24px) saturate(170%);
   backdrop-filter: blur(24px) saturate(170%);
   border: 1px solid var(--glass-border);
   box-shadow:
     var(--glass-shadow),
-    inset 0 1px 1px rgba(255, 255, 255, 0.05);
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.02);
   border-radius: 1.25rem;
   transition:
     background 0.3s cubic-bezier(0.16, 1, 0.3, 1),
@@ -3938,7 +3950,7 @@ div:has(> #add-friend-search):focus-within,
 
 /* ============================================================
    Friends (features/friends): liquid glass
-   The desktop panel is real glass (the liquid-glass utility: one backdrop
+   The desktop panel is the dim desktop glass (glass-panel: one backdrop
    blur). Cards, rows and controls inside reuse its sheen and edge light
    without a second blur, which would repaint a lot and add nothing visible.
    Mobile uses liquid-glass groups directly, like the Chats tab.
@@ -3947,15 +3959,15 @@ div:has(> #add-friend-search):focus-within,
   background:
     linear-gradient(
       155deg,
-      rgba(255, 255, 255, 0.1) 0%,
-      rgba(255, 255, 255, 0.02) 45%,
-      rgba(255, 255, 255, 0.06) 100%
+      rgba(255, 255, 255, 0.045) 0%,
+      rgba(255, 255, 255, 0.008) 45%,
+      rgba(255, 255, 255, 0.02) 100%
     ),
     color-mix(in srgb, var(--glass-bg) 55%, transparent);
   border: 1px solid var(--glass-border);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 8px 24px rgba(0, 0, 0, 0.12);
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 8px 24px rgba(0, 0, 0, 0.16);
 }
 .friends-card-link {
   transition:
@@ -3981,13 +3993,13 @@ div:has(> #add-friend-search):focus-within,
   background:
     linear-gradient(
       160deg,
-      rgba(255, 255, 255, 0.16),
-      rgba(255, 255, 255, 0.05)
+      rgba(255, 255, 255, 0.08),
+      rgba(255, 255, 255, 0.02)
     ),
     color-mix(in srgb, var(--glass-bg) 80%, transparent);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 2px 8px rgba(0, 0, 0, 0.18);
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 2px 8px rgba(0, 0, 0, 0.22);
 }
 .friends-field {
   transition:
@@ -3999,7 +4011,7 @@ div:has(> #add-friend-search):focus-within,
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .friends-ghost-btn {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 .friends-row {
   transition:
@@ -4014,7 +4026,7 @@ div:has(> #add-friend-search):focus-within,
   );
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 30%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 @media (hover: hover) {
   .friends-row:not(.friends-row-static):not(.friends-row-selected):hover,

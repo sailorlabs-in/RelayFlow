@@ -92,7 +92,7 @@ function DesktopFriends({
   children?: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <div className="liquid-glass flex flex-col flex-1 min-w-0 h-full rounded-[28px] overflow-hidden">
+    <div className="glass-panel flex flex-col flex-1 min-w-0 h-full overflow-hidden">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-3.5 border-b border-(--glass-border) shrink-0">
         {onMenuClick && (
           <button

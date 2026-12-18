@@ -20,7 +20,7 @@ export function useDashboardMotion(
     (shell) => {
       const q = gsap.utils.selector(shell);
       const rail = q('.group-rail');
-      const sidebar = q('[data-shell="nav"] > .glass-panel');
+      const sidebar = q('[data-shell="nav"] > .glass-panel:not(.group-rail)');
       const main = q('[data-shell="main"]');
 
       gsap.set([...rail, ...sidebar, ...main], { transition: 'none' });
