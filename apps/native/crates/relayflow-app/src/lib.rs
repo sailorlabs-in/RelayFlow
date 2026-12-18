@@ -6,6 +6,7 @@ slint::include_modules!();
 
 pub mod auth;
 pub mod chat;
+pub mod loaders;
 pub mod prefs;
 pub mod toast;
 
@@ -32,6 +33,7 @@ pub fn run_app() -> Result<(), Box<dyn std::error::Error>> {
 
     let ui = AppWindow::new()?;
     toast::bind(&ui);
+    loaders::bind(&ui);
     auth::apply_theme(&ui, &prefs);
     bind_theme_switcher(&ui);
 

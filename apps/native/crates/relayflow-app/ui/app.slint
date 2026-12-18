@@ -12,8 +12,9 @@ import { AuthState, Prefs } from "auth/auth_state.slint";
 import { AuthGate } from "auth/auth_gate.slint";
 import { SubmitButton } from "auth/auth_fields.slint";
 import { MessageRow, ReactionChip } from "chat/message_row.slint";
+import { LoaderPaths, PageLoader } from "components/loaders.slint";
 
-export { Theme, Toasts, ToastItem, AuthState, Prefs, MessageRow, ReactionChip }
+export { Theme, Toasts, ToastItem, AuthState, Prefs, MessageRow, ReactionChip, LoaderPaths }
 
 export component AppWindow inherits Window {
     title: "RelayFlow";
@@ -29,6 +30,14 @@ export component AppWindow inherits Window {
     property <bool> os-dark: Palette.color-scheme != ColorScheme.light;
     init => { Theme.system-dark = os-dark; }
     changed os-dark => { Theme.system-dark = os-dark; }
+
+    // ChatDashboard renders <PageLoader fullscreen /> until it has hydrated;
+    // here that is the saved-session check.
+    if AuthState.restoring : PageLoader {
+        width: parent.width;
+        height: parent.height;
+        fullscreen: true;
+    }
 
     if !AuthState.restoring && !AuthState.is-authenticated : AuthGate {
         width: parent.width;

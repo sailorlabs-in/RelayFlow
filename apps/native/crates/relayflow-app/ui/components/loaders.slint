@@ -1,0 +1,276 @@
+// Mirrors apps/chat-web/src/components/loaders (RelayLoader.tsx,
+// PageLoader.tsx, Skeleton.tsx) and the "Loaders" section of global.css.
+// Every loop runs off animation-tick(), so keyframes are plain functions of
+// time. CSS easings used here:
+// - dots: cubic-bezier(0.45, 0, 0.55, 1), a sine in-out: (1 - cos(pi x)) / 2;
+// - ripples: cubic-bezier(0.16, 1, 0.3, 1), close to expo-out: 1 - 2^(-10x);
+// - skeleton sweep and caption: ease-in-out, also taken as the sine curve.
+import { Theme } from "../theme.slint";
+
+// Rust (src/loaders.rs) builds the traced streak: Slint paths have no
+// stroke-dasharray, so it returns the visible 24% of the bubble outline that
+// starts at `progress` (0..1) of the path.
+export global LoaderPaths {
+    pure callback trace(float) -> string;
+}
+
+// One typing dot: keyframes 0%/60%/100% opacity .35 translateY(0)
+// scale(.85), 30% opacity 1 translateY(-3px) scale(1.1); 1.2s, delayed.
+component RelayDot inherits Rectangle {
+    in property <float> k; // px per viewBox unit (size / 48)
+    in property <length> cx;
+    in property <duration> delay;
+    in property <brush> paint;
+
+    property <float> u: animation-tick() < root.delay ? 0 : mod((animation-tick() - root.delay) / 1ms, 1200) / 1200;
+    property <float> v: root.u < 0.3 ? (1 - cos(180deg * root.u / 0.3)) / 2
+        : root.u < 0.6 ? 1 - (1 - cos(180deg * (root.u - 0.3) / 0.3)) / 2 : 0;
+    property <length> r: 2.6px * root.k * (0.85 + 0.25 * root.v);
+
+    x: root.cx - root.r;
+    y: 21px * root.k - 3px * root.k * root.v - root.r;
+    width: 2 * root.r;
+    height: self.width;
+    border-radius: root.r;
+    background: root.paint;
+    opacity: 0.35 + 0.65 * root.v;
+}
+
+// RelayLoader: a gradient streak traces a chat bubble (1.5s linear) while
+// three typing dots rise in turn (0, 0.16s, 0.32s).
+// size: xs 18, sm 24, md 36 (default), lg 52, xl 72.
+// tone "accent": accent gradient over a faint track in `track-color`
+// (text-theme-muted unless the caller sets a colour), track opacity .14;
+// tone "current": everything in `track-color`, track opacity .28.
+export component RelayLoader inherits Rectangle {
+    in property <length> size: 36px;
+    in property <string> tone: "accent";
+    in property <color> track-color: Theme.text-muted;
+
+    property <float> k: root.size / 48px;
+    // The SVG gradient runs (6,8) -> (42,40), about 132deg.
+    property <brush> paint: root.tone == "accent"
+        ? @linear-gradient(132deg, Theme.accent-primary 0%, Theme.accent-secondary 100%)
+        : root.track-color;
+    property <float> progress: mod(animation-tick() / 1ms, 1500) / 1500;
+
+    width: root.size;
+    height: root.size;
+
+    // Faint track: the whole bubble.
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 48;
+        viewbox-height: 48;
+        commands: "M17 9h14a9 9 0 0 1 9 9v6a9 9 0 0 1-9 9H21l-7 6.5V32.6A9 9 0 0 1 8 24v-6a9 9 0 0 1 9-9z";
+        stroke: root.track-color.with-alpha(root.tone == "accent" ? 0.14 : 0.28);
+        stroke-width: 3.2px * root.k;
+    }
+    // Moving streak (dasharray 24 76, round caps).
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 48;
+        viewbox-height: 48;
+        commands: LoaderPaths.trace(root.progress);
+        stroke: root.paint;
+        stroke-width: 3.2px * root.k;
+        stroke-line-cap: round;
+    }
+    RelayDot {
+        k: root.k;
+        cx: 17px * root.k;
+        delay: 0ms;
+        paint: root.paint;
+    }
+    RelayDot {
+        k: root.k;
+        cx: 24px * root.k;
+        delay: 160ms;
+        paint: root.paint;
+    }
+    RelayDot {
+        k: root.k;
+        cx: 31px * root.k;
+        delay: 320ms;
+        paint: root.paint;
+    }
+}
+
+// .rf-page-loader-ripple: inset 18px in the 120px box, 1.5px border;
+// scale .55 -> 1.35 and opacity .7 -> 0 over 2.4s.
+component Ripple inherits Rectangle {
+    in property <color> tint;
+    in property <duration> delay;
+
+    property <float> q: animation-tick() < root.delay ? -1 : mod((animation-tick() - root.delay) / 1ms, 2400) / 2400;
+    property <float> e: 1 - pow(2, -10 * max(root.q, 0));
+    property <float> s: 0.55 + 0.8 * root.e;
+
+    x: 60px - self.width / 2;
+    y: 60px - self.height / 2;
+    width: 84px * root.s;
+    height: self.width;
+    border-radius: self.width / 2;
+    border-width: 1.5px * root.s;
+    border-color: root.tint;
+    opacity: root.q < 0 ? 0 : 0.7 * (1 - root.e);
+}
+
+// PageLoader: the xl relay bubble over two slow ripples, with an optional
+// caption (text-[13.5px] font-medium tracking-wide, breathing .6 <-> 1).
+// Fills its parent; `fullscreen` paints the app background (bg-theme-primary).
+export component PageLoader inherits Rectangle {
+    in property <string> caption;
+    in property <bool> fullscreen: false;
+
+    background: root.fullscreen ? Theme.bg-primary : transparent;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 20px;
+        padding-top: root.fullscreen ? 0px : 64px;
+        padding-bottom: root.fullscreen ? 0px : 64px;
+
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 120px;
+                height: 120px;
+                Ripple {
+                    tint: Theme.accent-primary.with-alpha(0.45);
+                    delay: 0ms;
+                }
+                Ripple {
+                    tint: Theme.accent-secondary.with-alpha(0.40);
+                    delay: 1200ms;
+                }
+                RelayLoader {
+                    size: 72px;
+                }
+            }
+        }
+        if root.caption != "" : Text {
+            text: root.caption;
+            color: Theme.text-muted;
+            font-size: 13.5px;
+            font-weight: 500;
+            letter-spacing: 0.025 * 13.5px;
+            horizontal-alignment: center;
+            property <float> b: mod(animation-tick() / 1ms, 2400) / 2400;
+            opacity: 0.6 + 0.4 * (1 - cos(360deg * self.b)) / 2;
+        }
+    }
+}
+
+// .rf-skeleton: text-muted at 14%, with a light (text-primary 9%, 100deg,
+// transparent 20% / 80%) sweeping across, translateX(-100% -> 100%), 1.6s.
+export component SkeletonBlock inherits Rectangle {
+    background: Theme.text-muted.with-alpha(0.14);
+    clip: true;
+    property <float> u: mod(animation-tick() / 1ms, 1600) / 1600;
+    Rectangle {
+        x: parent.width * (-1 + 2 * (1 - cos(180deg * root.u)) / 2);
+        width: parent.width;
+        height: parent.height;
+        background: @linear-gradient(100deg, Theme.text-primary.with-alpha(0) 20%, Theme.text-primary.with-alpha(0.09) 50%, Theme.text-primary.with-alpha(0) 80%);
+    }
+}
+
+// .rf-skeleton-group: fades in over 0.3s ease-out.
+component SkeletonGroup inherits Rectangle {
+    property <bool> shown: false;
+    opacity: root.shown ? 1 : 0;
+    animate opacity { duration: 300ms; easing: ease-out; }
+    Timer {
+        interval: 16ms;
+        running: !root.shown;
+        triggered => { root.shown = true; }
+    }
+    @children
+}
+
+// SkeletonRows: avatar-and-two-lines rows (conversations, friends, members).
+// Each row: flex items-center gap-3 px-3 py-2.5; name bar 11px, line 9px at
+// opacity .7, widths cycling so the rows do not read as a grid.
+export component SkeletonRows inherits SkeletonGroup {
+    in property <int> count: 5;
+    in property <length> avatar: 40px;
+    property <[float]> name-widths: [0.58, 0.42, 0.66, 0.48, 0.54, 0.38, 0.62];
+    property <[float]> line-widths: [0.78, 0.64, 0.86, 0.52, 0.72, 0.60, 0.80];
+
+    VerticalLayout {
+        for i in root.count : HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            spacing: 12px;
+            alignment: stretch;
+            SkeletonBlock {
+                width: root.avatar;
+                height: root.avatar;
+                border-radius: root.avatar / 2;
+            }
+            bars := Rectangle {
+                horizontal-stretch: 1;
+                SkeletonBlock {
+                    x: 0;
+                    y: (parent.height - 28px) / 2;
+                    width: bars.width * root.name-widths[mod(i, 7)];
+                    height: 11px;
+                    border-radius: 5.5px;
+                }
+                SkeletonBlock {
+                    x: 0;
+                    y: (parent.height - 28px) / 2 + 19px;
+                    width: bars.width * root.line-widths[mod(i, 7)];
+                    height: 9px;
+                    border-radius: 4.5px;
+                    opacity: 0.7;
+                }
+            }
+        }
+    }
+}
+
+// SkeletonMessages: bubbles alternating sides (every third one is "mine",
+// on the right), gap-4 py-2; others get a 32px avatar. rounded-[18px] with
+// the tail corner rounded-md (6px); heights 40 / 58.
+export component SkeletonMessages inherits SkeletonGroup {
+    in property <int> count: 6;
+    property <[float]> widths: [0.46, 0.62, 0.34, 0.54, 0.40, 0.58, 0.30];
+
+    VerticalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 16px;
+        for i in root.count : row := Rectangle {
+            property <bool> mine: mod(i, 3) == 1;
+            property <length> bubble-w: self.width * root.widths[mod(i, 7)];
+            height: mod(i, 2) == 0 ? 40px : 58px;
+            if !row.mine : SkeletonBlock {
+                x: 0;
+                y: parent.height - 32px;
+                width: 32px;
+                height: 32px;
+                border-radius: 16px;
+            }
+            SkeletonBlock {
+                x: row.mine ? parent.width - row.bubble-w : 42px;
+                y: 0;
+                width: row.bubble-w;
+                height: parent.height;
+                border-top-left-radius: 18px;
+                border-top-right-radius: 18px;
+                border-bottom-left-radius: row.mine ? 18px : 6px;
+                border-bottom-right-radius: row.mine ? 6px : 18px;
+            }
+        }
+    }
+}
