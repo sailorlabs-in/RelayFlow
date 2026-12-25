@@ -3,12 +3,29 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Job } from 'bullmq';
-import { initServerClient } from 'vibe-message';
+import {
+  initServerClient,
+  type NotificationServerClient,
+  type VibeServerError,
+} from 'vibe-message';
+
+import {
+  buildPushOptions,
+  type PushMetadata,
+} from '../utils/push-options.util';
+
+interface PushJobData {
+  title: string;
+  body: string;
+  recipients: string[];
+  metadata: PushMetadata | null;
+  silent?: boolean;
+}
 
 @Processor(QueueNames.NOTIFICATIONS)
 export class NotificationProcessor extends WorkerHost implements OnModuleInit {
   private readonly logger = new Logger(NotificationProcessor.name);
-  private serverClient: any;
+  private serverClient?: NotificationServerClient;
 
   constructor(private readonly configService: ConfigService) {
     super();
@@ -18,7 +35,7 @@ export class NotificationProcessor extends WorkerHost implements OnModuleInit {
     this.getServerClient();
   }
 
-  private getServerClient(): any {
+  private getServerClient(): NotificationServerClient | undefined {
     if (!this.serverClient) {
       const appId =
         this.configService.get<string>('VIBE_APP_ID') ||
@@ -54,19 +71,7 @@ export class NotificationProcessor extends WorkerHost implements OnModuleInit {
     return this.serverClient;
   }
 
-  async process(
-    job: Job<
-      {
-        title: string;
-        body: string;
-        recipients: string[];
-        metadata: any;
-        silent?: boolean;
-      },
-      any,
-      string
-    >,
-  ): Promise<any> {
+  async process(job: Job<PushJobData, any, string>): Promise<any> {
     this.logger.log(`⚙ Processing job ${job.id} of type "${job.name}"...`);
     const { title, body, recipients, metadata, silent } = job.data;
 
@@ -77,6 +82,12 @@ export class NotificationProcessor extends WorkerHost implements OnModuleInit {
     Body: "${body}"
     Metadata: ${JSON.stringify(metadata)}`);
 
+    // vibe-message treats a push without targets as a broadcast to every device
+    if (recipients.length === 0) {
+      this.logger.warn(`Push job ${job.id} has no recipients. Skipping.`);
+      return { success: false, reason: 'no recipients' };
+    }
+
     const client = this.getServerClient();
     if (!client) {
       this.logger.warn(
@@ -85,32 +96,45 @@ export class NotificationProcessor extends WorkerHost implements OnModuleInit {
       return { success: false, reason: 'vibe-message not initialized' };
     }
 
-    const notificationData: any = {
-      data: metadata,
-    };
-
-    if (silent) {
-      notificationData.silent = true;
-    } else {
-      notificationData.title = title;
-      notificationData.body = body;
-      notificationData.icon = '/logo.png';
-      notificationData.click_action = '/';
-    }
+    // Retried jobs reuse the key, so a push that did go out is never sent twice.
+    // The timestamp keeps keys unique when Redis is flushed and job ids restart.
+    const idempotencyKey = `${job.name}-${job.id}-${job.timestamp}`;
 
     try {
-      const response = await client.notification({
-        notificationData,
-        externalUsers: recipients,
-      });
+      let response;
+      if (silent) {
+        response = await client.silentNotification({
+          data: metadata ?? {},
+          externalUsers: recipients,
+          idempotencyKey,
+        });
+      } else {
+        const { content, delivery } = buildPushOptions(metadata);
+        response = await client.notification({
+          notificationData: {
+            title,
+            body,
+            icon: '/logo.png',
+            click_action: '/',
+            data: metadata ?? {},
+            timestamp: job.timestamp,
+            ...content,
+          },
+          externalUsers: recipients,
+          idempotencyKey,
+          ...delivery,
+        });
+      }
       this.logger.log('vibe-message Notification sent successfully.');
       return { success: true, processedAt: new Date().toISOString(), response };
-    } catch (error: any) {
+    } catch (err) {
+      const error = err as VibeServerError;
+      const details = [error?.code, error?.status].filter(Boolean).join(' ');
       this.logger.error(
-        `Failed to send notification via vibe-message SDK: ${error?.message || error}`,
+        `Failed to send notification via vibe-message SDK${details ? ` (${details})` : ''}: ${error?.message || error}`,
         error?.stack || error,
       );
-      throw error;
+      throw err;
     }
   }
 }
