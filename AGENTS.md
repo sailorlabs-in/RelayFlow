@@ -58,7 +58,7 @@ apps/
     assets/templates/      EJS email templates
     app/
       email/               processors/email.processor.ts
-      notification/        processors/notification.processor.ts
+      notification/        processors/notification.processor.ts, utils/push-options.util.ts
       system-cleanup/      processors/, services/, utils/bucket-storage.util.ts (cron jobs)
 libs/                      each one is an npm workspace package named @chat-app/<name>
   common/                  GlobalExceptionFilter, CustomException, ResponseInterceptor, RequestIdMiddleware
@@ -135,6 +135,7 @@ Queues (`@chat-app/queues`): `emails`, `notifications`, `system-cleanup`, `realt
 
 - The gateway only **produces** jobs, except `realtime-tasks`, which it consumes itself. Long or external work (SMTP, push, cleanup) belongs in `worker-service`.
 - To add a job: add or reuse a queue name in `libs/modules/queues`, enqueue from a gateway service, and handle `job.name` in the matching worker processor.
+- **Push (vibe-message 1.2).** Producers queue `send-push` with `title`, `body`, `recipients`, `metadata` and optional `silent`. `buildPushOptions` in the worker turns the metadata into the tag, action buttons, TTL, urgency and collapse key, so add new push kinds there. Never send with an empty recipient list: the SDK treats a push without targets as a broadcast to every device. The idempotency key stays the same across job retries.
 - **Careful:** `system-cleanup` runs repeatable cron jobs **as soon as a worker starts**. These include unverified-account deletion and DM-retention message deletion with bucket media purge. Starting the worker against a database you care about **deletes data** once the jobs are due.
 
 ## Frontend notes (chat-web)
@@ -152,7 +153,7 @@ src/
     mobile/            MobileDashboard, nav bar, tab bar, action sheet, mobile tabs, useMobileBackHandler
     admin/             admin page tabs and modals
     profile/           profile page tabs, retention settings
-    notifications/     useNotificationClient (vibe-message push)
+    notifications/     useNotificationClient, PushPauseControl, utils/pushClient (vibe-message push)
   components/          UI shared by several features (Avatar, Icons, PresenceDot, ConfirmationModal, ThemeSwitcher, AnimatedEmoji, PWARegister, ThemeColorSync)
     motion/            gsap.ts (GSAP setup, useMotion), MotionDirector (modal/sheet entrances)
   store/               Redux store, slices/, socketManager.ts
@@ -166,6 +167,7 @@ src/
 - State lives in Redux Toolkit slices under `src/store/slices`. Socket events are wired in `store/socketManager.ts`. UI copy lives in `src/constants/verbiage.ts` and `@chat-app/shared-constants`.
 - The app resolves `@chat-app/shared-constants` from source through `tsconfig.json` paths and the `next.config.js` webpack alias. Keep both in sync if the lib moves.
 - **Toasts.** Show them with `showToast` (`utils/toast.ts`). Their look and motion live in `components/AppToast.tsx` (icon, close button, transition, `AppToastContainer`) and the "Toasts" section of `global.css`, tinted per type through `--rf-toast-tone`. In-app push notifications use `showNotificationToast` (`features/notifications/components/NotificationToast.tsx`): the same toast card, toned by kind (DM, group, mention, friend request).
+- **Push client.** Get the client from `getNotificationClient` and register devices with `registerPushDevice` (`features/notifications/utils/pushClient.ts`). Register the service worker only with `PUSH_SW_URL`: any other URL on the same scope replaces the worker and drops its gateway settings. `public/push-sw.js` is the vibe-message 1.2 worker plus the PWA cache and our click routing, so do not regenerate it with `npx vibe-message init --force`; after an SDK upgrade, merge the new template by hand. SDK widgets (soft-ask prompt, iOS install guide) get the app theme from the `vm-` section of `global.css`.
 - **Message rows** (`MessageBubbleRow`, `MessageCompactRow`) are `React.memo`. Pass them event handlers through `useStableHandlers` and render-time helpers as `useCallback`s, or every composer keystroke re-renders the whole feed again.
 - **API cache.** Read-heavy GETs go through `cachedGet` (`utils/ApiRequest.ts`): 60s TTL, shared in-flight requests, failures never cached. A successful mutation drops cached reads of its API domain (`/auth` clears all), socket events invalidate what they change (`invalidateForSocketEvent` in `utils/apiCache.ts`), and reconnects and session end clear everything. Do not cache the RSA public key, messages, search or admin data. When you add a socket event that changes cached data, add it to the invalidation map.
 - **Motion.** Import GSAP only from `@/components/motion/gsap`. Use `useMotion` (useGSAP that does nothing under `prefers-reduced-motion`) with a scope ref. Use `clearProps` so transforms do not linger: a transformed ancestor breaks `position: fixed` children. Elements with Tailwind `transition-*` classes need `transition: none` while GSAP animates them. Modals, sheets and popovers marked `animate-slide-up` are animated by `MotionDirector`, so do not animate them again. `MotionDirector` also plays their exit: when one unmounts, an inert copy is animated out (set `data-motion-exited` on a surface that animated itself out). For a whole screen, use `useGhostExit` from `@/components/motion/ghost`. Keep entrances short (about 0.25s, transform and opacity only), never animate `filter`, and never animate anything that sits behind glass continuously, because every blurred surface above it would repaint each frame. Decorative glows are static radial gradients, not blurred blobs. The one exception is the sign-in screen (`auth-ambient` in global.css): its glows drift slowly by transform and opacity, and the auth card has no backdrop blur so nothing re-blurs. A whole screen that slides (push, pop, edge swipe, and their ghosts) sets `data-motion-moving` while it moves, which drops the `backdrop-filter` of everything inside it until it settles. Do not stagger message rows or list rows in on open.
