@@ -45,6 +45,12 @@ describe('NotificationService (e2e)', () => {
     ]);
   });
 
+  it('never sends without recipients, which would reach everyone', async () => {
+    await t.app.get(NotificationService).sendPushNotification('t', 'b', []);
+
+    expect(vibeMock.sent).toEqual([]);
+  });
+
   it('logs and swallows a failed send', async () => {
     const service = t.app.get(NotificationService);
     vibeMock.failNext = true;

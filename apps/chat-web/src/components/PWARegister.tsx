@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { PUSH_SW_URL } from '@/features/notifications/utils/pushClient';
 
 export function PWARegister() {
   useEffect(() => {
@@ -9,7 +10,7 @@ export function PWARegister() {
     }
 
     navigator.serviceWorker
-      .register('/push-sw.js', { scope: '/' })
+      .register(PUSH_SW_URL, { scope: '/', updateViaCache: 'none' })
       .then((reg) => {
         console.log('PWA Service Worker registered with scope:', reg.scope);
       })

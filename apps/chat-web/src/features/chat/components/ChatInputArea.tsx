@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 import type { Message } from '@/store/slices/chatSlice';
 import { EmojiPicker } from './EmojiPickerWrapper';
 import { AnimatedEmoji } from '@/components/AnimatedEmoji';
+import { onComposerFocusRequest } from '@/utils/composerFocus';
 import { getEmojiSegments } from '@/utils/animatedEmoji';
 import { Avatar } from '@/components/Avatar';
 import {
@@ -129,6 +130,11 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
       opacity: 0,
       pointerEvents: 'none',
     },
+  );
+
+  useEffect(
+    () => onComposerFocusRequest(() => textareaRef.current?.focus()),
+    [],
   );
 
   // Calculate emoji picker position
