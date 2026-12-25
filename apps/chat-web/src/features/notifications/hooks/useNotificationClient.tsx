@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { initNotificationClient } from 'vibe-message';
+import type { NotificationClient, NotificationPayload } from 'vibe-message';
 import { PrintLog } from '@/utils/logger';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { registerDeviceSession, type User } from '@/store/slices/authSlice';
@@ -11,42 +11,25 @@ import {
 } from '@/store/slices/chatSlice';
 import { setActiveGroup, setActiveChannel } from '@/store/slices/groupsSlice';
 import { showNotificationToast } from '@/features/notifications/components/NotificationToast';
+import {
+  getNotificationClient,
+  registerPushDevice,
+} from '@/features/notifications/utils/pushClient';
+import { requestComposerFocus } from '@/utils/composerFocus';
 
-let globalClient: any = null;
+/** True while the soft-ask prompt is on screen, so remounts never stack a second one. */
+let softAskOpen = false;
 
-/**
- * Get or initialize the global vibe-message notification client singleton.
- */
-export function getNotificationClient() {
-  if (globalClient) {
-    return globalClient;
+/** The custom data of a push, which can arrive as an object or as JSON text. */
+function readPushData(payload?: NotificationPayload): Record<string, any> {
+  const data = payload?.data;
+  if (typeof data !== 'string') {
+    return data ?? {};
   }
-  if (typeof window === 'undefined') {
-    return null;
-  }
-
-  const appId = process.env.NEXT_PUBLIC_VIBE_APP_ID;
-  const publicKey = process.env.NEXT_PUBLIC_VIBE_PUBLIC_KEY;
-
-  if (!appId || !publicKey) {
-    console.warn(
-      'Vibe Message credentials are not set. Web push notifications are disabled.',
-    );
-    return null;
-  }
-
   try {
-    globalClient = initNotificationClient({
-      appId,
-      publicKey,
-    });
-    return globalClient;
-  } catch (error) {
-    console.error(
-      'Failed to initialize Vibe Message notification client:',
-      error,
-    );
-    return null;
+    return JSON.parse(data) ?? {};
+  } catch {
+    return {};
   }
 }
 
@@ -54,7 +37,7 @@ export function useNotificationClient(
   user: User | null,
   setIsDMMode?: (val: boolean) => void,
 ) {
-  const [client, setClient] = useState<any>(null);
+  const [client, setClient] = useState<NotificationClient | null>(null);
   const registeredUserIdRef = useRef<string | null>(null);
   const dispatch = useAppDispatch();
 
@@ -113,11 +96,25 @@ export function useNotificationClient(
 
   // Initialize client on mount
   useEffect(() => {
+    /** Opens the DM or group channel a push belongs to. */
+    const openThread = (meta: Record<string, any>) => {
+      // Call pushes carry no isDm flag, but only group pushes name a group
+      const isDm = !meta.groupId;
+      setIsDMModeRef.current?.(isDm);
+      if (isDm) {
+        dispatchRef.current(setActiveGroup(null));
+        dispatchRef.current(setActiveConversation(meta.conversationId));
+      } else {
+        dispatchRef.current(setActiveGroup(meta.groupId));
+        dispatchRef.current(setActiveChannel(meta.conversationId));
+      }
+    };
+
     const c = getNotificationClient();
     if (c) {
       setClient(c);
 
-      c.onMessage((payload: any) => {
+      c.onMessage((payload) => {
         PrintLog('Vibe Message Foreground payload:', payload);
 
         // Suppress if user turned off in-app notifications in settings
@@ -129,13 +126,11 @@ export function useNotificationClient(
         }
 
         // Extract metadata and message content
-        let meta: any = {};
+        let meta = readPushData(payload);
         let messageText = payload.body || '';
 
-        if (payload.data && Object.keys(payload.data).length > 0) {
-          meta = payload.data;
-        } else {
-          // Fallback for compatibility or if data is stringified in body
+        if (Object.keys(meta).length === 0) {
+          // Fallback for compatibility: metadata stringified in the body
           try {
             meta = JSON.parse(payload.body || '{}');
             messageText = meta.message || messageText;
@@ -167,7 +162,7 @@ export function useNotificationClient(
           return;
         }
 
-        const msgConvoId = meta.conversationId || payload.data?.conversationId;
+        const msgConvoId = meta.conversationId;
         const msgGroupId = meta.groupId || '';
         // isMention: backend sets this true when the push is for a direct @mention.
         // We never suppress @mention pushes even if the channel is active — the user
@@ -223,25 +218,6 @@ export function useNotificationClient(
         const isDm = meta.isDm === 'true' || meta.isDm === true;
         const channelLabel = `#${meta.channelName || 'general'} · ${meta.groupName || 'Group'}`;
 
-        // Opens the thread the message belongs to
-        const handleNavigate = msgConvoId
-          ? () => {
-              if (isDm) {
-                if (setIsDMModeRef.current) {
-                  setIsDMModeRef.current(true);
-                }
-                dispatchRef.current(setActiveGroup(null));
-                dispatchRef.current(setActiveConversation(msgConvoId));
-              } else {
-                if (setIsDMModeRef.current) {
-                  setIsDMModeRef.current(false);
-                }
-                dispatchRef.current(setActiveGroup(msgGroupId));
-                dispatchRef.current(setActiveChannel(msgConvoId));
-              }
-            }
-          : undefined;
-
         showNotificationToast({
           kind: isDm ? 'dm' : isMention ? 'mention' : 'group',
           senderName: meta.senderName || 'Someone',
@@ -251,36 +227,22 @@ export function useNotificationClient(
               ? `Mentioned you in ${channelLabel}`
               : channelLabel,
           message: messageText,
-          onNavigate: handleNavigate,
+          onNavigate: msgConvoId ? () => openThread(meta) : undefined,
         });
       });
 
-      c.onBackgroundMessage((payload: any) => {
-        PrintLog('Vibe Message Background click payload:', payload);
-        if (payload) {
-          const msgConvoId = payload.conversationId;
-          const msgGroupId = payload.groupId || '';
-          const isDm = payload.isDm === 'true' || payload.isDm === true;
-
-          if (msgConvoId) {
-            if (isDm) {
-              if (setIsDMMode) {
-                setIsDMMode(true);
-              }
-              dispatchRef.current(setActiveGroup(null));
-              dispatchRef.current(setActiveConversation(msgConvoId));
-            } else {
-              if (setIsDMMode) {
-                setIsDMMode(false);
-              }
-              dispatchRef.current(setActiveGroup(msgGroupId));
-              dispatchRef.current(setActiveChannel(msgConvoId));
-            }
+      const offClick = c.onNotificationClick(({ action, payload }) => {
+        PrintLog('Vibe Message notification click:', action, payload);
+        const meta = readPushData(payload);
+        if (meta.conversationId) {
+          openThread(meta);
+          if (action === 'reply') {
+            requestComposerFocus();
           }
         }
       });
 
-      c.onSilentMessage((data: any) => {
+      c.onSilentMessage((data) => {
         PrintLog('Vibe Message Silent payload:', data);
         if (data && data.action === 'clear-cache-reload') {
           PrintLog(
@@ -307,7 +269,10 @@ export function useNotificationClient(
             });
         }
       });
+
+      return offClick;
     }
+    return undefined;
   }, []);
 
   // Reactively register or unregister based on user or client changes
@@ -392,11 +357,7 @@ export function useNotificationClient(
         }
         try {
           PrintLog(`Registering device for user composite ID: ${compositeId}`);
-          await client.registerDevice({
-            externalUserId: compositeId,
-            serviceWorkerPath: '/push-sw.js',
-            serviceWorkerScope: '/',
-          });
+          await registerPushDevice(client, compositeId);
           registeredUserIdRef.current = compositeId;
           PrintLog('Device registered successfully for notifications.');
         } catch (error) {
@@ -423,12 +384,32 @@ export function useNotificationClient(
           );
         }
       }
-      // Case 4: Permission is 'default' (not granted, not denied) - do not register, do not unregister
+      // Case 4: Permission is 'default'. Explain the prompt before the browser asks,
+      // because a blocked browser prompt cannot be shown again.
       else {
-        PrintLog(
-          `Browser permission is 'default'. Skipping register/unregister.`,
-        );
         registeredUserIdRef.current = null;
+        if (!platformNotificationsEnabled || softAskOpen) {
+          return;
+        }
+        softAskOpen = true;
+        try {
+          const answer = await client.showSoftAsk({
+            title: 'Get notified about new messages?',
+            message:
+              'Hear about messages, mentions and calls when RelayFlow is in the background.',
+            allowText: 'Turn on',
+            icon: '/icon-192.png',
+          });
+          // Skip when the user signed out or switched while the prompt was open
+          if (answer === 'granted' && userRef.current?.id === user.id) {
+            await registerPushDevice(client, compositeId);
+            registeredUserIdRef.current = compositeId;
+          }
+        } catch (error) {
+          console.error('Failed to turn on push notifications:', error);
+        } finally {
+          softAskOpen = false;
+        }
       }
     };
 
@@ -445,6 +426,7 @@ export function useNotificationClient(
     const convoId = searchParams.get('notificationConvoId');
     const groupId = searchParams.get('notificationGroupId');
     const isDm = searchParams.get('isDm') === 'true';
+    const action = searchParams.get('notificationAction');
 
     if (convoId) {
       PrintLog('Redirecting via query params:', { convoId, groupId, isDm });
@@ -463,11 +445,16 @@ export function useNotificationClient(
         dispatch(setActiveChannel(convoId));
       }
 
+      if (action === 'reply') {
+        requestComposerFocus();
+      }
+
       // Clean up search parameters from URL so they don't trigger again on refresh
       const url = new URL(window.location.href);
       url.searchParams.delete('notificationConvoId');
       url.searchParams.delete('notificationGroupId');
       url.searchParams.delete('isDm');
+      url.searchParams.delete('notificationAction');
       window.history.replaceState({}, '', url.pathname + url.search);
     }
   }, [dispatch, setIsDMMode]);

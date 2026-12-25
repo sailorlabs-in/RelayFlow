@@ -1,7 +1,12 @@
 import React from 'react';
+import { getInstallState } from 'vibe-message';
 import type { DeviceSession } from '@/features/profile/types';
 import { getOrCreateDeviceToken } from '@/utils/deviceToken';
-import { getNotificationClient } from '@/features/notifications/hooks/useNotificationClient';
+import { PushPauseControl } from '@/features/notifications/components/PushPauseControl';
+import {
+  getNotificationClient,
+  registerPushDevice,
+} from '@/features/notifications/utils/pushClient';
 import { PrintLog } from '@/utils/logger';
 
 interface NotificationsTabProps {
@@ -76,6 +81,18 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({
             checked={notificationsEnabled}
             onChange={async (e) => {
               const checked = e.target.checked;
+              // iOS only allows push in the installed app: show how to install it
+              const installClient = getNotificationClient();
+              if (
+                checked &&
+                installClient &&
+                getInstallState().needsInstallForPush
+              ) {
+                installClient.showInstallGuide({
+                  title: 'Add RelayFlow to your Home Screen',
+                });
+                return;
+              }
               setNotificationsEnabled(checked);
               if (checked) {
                 try {
@@ -95,11 +112,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({
                       PrintLog(
                         'Registering device immediately on toggle ON...',
                       );
-                      await client.registerDevice({
-                        externalUserId: compositeId,
-                        serviceWorkerPath: '/push-sw.js',
-                        serviceWorkerScope: '/',
-                      });
+                      await registerPushDevice(client, compositeId);
                       PrintLog('Device registered successfully on toggle ON.');
                     }
                   }
@@ -150,6 +163,15 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({
           <label className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
             Push Notification Filters
           </label>
+
+          {user?.id && (
+            <PushPauseControl
+              key={user.id}
+              userId={user.id}
+              timeFormat={timeFormat}
+              onError={(text) => setMessage({ type: 'error', text })}
+            />
+          )}
 
           {/* In-App Toast Notifications Toggle */}
           <div className="flex items-center justify-between p-4 rounded-xl border border-[var(--glass-border)] bg-[var(--theme-btn)]">
