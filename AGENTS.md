@@ -68,6 +68,7 @@ libs/                      each one is an npm workspace package named @chat-app/
   modules/queues/          QueueNames, DEFAULT_QUEUE_JOB_OPTIONS
   modules/redis/           global RedisModule / RedisService
   persistence/database/    DatabaseModule, entities/, migrations/
+postman/                   Postman collection and local environment for the REST API
 ```
 
 ## Backend architecture rules
@@ -210,4 +211,4 @@ src/
 
 ## Keeping this file current
 
-Update this file in the same change whenever you move folders, add a lib, queue or socket event, or change the auth model.
+Update this file in the same change whenever you move folders, add a lib, queue or socket event, or change the auth model. When you add or change a REST endpoint, update `postman/RelayFlow.postman_collection.json` too.

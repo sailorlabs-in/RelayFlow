@@ -1,0 +1,4479 @@
+{
+  "info": {
+    "_postman_id": "b7c1f0de-5a3e-4c0b-9d52-6f1c2a8e4d10",
+    "name": "RelayFlow API",
+    "description": "REST API of the RelayFlow gateway.\n\n## Start\n\n1. Import the environment `RelayFlow Local` and fill in `email` and `password`. Add `friendEmail` / `friendPassword` for the walkthrough and `adminEmail` / `adminPassword` for the Admin folder.\n2. Send **Authentication → Sign in as me**. Postman keeps the session cookies.\n3. Send anything else. Requests save the ids they return, so later requests are already filled in. The Postman console says which request to send first when an id is missing.\n\nTo see everything linked together, run the **Walkthrough** folder.\n\nSign-in, register and password requests need `POST /api/crypto/encrypt`, which is off in production. Over plain http the gateway must run with `COOKIE_SECURE=false`.\n\n## Responses\n\nSuccess: `{ success: true, data, timestamp }`. Delete requests that answer 204 have no body.\n\nError: `{ success: false, statusCode, errorCode, message, path, timestamp, correlationId }`, plus `errors` for validation errors. Branch on `errorCode`, not on `message`.\n\n## How the data relates\n\n| Record | Belongs to | When the parent is deleted |\n| --- | --- | --- |\n| Friendship | 2 users: `requesterId`, `addresseeId` | Deleted |\n| Conversation (DM) | Its users, through conversation members | |\n| Conversation (channel) | Group: `groupId`. Section: `sectionId`, optional | Deleted with the group. Kept without a section |\n| Conversation member | `conversationId` + `userId`, unique together | Deleted |\n| Message | `conversationId`, `senderId`. Reply to `parentId`, optional | Deleted. A reply is kept |\n| Read receipt | `messageId` + `userId` | Deleted |\n| Group | Owner: `ownerId` | Deleted with the owner |\n| Group member | `groupId` + `userId`, unique together | Deleted |\n| Group role | `groupId` | Deleted |\n| Group section | `groupId` | Deleted |\n| Group invite | `groupId`, `createdBy` | Deleted |\n| Ownership transfer | `groupId`, `currentOwnerId`, `newOwnerId` | Deleted |\n| Update note | Author: `createdBy` | Kept without an author |\n\nSome links are plain id lists, not database relations: `roleIds` on a group member, `allowedRoleIds` on a section, and the role and user lists on a channel.\n\n## Which request fills which id\n\n| Variable | Saved by | Used by |\n| --- | --- | --- |\n| `userId` | Sign in as me, Register | Create or open a DM |\n| `friendUserId` | Send friend request, Sign in as friend, List friends | DMs, groups, members, ownership |\n| `friendRequestId` | Send friend request, List pending friend requests | Accept, decline |\n| `conversationId` | Create or open a DM, List my DMs | Messages, delete |\n| `groupId` | Create group, List my groups | Everything under Groups |\n| `roleId` | Create role, List roles | Member roles, sections, channels |\n| `sectionId` | Create section | Channels |\n| `channelId` | Create channel, List channels | Channel messages, update, delete |\n| `inviteId`, `inviteToken` | Create invite link | Resolve, join, revoke |\n| `updateNoteId` | Publish or list update notes | Mark as seen, edit, delete |\n| `targetUserId`, `targetGroupId` | Admin lists | Admin actions |\n\nSet by hand, from emails: `verificationOtp`, `twoFactorOtp`, `resetToken`, `transferToken`. Also `newPassword` when you change a password.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Walkthrough (run in order)",
+      "description": "Shows how the resources relate. Run this folder from top to bottom with the Collection Runner: each request saves the ids the next ones need.\n\nIt needs two verified accounts without 2FA: `email` / `password` and `friendEmail` / `friendPassword`. It leaves the friendship and the DM in place, and deletes the group it creates. It signs in three times and sign-in allows 5 tries a minute, so wait a minute between runs.",
+      "item": [
+        {
+          "name": "1. Sign in as me",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The API only accepts RSA-encrypted passwords. This asks the gateway to",
+                  "// encrypt {{password}} (POST /api/crypto/encrypt answers 404 in production).",
+                  "const plain = pm.variables.get('password');",
+                  "if (!plain) throw new Error('Set \"password\" in the environment first.');",
+                  "pm.sendRequest({",
+                  "  url: pm.variables.replaceIn('{{baseUrl}}/api/crypto/encrypt'),",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ password: plain }) },",
+                  "}, (err, res) => {",
+                  "  if (err || res.code !== 200) {",
+                  "    console.error('Password encryption failed', err || res.text());",
+                  "    return;",
+                  "  }",
+                  "  pm.variables.set('encryptedPassword', res.json().data.encryptedPassword);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { data } = pm.response.json();",
+                  "  if (data.user) pm.collectionVariables.set('userId', data.user.id);",
+                  "  if (data.requires2FA) {",
+                  "    pm.collectionVariables.set('twoFactorUserId', data.userId);",
+                  "    console.warn('2FA code emailed. Set \"twoFactorOtp\", then send \"Verify 2FA code\".');",
+                  "  }",
+                  "  if (data.requiresVerification) {",
+                  "    console.warn('Email not verified. Set \"verificationOtp\", then send \"Verify email\".');",
+                  "  }",
+                  "  pm.test('Signed in without 2FA or email verification', () => pm.expect(data.user).to.be.an('object'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Signs in with `{{email}}` / `{{password}}`. The gateway answers with the signed httpOnly cookies `rf_at` and `rf_rt`, which Postman stores and sends with every later request. There is one cookie jar, so signing in as someone else replaces the current session.\n\n`email` also accepts a username. The answer is `{ user }`, `{ requiresVerification, email }` or `{ requires2FA, userId, email }`.\n\nSaves `userId`.\n\n**Access:** Public (no session needed)\n\n**Rate limit:** 5 per minute",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{encryptedPassword}}\",\n  \"deviceId\": \"{{deviceId}}\",\n  \"keepMeSignedIn\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2. Send friend request (409 = already sent or friends)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 or 409', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));",
+                  "if (pm.response.code === 201) {",
+                  "  const { data } = pm.response.json();",
+                  "  pm.collectionVariables.set('friendRequestId', data.id);",
+                  "  pm.collectionVariables.set('friendUserId', data.requesterId === pm.collectionVariables.get('userId') ? data.addresseeId : data.requesterId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/friends/request",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "friends", "request"]
+            },
+            "description": "Accepts an email or a username. If the other person already sent you a request, both are matched and the friendship is accepted straight away.\n\nSaves `friendRequestId` and `friendUserId`.\n\n**Access:** Session cookie\n\n**Socket events sent:** `friend.request.received`, `friend.request.accepted`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailOrUsername\": \"{{friendEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3. Sign in as friend",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The API only accepts RSA-encrypted passwords. This asks the gateway to",
+                  "// encrypt {{friendPassword}} (POST /api/crypto/encrypt answers 404 in production).",
+                  "const plain = pm.variables.get('friendPassword');",
+                  "if (!plain) throw new Error('Set \"friendPassword\" in the environment first.');",
+                  "pm.sendRequest({",
+                  "  url: pm.variables.replaceIn('{{baseUrl}}/api/crypto/encrypt'),",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ password: plain }) },",
+                  "}, (err, res) => {",
+                  "  if (err || res.code !== 200) {",
+                  "    console.error('Password encryption failed', err || res.text());",
+                  "    return;",
+                  "  }",
+                  "  pm.variables.set('encryptedPassword', res.json().data.encryptedPassword);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { data } = pm.response.json();",
+                  "  if (data.user) pm.collectionVariables.set('friendUserId', data.user.id);",
+                  "  if (data.requires2FA) {",
+                  "    pm.collectionVariables.set('twoFactorUserId', data.userId);",
+                  "    console.warn('2FA code emailed. Set \"twoFactorOtp\", then send \"Verify 2FA code\".');",
+                  "  }",
+                  "  if (data.requiresVerification) {",
+                  "    console.warn('Email not verified. Set \"verificationOtp\", then send \"Verify email\".');",
+                  "  }",
+                  "  pm.test('Signed in without 2FA or email verification', () => pm.expect(data.user).to.be.an('object'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Signs in with `{{friendEmail}}` / `{{friendPassword}}`. The gateway answers with the signed httpOnly cookies `rf_at` and `rf_rt`, which Postman stores and sends with every later request. There is one cookie jar, so signing in as someone else replaces the current session.\n\n`email` also accepts a username. The answer is `{ user }`, `{ requiresVerification, email }` or `{ requires2FA, userId, email }`.\n\nSaves `friendUserId`.\n\n**Access:** Public (no session needed)\n\n**Rate limit:** 5 per minute",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{friendEmail}}\",\n  \"password\": \"{{encryptedPassword}}\",\n  \"deviceId\": \"{{friendDeviceId}}\",\n  \"keepMeSignedIn\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4. Find the pending request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { incoming } = pm.response.json().data;",
+                  "  const match = incoming.find((item) => item.requesterId === pm.collectionVariables.get('userId'));",
+                  "  pm.collectionVariables.set('friendRequestId', match ? match.id : '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/friends/requests",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "friends", "requests"]
+            },
+            "description": "Returns `{ incoming, outgoing }`.\n\nSaves `friendRequestId` from the incoming list.\n\n**Access:** Session cookie"
+          },
+          "response": []
+        },
+        {
+          "name": "5. Accept it",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('friendRequestId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('friendRequestId', '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/friends/requests/{{friendRequestId}}/accept",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "users",
+                "friends",
+                "requests",
+                "{{friendRequestId}}",
+                "accept"
+              ]
+            },
+            "description": "Only the person who received the request can accept it. Skipped when nothing is pending, for example when the two accounts are already friends.\n\n**Access:** Session cookie\n\n**Socket events sent:** `friend.request.accepted`"
+          },
+          "response": []
+        },
+        {
+          "name": "6. Sign in as me again",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The API only accepts RSA-encrypted passwords. This asks the gateway to",
+                  "// encrypt {{password}} (POST /api/crypto/encrypt answers 404 in production).",
+                  "const plain = pm.variables.get('password');",
+                  "if (!plain) throw new Error('Set \"password\" in the environment first.');",
+                  "pm.sendRequest({",
+                  "  url: pm.variables.replaceIn('{{baseUrl}}/api/crypto/encrypt'),",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ password: plain }) },",
+                  "}, (err, res) => {",
+                  "  if (err || res.code !== 200) {",
+                  "    console.error('Password encryption failed', err || res.text());",
+                  "    return;",
+                  "  }",
+                  "  pm.variables.set('encryptedPassword', res.json().data.encryptedPassword);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { data } = pm.response.json();",
+                  "  if (data.user) pm.collectionVariables.set('userId', data.user.id);",
+                  "  if (data.requires2FA) {",
+                  "    pm.collectionVariables.set('twoFactorUserId', data.userId);",
+                  "    console.warn('2FA code emailed. Set \"twoFactorOtp\", then send \"Verify 2FA code\".');",
+                  "  }",
+                  "  if (data.requiresVerification) {",
+                  "    console.warn('Email not verified. Set \"verificationOtp\", then send \"Verify email\".');",
+                  "  }",
+                  "  pm.test('Signed in without 2FA or email verification', () => pm.expect(data.user).to.be.an('object'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Signs in with `{{email}}` / `{{password}}`. The gateway answers with the signed httpOnly cookies `rf_at` and `rf_rt`, which Postman stores and sends with every later request. There is one cookie jar, so signing in as someone else replaces the current session.\n\n`email` also accepts a username. The answer is `{ user }`, `{ requiresVerification, email }` or `{ requires2FA, userId, email }`.\n\nSaves `userId`.\n\n**Access:** Public (no session needed)\n\n**Rate limit:** 5 per minute",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{encryptedPassword}}\",\n  \"deviceId\": \"{{deviceId}}\",\n  \"keepMeSignedIn\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "7. Friendship → DM conversation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const { data } = pm.response.json();",
+                  "  pm.collectionVariables.set('conversationId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/conversations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "chat", "conversations"]
+            },
+            "description": "Two user ids open a DM. They must be accepted friends, and an existing DM between them is returned instead of a new one.\n\nSaves `conversationId`.\n\n**Access:** Session cookie",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userIds\": [\n    \"{{userId}}\",\n    \"{{friendUserId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "8. Users → group with members",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const { data } = pm.response.json();",
+                  "  pm.collectionVariables.set('groupId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/groups",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "groups"]
+            },
+            "description": "You become the owner. `memberUserIds` are added as members. A new group has no channels, roles or sections yet.\n\nOptional: `avatarUrl`, `avatarThumbnailUrl`.\n\nSaves `groupId`.\n\n**Access:** Session cookie\n\n**Socket events sent:** `group.created`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Group\",\n  \"description\": \"Created from Postman\",\n  \"memberUserIds\": [\n    \"{{friendUserId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "9. Group → role",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const { data } = pm.response.json();",
+                  "  pm.collectionVariables.set('roleId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/groups/{{groupId}}/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "groups", "{{groupId}}", "roles"]
+            },
+            "description": "`permissions` can hold `manage_group`, `manage_channels`, `manage_roles`, `kick_members`, `send_messages`, `attach_files`, `invite_members` and `delete_other_messages`. You can only grant permissions you hold yourself, unless you own the group.\n\nOptional: `hierarchyPriority` and `colorPriority` (1 is the highest).\n\nSaves `roleId`.\n\n**Access:** Session cookie, plus the `manage_roles` group permission\n\n**Socket events sent:** `group.role.created`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Moderator\",\n  \"color\": \"#7289da\",\n  \"permissions\": [\n    \"send_messages\",\n    \"attach_files\",\n    \"invite_members\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10. Role → member",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/groups/{{groupId}}/members/{{friendUserId}}/roles",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "groups",
+                "{{groupId}}",
+                "members",
+                "{{friendUserId}}",
+                "roles"
+              ]
+            },
+            "description": "Replaces the member's whole role list, so send every role they should keep. Send `[]` to remove all.\n\n**Access:** Session cookie, plus the `manage_roles` group permission\n\n**Socket events sent:** `group.member.roles.updated`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleIds\": [\n    \"{{roleId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "11. Group + role → section",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const { data } = pm.response.json();",
+                  "  pm.collectionVariables.set('sectionId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/groups/{{groupId}}/sections",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "groups", "{{groupId}}", "sections"]
+            },
+            "description": "A section is a channel category. With `allowedRoleIds`, only members with one of those roles (and the group's managers) see it and its channels. Send `[]` to show it to everyone.\n\nSaves `sectionId`.\n\n**Access:** Session cookie, plus the `manage_channels` group permission\n\n**Socket events sent:** `group.section.created`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"DAILY TALKS\",\n  \"allowedRoleIds\": [\n    \"{{roleId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "12. Section + role → channel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const { data } = pm.response.json();",
+                  "  pm.collectionVariables.set('channelId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/groups/{{groupId}}/channels",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "groups", "{{groupId}}", "channels"]
+            },
+            "description": "Only `name` is required. It is lowercased, spaces become dashes, and it must be unique in the group.\n\n| Field | Values |\n| --- | --- |\n| `layout` | `text` (default), `bubble`, `voice` |\n| `sectionId` | A section of this group |\n| `isReadOnly` | `true` or `false` |\n| `notificationSetting` | `all` (default), `mention`, `none` |\n| `allowedRoleIds`, `readRoleIds`, `writeRoleIds`, `denyWriteRoleIds`, `hiddenFromRoleIds` | Role ids |\n| `readUserIds`, `writeUserIds`, `denyWriteUserIds`, `hiddenFromUserIds` | User ids |\n\nA channel is stored as a conversation, so its id also works in the Chat folder.\n\nSaves `channelId`.\n\n**Access:** Session cookie, plus the `manage_channels` group permission\n\n**Socket events sent:** `group.channel.created`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"announcements\",\n  \"layout\": \"text\",\n  \"sectionId\": \"{{sectionId}}\",\n  \"readRoleIds\": [\n    \"{{roleId}}\"\n  ],\n  \"writeRoleIds\": [\n    \"{{roleId}}\"\n  ],\n  \"isReadOnly\": false,\n  \"notificationSetting\": \"all\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "13. Channel → messages",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/conversations/{{channelId}}/messages?limit=50&offset=0",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "chat",
+                "conversations",
+                "{{channelId}}",
+                "messages"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "Same endpoint as DM messages, with a channel id. A channel you cannot see answers 403.\n\n**Access:** Session cookie"
+          },
+          "response": []
+        },
+        {
+          "name": "14. Group → invite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const { data } = pm.response.json();",
+                  "  pm.collectionVariables.set('inviteId', data.id);",
+                  "  pm.collectionVariables.set('inviteToken', data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/groups/{{groupId}}/invites",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "groups", "{{groupId}}", "invites"]
+            },
+            "description": "`expiresIn` is a number with `h` or `d` (`1h`, `7d`), or `never` (default).\n\nSaves `inviteId` and `inviteToken`.\n\n**Access:** Session cookie, plus the `invite_members` group permission",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expiresIn\": \"1h\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "15. Invite → group",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/groups/invite/resolve/{{inviteToken}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "groups", "invite", "resolve", "{{inviteToken}}"]
+            },
+            "description": "Shows the group behind an invite before joining it.\n\n**Access:** Session cookie"
+          },
+          "response": []
+        },
+        {
+          "name": "16. Read the whole group tree",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { data } = pm.response.json();",
+                  "  const ids = data.map((item) => item.id);",
+                  "  if (ids.length && !ids.includes(pm.collectionVariables.get('groupId'))) {",
+                  "    pm.collectionVariables.set('groupId', ids[0]);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/groups",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "groups"]
+            },
+            "description": "Every group you are in, each with its `members`, `channels`, `roles` and `sections`. There is no single-group endpoint: this is where to read one.\n\nSaves `groupId`.\n\n**Access:** Session cookie"
+          },
+          "response": []
+        },
+        {
+          "name": "17. Clean up: delete the group",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) {",
+                  "  pm.collectionVariables.set('groupId', '');",
+                  "  pm.collectionVariables.set('roleId', '');",
+                  "  pm.collectionVariables.set('sectionId', '');",
+                  "  pm.collectionVariables.set('channelId', '');",
+                  "  pm.collectionVariables.set('inviteId', '');",
+                  "  pm.collectionVariables.set('inviteToken', '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/groups/{{groupId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "groups", "{{groupId}}"]
+            },
+            "description": "**Deletes the group with its channels and messages.** Only the owner or a platform admin can do it.\n\n**Access:** Session cookie\n\n**Socket events sent:** `group.deleted`"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "description": "",
+      "item": [
+        {
+          "name": "Health check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            },
+            "description": "Checks the database, Redis and the storage bucket. It answers 200 even when something is down, so read `data.status` (`healthy` or `unhealthy`).\n\n**Access:** Public (no session needed)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "description": "Sessions are signed httpOnly cookies, never bearer tokens: `rf_at` (access, 15 minutes by default) and `rf_rt` (refresh, only sent to `/api/auth`). An `Authorization` header is ignored.\n\nNew account: Register → read the code in the email → set `verificationOtp` → Verify email.",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The API only accepts RSA-encrypted passwords. This asks the gateway to",
+                  "// encrypt {{password}} (POST /api/crypto/encrypt answers 404 in production).",
+                  "const plain = pm.variables.get('password');",
+                  "if (!plain) throw new Error('Set \"password\" in the environment first.');",
+                  "pm.sendRequest({",
+                  "  url: pm.variables.replaceIn('{{baseUrl}}/api/crypto/encrypt'),",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ password: plain }) },",
+                  "}, (err, res) => {",
+                  "  if (err || res.code !== 200) {",
+                  "    console.error('Password encryption failed', err || res.text());",
+                  "    return;",
+                  "  }",
+                  "  pm.variables.set('encryptedPassword', res.json().data.encryptedPassword);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const { data } = pm.response.json();",
+                  "  pm.collectionVariables.set('userId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "Creates an unverified account from `{{email}}`, `{{username}}` and `{{password}}` and emails a 6-digit code, valid for 24 hours. `displayName` is optional.\n\nSaves `userId`.\n\n**Access:** Public (no session needed)\n\n**Rate limit:** 5 per minute",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"username\": \"{{username}}\",\n  \"displayName\": \"{{username}}\",\n  \"password\": \"{{encryptedPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Resend verification code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/resend-verification",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "resend-verification"]
+            },
+            "description": "Emails a new code. Fails when the account is already verified.\n\n**Access:** Public (no session needed)\n\n**Rate limit:** 3 per minute",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { data } = pm.response.json();",
+                  "  if (data.user) pm.collectionVariables.set('userId', data.user.id);",
+                  "  if (data.requires2FA) {",
+                  "    pm.collectionVariables.set('twoFactorUserId', data.userId);",
+                  "    console.warn('2FA code emailed. Set \"twoFactorOtp\", then send \"Verify 2FA code\".');",
+                  "  }",
+                  "  if (data.requiresVerification) {",
+                  "    console.warn('Email not verified. Set \"verificationOtp\", then send \"Verify email\".');",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "verify-email"]
+            },
+            "description": "Set `verificationOtp` to the emailed code first. Also signs you in.\n\nSaves `userId`.\n\n**Access:** Public (no session needed)\n\n**Rate limit:** 5 per minute",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"otp\": \"{{verificationOtp}}\",\n  \"deviceId\": \"{{deviceId}}\",\n  \"keepMeSignedIn\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sign in as me",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The API only accepts RSA-encrypted passwords. This asks the gateway to",
+                  "// encrypt {{password}} (POST /api/crypto/encrypt answers 404 in production).",
+                  "const plain = pm.variables.get('password');",
+                  "if (!plain) throw new Error('Set \"password\" in the environment first.');",
+                  "pm.sendRequest({",
+                  "  url: pm.variables.replaceIn('{{baseUrl}}/api/crypto/encrypt'),",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ password: plain }) },",
+                  "}, (err, res) => {",
+                  "  if (err || res.code !== 200) {",
+                  "    console.error('Password encryption failed', err || res.text());",
+                  "    return;",
+                  "  }",
+                  "  pm.variables.set('encryptedPassword', res.json().data.encryptedPassword);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { data } = pm.response.json();",
+                  "  if (data.user) pm.collectionVariables.set('userId', data.user.id);",
+                  "  if (data.requires2FA) {",
+                  "    pm.collectionVariables.set('twoFactorUserId', data.userId);",
+                  "    console.warn('2FA code emailed. Set \"twoFactorOtp\", then send \"Verify 2FA code\".');",
+                  "  }",
+                  "  if (data.requiresVerification) {",
+                  "    console.warn('Email not verified. Set \"verificationOtp\", then send \"Verify email\".');",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Signs in with `{{email}}` / `{{password}}`. The gateway answers with the signed httpOnly cookies `rf_at` and `rf_rt`, which Postman stores and sends with every later request. There is one cookie jar, so signing in as someone else replaces the current session.\n\n`email` also accepts a username. The answer is `{ user }`, `{ requiresVerification, email }` or `{ requires2FA, userId, email }`.\n\nSaves `userId`.\n\n**Access:** Public (no session needed)\n\n**Rate limit:** 5 per minute",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{encryptedPassword}}\",\n  \"deviceId\": \"{{deviceId}}\",\n  \"keepMeSignedIn\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sign in as friend",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The API only accepts RSA-encrypted passwords. This asks the gateway to",
+                  "// encrypt {{friendPassword}} (POST /api/crypto/encrypt answers 404 in production).",
+                  "const plain = pm.variables.get('friendPassword');",
+                  "if (!plain) throw new Error('Set \"friendPassword\" in the environment first.');",
+                  "pm.sendRequest({",
+                  "  url: pm.variables.replaceIn('{{baseUrl}}/api/crypto/encrypt'),",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ password: plain }) },",
+                  "}, (err, res) => {",
+                  "  if (err || res.code !== 200) {",
+                  "    console.error('Password encryption failed', err || res.text());",
+                  "    return;",
+                  "  }",
+                  "  pm.variables.set('encryptedPassword', res.json().data.encryptedPassword);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { data } = pm.response.json();",
+                  "  if (data.user) pm.collectionVariables.set('friendUserId', data.user.id);",
+                  "  if (data.requires2FA) {",
+                  "    pm.collectionVariables.set('twoFactorUserId', data.userId);",
+                  "    console.warn('2FA code emailed. Set \"twoFactorOtp\", then send \"Verify 2FA code\".');",
+                  "  }",
+                  "  if (data.requiresVerification) {",
+                  "    console.warn('Email not verified. Set \"verificationOtp\", then send \"Verify email\".');",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Signs in with `{{friendEmail}}` / `{{friendPassword}}`. The gateway answers with the signed httpOnly cookies `rf_at` and `rf_rt`, which Postman stores and sends with every later request. There is one cookie jar, so signing in as someone else replaces the current session.\n\n`email` also accepts a username. The answer is `{ user }`, `{ requiresVerification, email }` or `{ requires2FA, userId, email }`.\n\nSaves `friendUserId`.\n\n**Access:** Public (no session needed)\n\n**Rate limit:** 5 per minute",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{friendEmail}}\",\n  \"password\": \"{{encryptedPassword}}\",\n  \"deviceId\": \"{{friendDeviceId}}\",\n  \"keepMeSignedIn\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sign in as platform admin",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The API only accepts RSA-encrypted passwords. This asks the gateway to",
+                  "// encrypt {{adminPassword}} (POST /api/crypto/encrypt answers 404 in production).",
+                  "const plain = pm.variables.get('adminPassword');",
+                  "if (!plain) throw new Error('Set \"adminPassword\" in the environment first.');",
+                  "pm.sendRequest({",
+                  "  url: pm.variables.replaceIn('{{baseUrl}}/api/crypto/encrypt'),",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ password: plain }) },",
+                  "}, (err, res) => {",
+                  "  if (err || res.code !== 200) {",
+                  "    console.error('Password encryption failed', err || res.text());",
+                  "    return;",
+                  "  }",
+                  "  pm.variables.set('encryptedPassword', res.json().data.encryptedPassword);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { data } = pm.response.json();",
+                  "  if (data.user) pm.collectionVariables.set('adminUserId', data.user.id);",
+                  "  if (data.requires2FA) {",
+                  "    pm.collectionVariables.set('twoFactorUserId', data.userId);",
+                  "    console.warn('2FA code emailed. Set \"twoFactorOtp\", then send \"Verify 2FA code\".');",
+                  "  }",
+                  "  if (data.requiresVerification) {",
+                  "    console.warn('Email not verified. Set \"verificationOtp\", then send \"Verify email\".');",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Signs in with `{{adminEmail}}` / `{{adminPassword}}`. The gateway answers with the signed httpOnly cookies `rf_at` and `rf_rt`, which Postman stores and sends with every later request. There is one cookie jar, so signing in as someone else replaces the current session.\n\n`email` also accepts a username. The answer is `{ user }`, `{ requiresVerification, email }` or `{ requires2FA, userId, email }`.\n\nSaves `adminUserId`.\n\n**Access:** Public (no session needed)\n\n**Rate limit:** 5 per minute",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{encryptedPassword}}\",\n  \"deviceId\": \"{{adminDeviceId}}\",\n  \"keepMeSignedIn\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify 2FA code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { data } = pm.response.json();",
+                  "  if (data.user) pm.collectionVariables.set('userId', data.user.id);",
+                  "  if (data.requires2FA) {",
+                  "    pm.collectionVariables.set('twoFactorUserId', data.userId);",
+                  "    console.warn('2FA code emailed. Set \"twoFactorOtp\", then send \"Verify 2FA code\".');",
+                  "  }",
+                  "  if (data.requiresVerification) {",
+                  "    console.warn('Email not verified. Set \"verificationOtp\", then send \"Verify email\".');",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-2fa",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "verify-2fa"]
+            },
+            "description": "Second step when signing in answers `requires2FA`. Set `twoFactorOtp` to the emailed code, valid for 5 minutes. `rememberDevice` lets this device skip 2FA later, if the account asks for it on new devices only.\n\n**Access:** Public (no session needed)\n\n**Rate limit:** 5 per minute",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{twoFactorUserId}}\",\n  \"otp\": \"{{twoFactorOtp}}\",\n  \"deviceId\": \"{{deviceId}}\",\n  \"rememberDevice\": true,\n  \"keepMeSignedIn\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "refresh"]
+            },
+            "description": "Reads the `rf_rt` cookie and sets new cookies. Send it when requests start answering 401 after about 15 minutes. It does not extend the session itself.\n\n**Access:** Public (no session needed)\n\n**Rate limit:** 30 per minute"
+          },
+          "response": []
+        },
+        {
+          "name": "Forgot password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/forgot-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "forgot-password"]
+            },
+            "description": "Emails a reset link, valid for 30 minutes. Answers success for unknown emails too.\n\n**Access:** Public (no session needed)\n\n**Rate limit:** 3 per minute",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reset password",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The API only accepts RSA-encrypted passwords. This asks the gateway to",
+                  "// encrypt {{newPassword}} (POST /api/crypto/encrypt answers 404 in production).",
+                  "const plain = pm.variables.get('newPassword');",
+                  "if (!plain) throw new Error('Set \"newPassword\" in the environment first.');",
+                  "pm.sendRequest({",
+                  "  url: pm.variables.replaceIn('{{baseUrl}}/api/crypto/encrypt'),",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ password: plain }) },",
+                  "}, (err, res) => {",
+                  "  if (err || res.code !== 200) {",
+                  "    console.error('Password encryption failed', err || res.text());",
+                  "    return;",
+                  "  }",
+                  "  pm.variables.set('encryptedPassword', res.json().data.encryptedPassword);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/reset-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "reset-password"]
+            },
+            "description": "Set `resetToken` to the token from the emailed link and `newPassword` to the new password. Update `password` in your environment afterwards.\n\n**Access:** Public (no session needed)\n\n**Rate limit:** 3 per minute",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"password\": \"{{encryptedPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sign out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "logout"]
+            },
+            "description": "Ends this device's session, disconnects its sockets and clears the cookies. Always succeeds.\n\n**Access:** Public (no session needed)\n\n**Rate limit:** 30 per minute"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Crypto",
+      "description": "Passwords are sent encrypted with RSA-OAEP (SHA-256), base64 encoded. The requests that need it do this for you in their pre-request script.",
+      "item": [
+        {
+          "name": "Get public key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/crypto/public-key",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "crypto", "public-key"]
+            },
+            "description": "The PEM public key clients encrypt passwords with.\n\n**Access:** Public (no session needed)"
+          },
+          "response": []
+        },
+        {
+          "name": "Encrypt a password (not in production)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/crypto/encrypt",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "crypto", "encrypt"]
+            },
+            "description": "Testing helper. Answers 404 in production.\n\n**Access:** Public (no session needed)\n\n**Rate limit:** 20 per minute",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"superpassword123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "description": "",
+      "item": [
+        {
+          "name": "Profile",
+          "description": "",
+          "item": [
+            {
+              "name": "Get my profile",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/me",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "users", "me"]
+                },
+                "description": "The signed-in user.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "Get user by id",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/{{friendUserId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "users", "{{friendUserId}}"]
+                },
+                "description": "The public view of any user.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "Search users",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/search?query=umang",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "users", "search"],
+                  "query": [
+                    {
+                      "key": "query",
+                      "value": "umang"
+                    }
+                  ]
+                },
+                "description": "Matches email or name.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "Check username",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/check-username?username=umang",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "users", "check-username"],
+                  "query": [
+                    {
+                      "key": "username",
+                      "value": "umang"
+                    }
+                  ]
+                },
+                "description": "Returns `{ available }`. Names shorter than 3 characters are never available.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "Update my profile",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/profile",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "users", "profile"]
+                },
+                "description": "Send only the fields to change.\n\n| Field | Values |\n| --- | --- |\n| `displayName`, `username` | Text. The username must be free |\n| `avatarUrl`, `avatarThumbnailUrl` | URL |\n| `themeMode`, `themeSchema` | For example `dark`, `arctic_glass` |\n| `timeFormat` | `12h`, `24h` |\n| `status` | `online`, `away`, `dnd`, `offline` |\n| `visibility` | For example `everyone` |\n| `notificationsEnabled`, `notificationsDmEnabled`, `notificationsGroupEnabled`, `notificationsInAppEnabled`, `notificationsFriendRequestEnabled` | `true`, `false` |\n| `groupNotificationPref` | `all`, `mention`, `none` |\n| `isTwoFactorEnabled`, `twoFactorOnlyNewDevice` | `true`, `false` |\n| `groupOrder`, `customThemes`, `hotReactions` | JSON arrays **as strings**, for example `\"[\\\"👍\\\"]\"` |\n| `retentionMediaDays` | 15, 30, 60, 90 (0 = forever, platform admins only) |\n| `retentionMessageDays` | 15, 30, 45, 60, 90, 180 (0 = forever) |\n\n**Access:** Session cookie\n\n**Socket events sent:** `user.self.updated`, `user.profile.updated`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"themeMode\": \"dark\",\n  \"timeFormat\": \"24h\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Change my password",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// The API only accepts RSA-encrypted passwords. This asks the gateway to",
+                      "// encrypt {{newPassword}} (POST /api/crypto/encrypt answers 404 in production).",
+                      "const plain = pm.variables.get('newPassword');",
+                      "if (!plain) throw new Error('Set \"newPassword\" in the environment first.');",
+                      "pm.sendRequest({",
+                      "  url: pm.variables.replaceIn('{{baseUrl}}/api/crypto/encrypt'),",
+                      "  method: 'POST',",
+                      "  header: { 'Content-Type': 'application/json' },",
+                      "  body: { mode: 'raw', raw: JSON.stringify({ password: plain }) },",
+                      "}, (err, res) => {",
+                      "  if (err || res.code !== 200) {",
+                      "    console.error('Password encryption failed', err || res.text());",
+                      "    return;",
+                      "  }",
+                      "  pm.variables.set('encryptedPassword', res.json().data.encryptedPassword);",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/profile",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "users", "profile"]
+                },
+                "description": "Same endpoint as \"Update my profile\". Set `newPassword` first, and update `password` in your environment afterwards.\n\n**Access:** Session cookie\n\n**Socket events sent:** `user.self.updated`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"password\": \"{{encryptedPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Friends",
+          "description": "A friendship links a requester and an addressee, and is `pending`, `accepted` or `declined`. DMs need an accepted one.",
+          "item": [
+            {
+              "name": "Find people to add",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/search-friend?query=umang",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "users", "search-friend"],
+                  "query": [
+                    {
+                      "key": "query",
+                      "value": "umang"
+                    }
+                  ]
+                },
+                "description": "Finds users by email or username, without you.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "Send friend request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "if (pm.response.code === 201) {",
+                      "  const { data } = pm.response.json();",
+                      "  pm.collectionVariables.set('friendRequestId', data.id);",
+                      "  pm.collectionVariables.set('friendUserId', data.requesterId === pm.collectionVariables.get('userId') ? data.addresseeId : data.requesterId);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/friends/request",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "users", "friends", "request"]
+                },
+                "description": "Accepts an email or a username. If the other person already sent you a request, both are matched and the friendship is accepted straight away.\n\nSaves `friendRequestId` and `friendUserId`.\n\n**Access:** Session cookie\n\n**Socket events sent:** `friend.request.received`, `friend.request.accepted`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"emailOrUsername\": \"{{friendEmail}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List pending friend requests",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  const { data } = pm.response.json();",
+                      "  const ids = data.incoming.map((item) => item.id);",
+                      "  if (ids.length && !ids.includes(pm.collectionVariables.get('friendRequestId'))) {",
+                      "    pm.collectionVariables.set('friendRequestId', ids[0]);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/friends/requests",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "users", "friends", "requests"]
+                },
+                "description": "Returns `{ incoming, outgoing }`.\n\nSaves `friendRequestId` from the incoming list.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "Accept friend request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/friends/requests/{{friendRequestId}}/accept",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "users",
+                    "friends",
+                    "requests",
+                    "{{friendRequestId}}",
+                    "accept"
+                  ]
+                },
+                "description": "Only the person who received the request can accept it.\n\n**Access:** Session cookie\n\n**Socket events sent:** `friend.request.accepted`"
+              },
+              "response": []
+            },
+            {
+              "name": "Decline friend request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/friends/requests/{{friendRequestId}}/decline",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "users",
+                    "friends",
+                    "requests",
+                    "{{friendRequestId}}",
+                    "decline"
+                  ]
+                },
+                "description": "A declined request can be sent again later.\n\n**Access:** Session cookie\n\n**Socket events sent:** `friend.request.declined`"
+              },
+              "response": []
+            },
+            {
+              "name": "List friends",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  const { data } = pm.response.json();",
+                      "  const ids = data.filter((u) => u.id !== pm.collectionVariables.get('userId')).map((item) => item.id);",
+                      "  if (ids.length && !ids.includes(pm.collectionVariables.get('friendUserId'))) {",
+                      "    pm.collectionVariables.set('friendUserId', ids[0]);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/friends",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "users", "friends"]
+                },
+                "description": "Saves `friendUserId`.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "Remove friend",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/friends/{{friendUserId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "users", "friends", "{{friendUserId}}"]
+                },
+                "description": "Removes the friendship for both people.\n\n**Access:** Session cookie\n\n**Socket events sent:** `friend.removed`"
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Devices",
+          "description": "Each sign-in belongs to a `deviceId`. The collection creates one per account on first use.",
+          "item": [
+            {
+              "name": "List my devices",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  const other = pm.response.json().data.find((d) => d.deviceId !== pm.collectionVariables.get('deviceId'));",
+                      "  pm.collectionVariables.set('otherDeviceId', other ? other.deviceId : '');",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/devices",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "users", "devices"]
+                },
+                "description": "Saves `otherDeviceId`: a signed-in device other than this one.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "Register device",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/devices/register",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "users", "devices", "register"]
+                },
+                "description": "Adds this device, or refreshes its last activity.\n\n**Access:** Session cookie",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"deviceId\": \"{{deviceId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Turn device notifications on or off",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/devices/{{deviceId}}/notification",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "users",
+                    "devices",
+                    "{{deviceId}}",
+                    "notification"
+                  ]
+                },
+                "description": "**Access:** Session cookie",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"enabled\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Send test notification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/devices/{{deviceId}}/test-notification",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "users",
+                    "devices",
+                    "{{deviceId}}",
+                    "test-notification"
+                  ]
+                },
+                "description": "Queues a push. The worker service must be running to deliver it.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "Sign out another device",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/devices/{{otherDeviceId}}/logout",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "users",
+                    "devices",
+                    "{{otherDeviceId}}",
+                    "logout"
+                  ]
+                },
+                "description": "Ends that device's session and disconnects its sockets. Send \"List my devices\" first.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Update notes",
+          "description": "What users see. Admins write the notes in Admin → Update notes.",
+          "item": [
+            {
+              "name": "List unseen update notes",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  const { data } = pm.response.json();",
+                      "  const ids = data.map((item) => item.id);",
+                      "  if (ids.length && !ids.includes(pm.collectionVariables.get('updateNoteId'))) {",
+                      "    pm.collectionVariables.set('updateNoteId', ids[0]);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/update-notes/unseen",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "users", "update-notes", "unseen"]
+                },
+                "description": "Notes newer than the last one you marked as seen.\n\nSaves `updateNoteId`.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "List all update notes",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  const { data } = pm.response.json();",
+                      "  const ids = data.map((item) => item.id);",
+                      "  if (ids.length && !ids.includes(pm.collectionVariables.get('updateNoteId'))) {",
+                      "    pm.collectionVariables.set('updateNoteId', ids[0]);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/update-notes/all",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "users", "update-notes", "all"]
+                },
+                "description": "Saves `updateNoteId`.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "Mark update note as seen",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/update-notes/{{updateNoteId}}/mark-seen",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "users",
+                    "update-notes",
+                    "{{updateNoteId}}",
+                    "mark-seen"
+                  ]
+                },
+                "description": "**Access:** Session cookie"
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Chat",
+      "description": "A conversation is a DM or a group channel. Sending, editing, deleting and reacting to messages have **no REST endpoint**: they go through Socket.IO, which a collection file cannot hold. To try them, create a Socket.IO request in Postman for `{{baseUrl}}/chat` with a `Cookie: rf_at=...` header copied from Postman's cookie manager.\n\n| Event to send | Payload |\n| --- | --- |\n| `join.conversation`, `leave.conversation`, `messages.read`, `typing.started`, `typing.stopped` | `{ conversationId }` |\n| `send.message` | `{ conversationId, content, parentId?, media? }` |\n| `edit.message` | `{ messageId, conversationId, content }` |\n| `delete.message` | `{ messageId, conversationId }` |\n| `toggle.reaction` | `{ messageId, conversationId, emoji }` |\n| `user.status.update` | `{ status, autoStatus? }` |\n| `voice.join`, `voice.ping.nonjoined` | `{ groupId, channelId }` |\n| `voice.state.update` | `{ isMuted, isDeafened }` |\n| `voice.leave` | none |\n| `voice.disconnect.user` | `{ groupId, targetUserId }` |\n| `voice.signal` | `{ targetUserId, signal }` |\n| `dm.call.start`, `dm.call.accept`, `dm.call.reject`, `dm.call.hangup` | `{ targetUserId, conversationId }` |",
+      "item": [
+        {
+          "name": "Create or open a DM",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const { data } = pm.response.json();",
+                  "  pm.collectionVariables.set('conversationId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/conversations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "chat", "conversations"]
+            },
+            "description": "Two user ids open a DM. They must be accepted friends, and an existing DM between them is returned instead of a new one.\n\nSaves `conversationId`.\n\n**Access:** Session cookie",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userIds\": [\n    \"{{userId}}\",\n    \"{{friendUserId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List my DMs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { data } = pm.response.json();",
+                  "  const ids = data.map((item) => item.id);",
+                  "  if (ids.length && !ids.includes(pm.collectionVariables.get('conversationId'))) {",
+                  "    pm.collectionVariables.set('conversationId', ids[0]);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/conversations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "chat", "conversations"]
+            },
+            "description": "DMs only, each with its members, last message and retention policy. Channels are listed under Groups.\n\nSaves `conversationId`.\n\n**Access:** Session cookie"
+          },
+          "response": []
+        },
+        {
+          "name": "List messages",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/conversations/{{conversationId}}/messages?limit=50&offset=0",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "chat",
+                "conversations",
+                "{{conversationId}}",
+                "messages"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "Works for a DM or a channel id. `limit` defaults to 50 and `offset` to 0.\n\n**Access:** Session cookie"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete conversation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('conversationId', '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/conversations/{{conversationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "chat", "conversations", "{{conversationId}}"]
+            },
+            "description": "**Deletes the conversation and its messages for everyone.** For a channel you also need `manage_channels`.\n\n**Access:** Session cookie\n\n**Socket events sent:** `conversation.deleted`"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Groups",
+      "description": "A group holds members, roles, sections and channels. The owner and group admins hold every permission; other members get theirs from their roles.",
+      "item": [
+        {
+          "name": "Groups",
+          "description": "",
+          "item": [
+            {
+              "name": "Create group",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "if (pm.response.code === 201) {",
+                      "  const { data } = pm.response.json();",
+                      "  pm.collectionVariables.set('groupId', data.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups"]
+                },
+                "description": "You become the owner. `memberUserIds` are added as members. A new group has no channels, roles or sections yet.\n\nOptional: `avatarUrl`, `avatarThumbnailUrl`.\n\nSaves `groupId`.\n\n**Access:** Session cookie\n\n**Socket events sent:** `group.created`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Group\",\n  \"description\": \"Created from Postman\",\n  \"memberUserIds\": [\n    \"{{friendUserId}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List my groups",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  const { data } = pm.response.json();",
+                      "  const ids = data.map((item) => item.id);",
+                      "  if (ids.length && !ids.includes(pm.collectionVariables.get('groupId'))) {",
+                      "    pm.collectionVariables.set('groupId', ids[0]);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups"]
+                },
+                "description": "Every group you are in, each with its `members`, `channels`, `roles` and `sections`. There is no single-group endpoint: this is where to read one.\n\nSaves `groupId`.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "Update group",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "{{groupId}}"]
+                },
+                "description": "`name` is required, even when you only change another field. Optional: `description`, `avatarUrl`, `avatarThumbnailUrl`.\n\n**Access:** Session cookie, plus the `manage_group` group permission\n\n**Socket events sent:** `group.updated`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Group\",\n  \"description\": \"Updated from Postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Set my notification preference",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/notification-pref",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "{{groupId}}", "notification-pref"]
+                },
+                "description": "`all`, `mention` or `none`, for you in this group only.\n\n**Access:** Session cookie",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"notificationPref\": \"mention\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Toggle ghost mode",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/ghost",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "{{groupId}}", "ghost"]
+                },
+                "description": "Hides or shows a platform admin in the member list. The admin must be a member of the group.\n\n**Access:** Session cookie of a platform admin\n\n**Socket events sent:** `group.updated`, `voice.state.changed`"
+              },
+              "response": []
+            },
+            {
+              "name": "Delete group",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204', () => pm.response.to.have.status(204));",
+                      "if (pm.response.code === 204) {",
+                      "  pm.collectionVariables.set('groupId', '');",
+                      "  pm.collectionVariables.set('roleId', '');",
+                      "  pm.collectionVariables.set('sectionId', '');",
+                      "  pm.collectionVariables.set('channelId', '');",
+                      "  pm.collectionVariables.set('inviteId', '');",
+                      "  pm.collectionVariables.set('inviteToken', '');",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "{{groupId}}"]
+                },
+                "description": "**Deletes the group with its channels and messages.** Only the owner or a platform admin can do it.\n\n**Access:** Session cookie\n\n**Socket events sent:** `group.deleted`"
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Members",
+          "description": "",
+          "item": [
+            {
+              "name": "Add members",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/members",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "{{groupId}}", "members"]
+                },
+                "description": "You must be a member. People already in the group are skipped, and the answer holds only the new members.\n\n**Access:** Session cookie\n\n**Socket events sent:** `group.member.added`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userIds\": [\n    \"{{friendUserId}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Set member roles",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/members/{{friendUserId}}/roles",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "groups",
+                    "{{groupId}}",
+                    "members",
+                    "{{friendUserId}}",
+                    "roles"
+                  ]
+                },
+                "description": "Replaces the member's whole role list, so send every role they should keep. Send `[]` to remove all.\n\n**Access:** Session cookie, plus the `manage_roles` group permission\n\n**Socket events sent:** `group.member.roles.updated`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"roleIds\": [\n    \"{{roleId}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Remove member",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204', () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/members/{{friendUserId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "groups",
+                    "{{groupId}}",
+                    "members",
+                    "{{friendUserId}}"
+                  ]
+                },
+                "description": "The owner cannot be removed.\n\n**Access:** Session cookie, plus the `kick_members` group permission\n\n**Socket events sent:** `group.member.removed`, `group.updated`"
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Invites",
+          "description": "",
+          "item": [
+            {
+              "name": "Create invite link",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "if (pm.response.code === 201) {",
+                      "  const { data } = pm.response.json();",
+                      "  pm.collectionVariables.set('inviteId', data.id);",
+                      "  pm.collectionVariables.set('inviteToken', data.token);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/invites",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "{{groupId}}", "invites"]
+                },
+                "description": "`expiresIn` is a number with `h` or `d` (`1h`, `7d`), or `never` (default).\n\nSaves `inviteId` and `inviteToken`.\n\n**Access:** Session cookie, plus the `invite_members` group permission",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"expiresIn\": \"1h\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List invite links",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  const { data } = pm.response.json();",
+                      "  const ids = data.map((item) => item.id);",
+                      "  if (ids.length && !ids.includes(pm.collectionVariables.get('inviteId'))) {",
+                      "    pm.collectionVariables.set('inviteId', ids[0]);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/invites",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "{{groupId}}", "invites"]
+                },
+                "description": "Saves `inviteId`.\n\n**Access:** Session cookie, plus the `invite_members` group permission"
+              },
+              "response": []
+            },
+            {
+              "name": "Resolve invite",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/invite/resolve/{{inviteToken}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "groups",
+                    "invite",
+                    "resolve",
+                    "{{inviteToken}}"
+                  ]
+                },
+                "description": "Shows the group behind an invite before joining it.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "Join with invite",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/invite/accept/{{inviteToken}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "groups",
+                    "invite",
+                    "accept",
+                    "{{inviteToken}}"
+                  ]
+                },
+                "description": "Adds the signed-in user to the group. Does nothing when they are already in it.\n\n**Access:** Session cookie\n\n**Socket events sent:** `group.member.added`"
+              },
+              "response": []
+            },
+            {
+              "name": "Revoke invite link",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204', () => pm.response.to.have.status(204));",
+                      "if (pm.response.code === 204) {",
+                      "  pm.collectionVariables.set('inviteId', '');",
+                      "  pm.collectionVariables.set('inviteToken', '');",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/invites/{{inviteId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "groups",
+                    "{{groupId}}",
+                    "invites",
+                    "{{inviteId}}"
+                  ]
+                },
+                "description": "Allowed for the group owner, the invite's creator and platform admins.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Roles",
+          "description": "",
+          "item": [
+            {
+              "name": "Create role",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "if (pm.response.code === 201) {",
+                      "  const { data } = pm.response.json();",
+                      "  pm.collectionVariables.set('roleId', data.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/roles",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "{{groupId}}", "roles"]
+                },
+                "description": "`permissions` can hold `manage_group`, `manage_channels`, `manage_roles`, `kick_members`, `send_messages`, `attach_files`, `invite_members` and `delete_other_messages`. You can only grant permissions you hold yourself, unless you own the group.\n\nOptional: `hierarchyPriority` and `colorPriority` (1 is the highest).\n\nSaves `roleId`.\n\n**Access:** Session cookie, plus the `manage_roles` group permission\n\n**Socket events sent:** `group.role.created`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Moderator\",\n  \"color\": \"#7289da\",\n  \"permissions\": [\n    \"send_messages\",\n    \"attach_files\",\n    \"invite_members\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List roles",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  const { data } = pm.response.json();",
+                      "  const ids = data.map((item) => item.id);",
+                      "  if (ids.length && !ids.includes(pm.collectionVariables.get('roleId'))) {",
+                      "    pm.collectionVariables.set('roleId', ids[0]);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/roles",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "{{groupId}}", "roles"]
+                },
+                "description": "Highest role first.\n\nSaves `roleId`.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "Update role",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/roles/{{roleId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "groups",
+                    "{{groupId}}",
+                    "roles",
+                    "{{roleId}}"
+                  ]
+                },
+                "description": "Optional: `hierarchyPriority`, `colorPriority`. Unless you own the group, you can only edit roles below your own.\n\n**Access:** Session cookie, plus the `manage_roles` group permission\n\n**Socket events sent:** `group.role.updated`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Moderator\",\n  \"color\": \"#e67e22\",\n  \"permissions\": [\n    \"send_messages\",\n    \"kick_members\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Reorder roles",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/roles/reorder",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "{{groupId}}", "roles", "reorder"]
+                },
+                "description": "Role ids from highest to lowest.\n\n**Access:** Session cookie, plus the `manage_roles` group permission\n\n**Socket events sent:** `group.roles.reordered`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"roleIds\": [\n    \"{{roleId}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update role priorities",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/roles/batch",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "{{groupId}}", "roles", "batch"]
+                },
+                "description": "Sets the hierarchy and colour order of several roles at once.\n\n**Access:** Session cookie, plus the `manage_roles` group permission\n\n**Socket events sent:** `group.roles.reordered`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"roles\": [\n    {\n      \"id\": \"{{roleId}}\",\n      \"hierarchyPriority\": 1,\n      \"colorPriority\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete role",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204', () => pm.response.to.have.status(204));",
+                      "if (pm.response.code === 204) {",
+                      "  pm.collectionVariables.set('roleId', '');",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/roles/{{roleId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "groups",
+                    "{{groupId}}",
+                    "roles",
+                    "{{roleId}}"
+                  ]
+                },
+                "description": "**Access:** Session cookie, plus the `manage_roles` group permission\n\n**Socket events sent:** `group.role.deleted`"
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Sections",
+          "description": "",
+          "item": [
+            {
+              "name": "Create section",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "if (pm.response.code === 201) {",
+                      "  const { data } = pm.response.json();",
+                      "  pm.collectionVariables.set('sectionId', data.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/sections",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "{{groupId}}", "sections"]
+                },
+                "description": "A section is a channel category. With `allowedRoleIds`, only members with one of those roles (and the group's managers) see it and its channels. Send `[]` to show it to everyone.\n\nSaves `sectionId`.\n\n**Access:** Session cookie, plus the `manage_channels` group permission\n\n**Socket events sent:** `group.section.created`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"DAILY TALKS\",\n  \"allowedRoleIds\": [\n    \"{{roleId}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update section",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/sections/{{sectionId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "groups",
+                    "{{groupId}}",
+                    "sections",
+                    "{{sectionId}}"
+                  ]
+                },
+                "description": "Send only the fields to change.\n\n**Access:** Session cookie, plus the `manage_channels` group permission\n\n**Socket events sent:** `group.section.updated`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"DAILY TALKS\",\n  \"allowedRoleIds\": [],\n  \"position\": 0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Reorder sections",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/sections/reorder",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "groups",
+                    "{{groupId}}",
+                    "sections",
+                    "reorder"
+                  ]
+                },
+                "description": "Section ids from top to bottom.\n\n**Access:** Session cookie, plus the `manage_channels` group permission\n\n**Socket events sent:** `group.sections.reordered`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sectionIds\": [\n    \"{{sectionId}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete section",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204', () => pm.response.to.have.status(204));",
+                      "if (pm.response.code === 204) {",
+                      "  pm.collectionVariables.set('sectionId', '');",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/sections/{{sectionId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "groups",
+                    "{{groupId}}",
+                    "sections",
+                    "{{sectionId}}"
+                  ]
+                },
+                "description": "**Access:** Session cookie, plus the `manage_channels` group permission\n\n**Socket events sent:** `group.section.deleted`"
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Channels",
+          "description": "",
+          "item": [
+            {
+              "name": "Create channel",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "if (pm.response.code === 201) {",
+                      "  const { data } = pm.response.json();",
+                      "  pm.collectionVariables.set('channelId', data.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/channels",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "{{groupId}}", "channels"]
+                },
+                "description": "Only `name` is required. It is lowercased, spaces become dashes, and it must be unique in the group.\n\n| Field | Values |\n| --- | --- |\n| `layout` | `text` (default), `bubble`, `voice` |\n| `sectionId` | A section of this group |\n| `isReadOnly` | `true` or `false` |\n| `notificationSetting` | `all` (default), `mention`, `none` |\n| `allowedRoleIds`, `readRoleIds`, `writeRoleIds`, `denyWriteRoleIds`, `hiddenFromRoleIds` | Role ids |\n| `readUserIds`, `writeUserIds`, `denyWriteUserIds`, `hiddenFromUserIds` | User ids |\n\nA channel is stored as a conversation, so its id also works in the Chat folder.\n\nSaves `channelId`.\n\n**Access:** Session cookie, plus the `manage_channels` group permission\n\n**Socket events sent:** `group.channel.created`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"announcements\",\n  \"layout\": \"text\",\n  \"sectionId\": \"{{sectionId}}\",\n  \"readRoleIds\": [\n    \"{{roleId}}\"\n  ],\n  \"writeRoleIds\": [\n    \"{{roleId}}\"\n  ],\n  \"isReadOnly\": false,\n  \"notificationSetting\": \"all\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List channels",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  const { data } = pm.response.json();",
+                      "  const ids = data.map((item) => item.id);",
+                      "  if (ids.length && !ids.includes(pm.collectionVariables.get('channelId'))) {",
+                      "    pm.collectionVariables.set('channelId', ids[0]);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/channels",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "{{groupId}}", "channels"]
+                },
+                "description": "Only the channels you are allowed to see.\n\nSaves `channelId`.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "List channel messages",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/chat/conversations/{{channelId}}/messages?limit=50&offset=0",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "chat",
+                    "conversations",
+                    "{{channelId}}",
+                    "messages"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "50"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    }
+                  ]
+                },
+                "description": "Same endpoint as DM messages, with a channel id. A channel you cannot see answers 403.\n\n**Access:** Session cookie"
+              },
+              "response": []
+            },
+            {
+              "name": "Update channel",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/channels/{{channelId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "groups",
+                    "{{groupId}}",
+                    "channels",
+                    "{{channelId}}"
+                  ]
+                },
+                "description": "`name` is required. Takes the same optional fields as \"Create channel\", except `layout` and `sectionId` (use \"Reorder channels\" to move it).\n\n**Access:** Session cookie, plus the `manage_channels` group permission\n\n**Socket events sent:** `group.channel.updated`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"announcements\",\n  \"isReadOnly\": true,\n  \"notificationSetting\": \"mention\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Reorder channels",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/channels/reorder",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "groups",
+                    "{{groupId}}",
+                    "channels",
+                    "reorder"
+                  ]
+                },
+                "description": "Also moves channels between sections. Use `null` as `sectionId` for no section.\n\n**Access:** Session cookie, plus the `manage_channels` group permission\n\n**Socket events sent:** `group.channels.reordered`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"channelOrders\": [\n    {\n      \"channelId\": \"{{channelId}}\",\n      \"sectionId\": \"{{sectionId}}\",\n      \"position\": 0\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete channel",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204', () => pm.response.to.have.status(204));",
+                      "if (pm.response.code === 204) {",
+                      "  pm.collectionVariables.set('channelId', '');",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/channels/{{channelId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "groups",
+                    "{{groupId}}",
+                    "channels",
+                    "{{channelId}}"
+                  ]
+                },
+                "description": "**Deletes the channel and its messages.**\n\n**Access:** Session cookie, plus the `manage_channels` group permission\n\n**Socket events sent:** `group.channel.deleted`"
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Ownership",
+          "description": "",
+          "item": [
+            {
+              "name": "Request ownership transfer",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/{{groupId}}/transfer-ownership",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "{{groupId}}", "transfer-ownership"]
+                },
+                "description": "Owner or platform admin only. The new owner must be a member and gets a link by email, valid for 24 hours.\n\n**Access:** Session cookie",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"newOwnerId\": \"{{friendUserId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Accept ownership transfer",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/groups/transfer-ownership/accept",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "groups", "transfer-ownership", "accept"]
+                },
+                "description": "Sign in as the new owner and set `transferToken` to the token from the email. The previous owner becomes a normal member.\n\n**Access:** Session cookie\n\n**Socket events sent:** `group.updated`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{transferToken}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "description": "For platform admins (`user.role = admin`). Send Authentication → \"Sign in as platform admin\" first.",
+      "item": [
+        {
+          "name": "Promote the first admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/bootstrap",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "bootstrap"]
+            },
+            "description": "Makes `{{adminEmail}}` a platform admin. Works only while no admin exists. The migrations already create a service admin, so this normally answers 403 `admin.bootstrap-disabled`: ask an existing admin to use \"Set platform role\" instead.\n\n**Known issue:** the promoted user's cached profile keeps the old role, and signing in again writes it back. Delete the Redis key `user:profile:<userId>` right after this call, before signing in.\n\n**Access:** Public (no session needed)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Users",
+          "description": "`targetUserId` is the user being managed.",
+          "item": [
+            {
+              "name": "List users",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  const { data } = pm.response.json();",
+                      "  const ids = data.filter((u) => u.role !== 'admin').map((item) => item.id);",
+                      "  if (ids.length && !ids.includes(pm.collectionVariables.get('targetUserId'))) {",
+                      "    pm.collectionVariables.set('targetUserId', ids[0]);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/users",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "users"]
+                },
+                "description": "Every user, with live presence.\n\nSaves `targetUserId`: the first user who is not an admin.\n\n**Access:** Session cookie of a platform admin"
+              },
+              "response": []
+            },
+            {
+              "name": "Warn user",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/users/{{targetUserId}}/warning",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "admin",
+                    "users",
+                    "{{targetUserId}}",
+                    "warning"
+                  ]
+                },
+                "description": "**Access:** Session cookie of a platform admin\n\n**Socket events sent:** `user.warned`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Please follow the community rules.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Set platform role",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/users/{{targetUserId}}/role",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "users", "{{targetUserId}}", "role"]
+                },
+                "description": "`user` or `admin`.\n\n**Access:** Session cookie of a platform admin\n\n**Socket events sent:** `user.role.updated`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"role\": \"user\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Change user identity",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/users/{{targetUserId}}/identity",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "admin",
+                    "users",
+                    "{{targetUserId}}",
+                    "identity"
+                  ]
+                },
+                "description": "Needs a `reason` and at least one of `displayName` and `username`. The user is told the reason.\n\n**Access:** Session cookie of a platform admin\n\n**Socket events sent:** `admin.identity.updated`, `user.profile.updated`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"displayName\": \"New Name\",\n  \"reason\": \"Inappropriate display name\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Send friend request as admin",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/users/{{targetUserId}}/send-friend-request",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "admin",
+                    "users",
+                    "{{targetUserId}}",
+                    "send-friend-request"
+                  ]
+                },
+                "description": "**Access:** Session cookie of a platform admin\n\n**Socket events sent:** `friend.request.received`, `friend.request.accepted`"
+              },
+              "response": []
+            },
+            {
+              "name": "Reload user devices",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/users/{{targetUserId}}/reset",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "users", "{{targetUserId}}", "reset"]
+                },
+                "description": "Queues a silent push that clears the cache and reloads the app on the user's devices.\n\n**Access:** Session cookie of a platform admin"
+              },
+              "response": []
+            },
+            {
+              "name": "Reload every user's devices",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/users/reset-all",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "users", "reset-all"]
+                },
+                "description": "**Affects every user on the platform.** Same as \"Reload user devices\", for everyone.\n\n**Access:** Session cookie of a platform admin"
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Groups",
+          "description": "",
+          "item": [
+            {
+              "name": "List all groups",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  const { data } = pm.response.json();",
+                      "  const ids = data.map((item) => item.id);",
+                      "  if (ids.length && !ids.includes(pm.collectionVariables.get('targetGroupId'))) {",
+                      "    pm.collectionVariables.set('targetGroupId', ids[0]);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/groups",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "groups"]
+                },
+                "description": "Every group with its owner and member count.\n\nSaves `targetGroupId`.\n\n**Access:** Session cookie of a platform admin"
+              },
+              "response": []
+            },
+            {
+              "name": "Add user to group",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/groups/{{targetGroupId}}/members",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "admin",
+                    "groups",
+                    "{{targetGroupId}}",
+                    "members"
+                  ]
+                },
+                "description": "Adds the user without an invite. Fails when they are already a member.\n\n**Access:** Session cookie of a platform admin\n\n**Socket events sent:** `group.member.added`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": \"{{targetUserId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Update notes",
+          "description": "",
+          "item": [
+            {
+              "name": "Publish update note",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "if (pm.response.code === 201) {",
+                      "  const { data } = pm.response.json();",
+                      "  pm.collectionVariables.set('updateNoteId', data.note.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/update-notes",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "update-notes"]
+                },
+                "description": "**Shown to every online user straight away.**\n\nSaves `updateNoteId`.\n\n**Access:** Session cookie of a platform admin\n\n**Socket events sent:** `platform.update-note.published`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"What is new\",\n  \"content\": \"Release details go here.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List update notes",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  const { data } = pm.response.json();",
+                      "  const ids = data.map((item) => item.id);",
+                      "  if (ids.length && !ids.includes(pm.collectionVariables.get('updateNoteId'))) {",
+                      "    pm.collectionVariables.set('updateNoteId', ids[0]);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/update-notes",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "update-notes"]
+                },
+                "description": "With their authors.\n\nSaves `updateNoteId`.\n\n**Access:** Session cookie of a platform admin"
+              },
+              "response": []
+            },
+            {
+              "name": "Edit update note",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/update-notes/{{updateNoteId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "update-notes", "{{updateNoteId}}"]
+                },
+                "description": "Needs at least one of `title` and `content`.\n\n**Access:** Session cookie of a platform admin",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"What is new (edited)\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete update note",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  pm.collectionVariables.set('updateNoteId', '');",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/update-notes/{{updateNoteId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "update-notes", "{{updateNoteId}}"]
+                },
+                "description": "**Access:** Session cookie of a platform admin"
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Queues",
+          "description": "",
+          "item": [
+            {
+              "name": "Notification queue stats",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/queues/stats",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "queues", "stats"]
+                },
+                "description": "**Access:** Session cookie of a platform admin"
+              },
+              "response": []
+            },
+            {
+              "name": "Clean notification queue",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/queues/clean",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "queues", "clean"]
+                },
+                "description": "**Removes finished jobs.** `type` is `completed`, `failed` or `all` (default). `gracePeriodMs` keeps jobs younger than that.\n\n**Access:** Session cookie of a platform admin",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"completed\",\n  \"gracePeriodMs\": 3600000\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Docs and dashboards",
+      "description": "These use basic auth, not the session.",
+      "item": [
+        {
+          "name": "OpenAPI document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/docs-json",
+              "host": ["{{baseUrl}}"],
+              "path": ["docs-json"]
+            },
+            "description": "The Swagger document as JSON. The Swagger page itself is at `{{baseUrl}}/docs`.\n\n**Access:** Basic auth",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{docsUsername}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{docsPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Bull Board",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/queues",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "queues"]
+            },
+            "description": "The queue dashboard page. Best opened in a browser. A platform admin's session also works.\n\n**Access:** Basic auth",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{boardUsername}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{boardPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Give each account its own device id on first use.",
+          "['deviceId', 'friendDeviceId', 'adminDeviceId'].forEach((key) => {",
+          "  if (!pm.collectionVariables.get(key)) {",
+          "    pm.collectionVariables.set(key, pm.variables.replaceIn('{{$guid}}'));",
+          "  }",
+          "});",
+          "",
+          "// Say which request to send first when an id is missing.",
+          "const savedBy = {",
+          "  \"userId\": \"Sign in as me\",",
+          "  \"friendUserId\": \"Sign in as friend\\\" or \\\"List friends\",",
+          "  \"twoFactorUserId\": \"Sign in as me\",",
+          "  \"friendRequestId\": \"List pending friend requests\",",
+          "  \"conversationId\": \"Create or open a DM\",",
+          "  \"groupId\": \"Create group\",",
+          "  \"roleId\": \"Create role\",",
+          "  \"sectionId\": \"Create section\",",
+          "  \"channelId\": \"Create channel\",",
+          "  \"inviteId\": \"Create invite link\",",
+          "  \"inviteToken\": \"Create invite link\",",
+          "  \"updateNoteId\": \"List all update notes\",",
+          "  \"targetUserId\": \"Admin → List users\",",
+          "  \"targetGroupId\": \"Admin → List all groups\",",
+          "  \"otherDeviceId\": \"List my devices\"",
+          "};",
+          "const body = pm.request.body && pm.request.body.raw ? pm.request.body.raw : '';",
+          "const used = (pm.request.url.toString() + body).match(/{{\\w+}}/g) || [];",
+          "used.map((name) => name.slice(2, -2)).forEach((name) => {",
+          "  if (name === 'encryptedPassword' || pm.variables.get(name)) return;",
+          "  if (name === 'friendRequestId' && pm.info.requestName === '5. Accept it') return;",
+          "  console.error(savedBy[name]",
+          "    ? `\"${name}\" is empty. Send \"${savedBy[name]}\" first.`",
+          "    : `\"${name}\" is empty. Set it in the environment or the collection variables.`);",
+          "});"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.response.code >= 400) {",
+          "  try {",
+          "    const { errorCode, message, correlationId } = pm.response.json();",
+          "    console.warn(`${errorCode}: ${message} (correlationId ${correlationId})`);",
+          "  } catch (e) { /* not a JSON error */ }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4001"
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "friendUserId",
+      "value": ""
+    },
+    {
+      "key": "twoFactorUserId",
+      "value": ""
+    },
+    {
+      "key": "friendRequestId",
+      "value": ""
+    },
+    {
+      "key": "conversationId",
+      "value": ""
+    },
+    {
+      "key": "groupId",
+      "value": ""
+    },
+    {
+      "key": "roleId",
+      "value": ""
+    },
+    {
+      "key": "sectionId",
+      "value": ""
+    },
+    {
+      "key": "channelId",
+      "value": ""
+    },
+    {
+      "key": "inviteId",
+      "value": ""
+    },
+    {
+      "key": "inviteToken",
+      "value": ""
+    },
+    {
+      "key": "updateNoteId",
+      "value": ""
+    },
+    {
+      "key": "targetUserId",
+      "value": ""
+    },
+    {
+      "key": "targetGroupId",
+      "value": ""
+    },
+    {
+      "key": "otherDeviceId",
+      "value": ""
+    },
+    {
+      "key": "deviceId",
+      "value": ""
+    },
+    {
+      "key": "friendDeviceId",
+      "value": ""
+    },
+    {
+      "key": "adminDeviceId",
+      "value": ""
+    },
+    {
+      "key": "adminUserId",
+      "value": ""
+    },
+    {
+      "key": "verificationOtp",
+      "value": ""
+    },
+    {
+      "key": "twoFactorOtp",
+      "value": ""
+    },
+    {
+      "key": "resetToken",
+      "value": ""
+    },
+    {
+      "key": "transferToken",
+      "value": ""
+    },
+    {
+      "key": "newPassword",
+      "value": ""
+    }
+  ]
+}
