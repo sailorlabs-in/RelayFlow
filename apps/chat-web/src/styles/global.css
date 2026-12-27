@@ -4161,3 +4161,32 @@ label.liquid-glass:has(input:focus-visible) {
     opacity: 0.7;
   }
 }
+
+/* ============================================================
+   vibe-message widgets (soft-ask prompt, iOS install guide)
+   Mapped to the app theme. `body` outranks the styles the SDK injects.
+   The accent is light in dark themes and dark in light ones, so the
+   surface colour is the readable text colour on it in both.
+   ============================================================ */
+body .vm-root.vm-layer {
+  --vm-bg: var(--dropdown-bg);
+  --vm-fg: var(--text-primary);
+  --vm-muted: var(--text-secondary);
+  --vm-line: var(--glass-border);
+  --vm-hover: var(--theme-btn-hover);
+  --vm-a: var(--accent-primary);
+  --vm-link: var(--accent-primary);
+  font-family: inherit;
+}
+body .vm-root.vm-top {
+  padding-top: max(16px, env(safe-area-inset-top));
+}
+body .vm-root.vm-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+body .vm-root .vm-btn {
+  min-height: 44px;
+}
+body .vm-root .vm-primary {
+  color: var(--dropdown-bg);
+}

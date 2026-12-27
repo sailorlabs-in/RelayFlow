@@ -24,7 +24,10 @@ import { socketManager } from '@/store/socketManager';
 import StoreProvider from '@/store/StoreProvider';
 import { generateAvatarThumbnail, compressImage } from '@/utils/media';
 import { getOrCreateDeviceToken } from '@/utils/deviceToken';
-import { getNotificationClient } from '@/features/notifications/hooks/useNotificationClient';
+import {
+  getNotificationClient,
+  registerPushDevice,
+} from '@/features/notifications/utils/pushClient';
 import { PrintLog } from '@/utils/logger';
 
 import type {
@@ -378,11 +381,7 @@ export function ProfileSettingsContent({
               PrintLog(
                 'Registering current device immediately on toggle device ON...',
               );
-              await client.registerDevice({
-                externalUserId: compositeId,
-                serviceWorkerPath: '/push-sw.js',
-                serviceWorkerScope: '/',
-              });
+              await registerPushDevice(client, compositeId);
             } else {
               PrintLog(
                 'Unregistering current device immediately on toggle device OFF...',
