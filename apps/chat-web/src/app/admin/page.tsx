@@ -9,6 +9,7 @@ import { restoreSession } from '@/store/slices/authSlice';
 import ApiRequest from '@/utils/ApiRequest';
 import { showToast } from '@/utils/toast';
 import { socketManager } from '@/store/socketManager';
+import { signedOutRoute } from '@/utils/homeView';
 import type {
   UserData,
   GroupData,
@@ -129,7 +130,7 @@ function AdminDashboardContent() {
   // Step 2: After hydration, redirect if there is no token
   useEffect(() => {
     if (hydrated && !isAuthenticated) {
-      router.replace('/');
+      router.replace(signedOutRoute());
     }
   }, [hydrated, isAuthenticated, router]);
 

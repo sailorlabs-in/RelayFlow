@@ -30,6 +30,7 @@ import {
 } from '@/features/notifications/utils/pushClient';
 import { PrintLog } from '@/utils/logger';
 import { THEME_SCHEMAS } from '@/constants/themeSchemas';
+import { signedOutRoute } from '@/utils/homeView';
 
 import type {
   ProfileTabType,
@@ -451,7 +452,7 @@ export function ProfileSettingsContent({
   useEffect(() => {
     if (!isAuthenticated || !user) {
       if (!isModal) {
-        router.push('/');
+        router.push(signedOutRoute());
       }
       return;
     }
