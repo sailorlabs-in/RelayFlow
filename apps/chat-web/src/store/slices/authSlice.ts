@@ -2,6 +2,10 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import ApiRequest, { cachedGet } from '@/utils/ApiRequest';
 import { encryptPassword } from '@/utils/passwordEncryption';
 import { getOrCreateDeviceToken } from '@/utils/deviceToken';
+import {
+  DEFAULT_THEME_SCHEMA,
+  isBuiltInThemeSchema,
+} from '@/constants/themeSchemas';
 
 export interface User {
   id: string;
@@ -473,6 +477,13 @@ const authSlice = createSlice({
           localStorage.getItem('rf-theme-schema') || 'arctic_glass';
         const timeFormat = localStorage.getItem('rf-time-format') || '12h';
 
+        // Signed-out screens keep the look chosen on this browser. Custom
+        // themes live in the profile, so without one only built-ins apply.
+        state.themeMode = theme as 'dark' | 'light' | 'system';
+        state.themeSchema = isBuiltInThemeSchema(schema)
+          ? schema
+          : DEFAULT_THEME_SCHEMA;
+
         // The cached profile only restores the UI optimistically; the session
         // itself is the httpOnly cookie, checked by the first API/socket call.
         if (userVal) {
@@ -480,7 +491,6 @@ const authSlice = createSlice({
             const parsedUser = JSON.parse(userVal);
             state.isAuthenticated = true;
             state.user = parsedUser;
-            state.themeMode = theme as 'dark' | 'light' | 'system';
             state.themeSchema = schema;
             state.timeFormat = timeFormat as '12h' | '24h';
             state.status = 'succeeded';
