@@ -5,7 +5,8 @@ import { IconSun, IconMoon, IconMonitor } from './Icons';
 export type Theme = 'dark' | 'light' | 'system';
 
 interface ThemeSwitcherProps {
-  theme: Theme;
+  /** null while the saved mode is not known yet: nothing is highlighted */
+  theme: Theme | null;
   onChange: (t: Theme) => void;
 }
 
@@ -24,11 +25,15 @@ export function ThemeSwitcher({
       {options.map(({ value, icon, label }) => (
         <button
           key={value}
-          id={`theme-btn-${value}`}
+          type="button"
+          data-mode={value}
           title={label}
           aria-pressed={theme === value}
           onClick={() => onChange(value)}
-          className={`theme-btn${theme === value ? ' theme-btn-active' : ''}`}
+          // Whole class names: Tailwind cannot find `theme-btn${...}`
+          className={
+            theme === value ? 'theme-btn theme-btn-active' : 'theme-btn'
+          }
           style={
             theme === value
               ? {
