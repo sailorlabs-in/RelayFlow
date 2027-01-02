@@ -15,13 +15,20 @@ import { ResetPasswordForm } from './ResetPasswordForm';
 import { SignUpForm } from './SignUpForm';
 import { TwoFactorForm } from './TwoFactorForm';
 import { VerifyEmailForm } from './VerifyEmailForm';
-import { IconZap, IconShield, IconGlobe } from '@/components/Icons';
+import { IconCamera, IconChat, IconPeople } from '@/components/Icons';
 import { useAuthGateMotion } from '@/features/auth/hooks/useAuthGateMotion';
 import type { Theme } from '@/components/ThemeSwitcher';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { getOrCreateDeviceToken } from '@/utils/deviceToken';
 
-export function AuthGate(): React.JSX.Element {
+export type AuthMode = 'login' | 'signup';
+
+export function AuthGate({
+  initialMode = 'login',
+}: {
+  /** The form shown first. */
+  initialMode?: AuthMode;
+}): React.JSX.Element {
   const dispatch = useAppDispatch();
 
   const {
@@ -55,7 +62,7 @@ export function AuthGate(): React.JSX.Element {
     }
   }, [isAuthenticated]);
 
-  const [isLoginMode, setIsLoginMode] = useState(true);
+  const [isLoginMode, setIsLoginMode] = useState(initialMode === 'login');
   const [isForgotPasswordMode, setIsForgotPasswordMode] = useState(false);
   const [prefilledEmail, setPrefilledEmail] = useState('');
   const [resetToken, setResetToken] = useState<string | null>(null);
@@ -226,18 +233,21 @@ export function AuthGate(): React.JSX.Element {
             RelayFlow
           </h1>
           <p className="auth-reveal relative z-10 text-[15px] leading-relaxed opacity-85 max-w-65">
-            Ultra-fast, real-time messaging with NestJS WebSocket Gateway.
+            One place to message, meet and call your people.
           </p>
 
           <div className="relative z-10 flex flex-col gap-2.5 mt-8 w-full">
             {[
-              { icon: <IconZap />, text: 'Sub-millisecond delivery' },
-              { icon: <IconShield />, text: 'JWT-secured channels' },
-              { icon: <IconGlobe />, text: 'Real-time presence sync' },
+              {
+                icon: <IconChat />,
+                text: 'Direct messages and group channels',
+              },
+              { icon: <IconCamera size={16} />, text: 'Voice and video calls' },
+              { icon: <IconPeople />, text: 'See which friends are around' },
             ].map(({ icon, text }) => (
               <div
                 key={text}
-                className="auth-reveal flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-[13px] text-left bg-[rgba(255,255,255,0.12)]"
+                className="auth-reveal flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-[13px] text-left bg-[rgba(255,255,255,0.12)] [&_svg]:size-4"
               >
                 {icon}
                 <span>{text}</span>
