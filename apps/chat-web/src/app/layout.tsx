@@ -6,13 +6,15 @@ import { AppToastContainer } from '@/components/AppToast';
 import { MotionDirector } from '@/components/motion/MotionDirector';
 import { PWARegister } from '@/components/PWARegister';
 import { ThemeColorSync } from '@/components/ThemeColorSync';
+import { DEFAULT_THEME_SCHEMA, THEME_SCHEMAS } from '@/constants/themeSchemas';
+import { HOME_VIEW_SCRIPT } from '@/utils/homeView';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: 'RelayFlow — Real-Time Messenger',
+  title: 'RelayFlow',
   description:
-    'Ultra-fast real-time messaging powered by NestJS WebSocket Gateway and Next.js 15.',
+    'A chat app for friends, communities and small teams, with messages, groups and calls together.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
@@ -54,19 +56,26 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap"
           rel="stylesheet"
         />
-        {/* Inline script runs before paint to avoid FOUC on theme restore */}
+        {/* Inline script runs before paint to avoid FOUC on theme restore.
+            A custom theme needs the saved profile, so without one the
+            default is used. */}
         <script
           dangerouslySetInnerHTML={{
             __html: `
               try {
                 var t = localStorage.getItem('rf-theme') || 'system';
                 document.documentElement.setAttribute('data-theme', t);
-                var s = localStorage.getItem('rf-theme-schema') || 'arctic_glass';
+                var s = localStorage.getItem('rf-theme-schema') || '${DEFAULT_THEME_SCHEMA}';
+                if (!localStorage.getItem('chat_user') && ${JSON.stringify(THEME_SCHEMAS.map((t) => t.id))}.indexOf(s) < 0) {
+                  s = '${DEFAULT_THEME_SCHEMA}';
+                }
                 document.documentElement.setAttribute('data-theme-schema', s);
               } catch (_) {}
             `,
           }}
         />
+        {/* Picks the app or the landing page for `/` before first paint */}
+        <script dangerouslySetInnerHTML={{ __html: HOME_VIEW_SCRIPT }} />
       </head>
       <body className="font-sans">
         <PWARegister />

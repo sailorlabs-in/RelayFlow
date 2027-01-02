@@ -1,7 +1,7 @@
 {
   "name": "RelayFlow — Real-Time Messenger",
   "short_name": "RelayFlow",
-  "description": "Ultra-fast real-time messaging powered by NestJS WebSocket Gateway and Next.js 15.",
+  "description": "A chat app for friends, communities and small teams, with messages, groups and calls together.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
