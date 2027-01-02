@@ -15,10 +15,4 @@ export interface DeviceSession {
   notificationsEnabled: boolean;
 }
 
-export interface SchemaOption {
-  id: string;
-  name: string;
-  lightName: string;
-  darkName: string;
-  colors: string[];
-}
+export type { SchemaOption } from '@/constants/themeSchemas';
