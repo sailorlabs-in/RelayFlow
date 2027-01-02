@@ -366,21 +366,26 @@ self.addEventListener('pushsubscriptionchange', (event) => {
 });
 
 // ─── PWA asset cache ────────────────────────────────────────────────
+//
+// Pages come from the network, so nobody is left on an old copy of `/`. The
+// cached `/` is only for being offline: it holds both the landing page and
+// the loader for the app, and the page itself picks which one to show.
+// Bump CACHE_NAME when these rules change; `activate` deletes older caches.
 
-const CACHE_NAME = 'relayflow-cache-v1';
-const ASSETS_TO_CACHE = [
-  '/',
-  '/manifest.json',
-  '/icon-192.png',
-  '/icon-512.png',
-  '/logo.png',
-];
+const CACHE_NAME = 'relayflow-cache-v2';
+const OFFLINE_PAGE = '/';
+const ASSETS_TO_CACHE = [OFFLINE_PAGE, '/manifest.json', '/icon-192.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE);
-    }),
+    caches
+      .open(CACHE_NAME)
+      // `reload` skips the HTTP cache, so the offline page is today's page
+      .then((cache) =>
+        cache.addAll(
+          ASSETS_TO_CACHE.map((url) => new Request(url, { cache: 'reload' })),
+        ),
+      ),
   );
   self.skipWaiting();
 });
@@ -402,6 +407,49 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+const putInCache = (key, response) =>
+  caches.open(CACHE_NAME).then((cache) => cache.put(key, response));
+
+/** Network first. Only a plain `/` is stored: other URLs can carry tokens. */
+const handleNavigation = (event, url) =>
+  fetch(event.request)
+    .then((response) => {
+      if (
+        response.ok &&
+        !response.redirected &&
+        url.pathname === OFFLINE_PAGE &&
+        !url.search
+      ) {
+        event.waitUntil(putInCache(OFFLINE_PAGE, response.clone()));
+      }
+      return response;
+    })
+    .catch((err) =>
+      caches.match(OFFLINE_PAGE).then((cached) => {
+        if (cached) {
+          return cached;
+        }
+        throw err;
+      }),
+    );
+
+/** Cached copy at once, refreshed in the background. */
+const handleAsset = (event) =>
+  caches.match(event.request).then((cached) => {
+    const fromNetwork = fetch(event.request).then((response) => {
+      if (response.status === 200) {
+        event.waitUntil(putInCache(event.request, response.clone()));
+      }
+      return response;
+    });
+    if (cached) {
+      // Offline: keep serving the cached response
+      event.waitUntil(fromNetwork.catch(() => undefined));
+      return cached;
+    }
+    return fromNetwork;
+  });
+
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   const isSelfOrigin = url.origin === self.location.origin;
@@ -422,40 +470,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        // Return cached response, fetch in background to update cache (Stale-While-Revalidate)
-        fetch(event.request)
-          .then((networkResponse) => {
-            if (networkResponse.status === 200) {
-              caches
-                .open(CACHE_NAME)
-                .then((cache) => cache.put(event.request, networkResponse));
-            }
-          })
-          .catch(() => {
-            // Offline: keep serving the cached response
-          });
-        return cachedResponse;
-      }
+  // Page data for in-app navigation belongs to one build: never cache it
+  if (url.searchParams.has('_rsc') || event.request.headers.has('RSC')) {
+    return;
+  }
 
-      return fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse.status === 200) {
-            const responseToCache = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseToCache);
-            });
-          }
-          return networkResponse;
-        })
-        .catch((err) => {
-          if (event.request.mode === 'navigate') {
-            return caches.match('/');
-          }
-          return Promise.reject(err);
-        });
-    }),
+  event.respondWith(
+    event.request.mode === 'navigate'
+      ? handleNavigation(event, url)
+      : handleAsset(event),
   );
 });

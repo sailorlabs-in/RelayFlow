@@ -145,8 +145,9 @@ Queues (`@chat-app/queues`): `emails`, `notifications`, `system-cleanup`, `realt
 src/
   app/                 Next.js routes only: page.tsx, layout.tsx, error and not-found pages
   features/<domain>/   components/, hooks/, utils/, types.ts
-    auth/              AuthGate and the login, sign-up, 2FA and reset forms
-    dashboard/         ChatDashboard (desktop shell), UpdateNoteModal
+    landing/           the public page at `/`: components/ (one per section), scenes/ (demos), parts/, hooks/, copy.ts, landing.css
+    auth/              AuthGate and the login, sign-up, 2FA and reset forms; AuthPage (/login and /signup)
+    dashboard/         ChatApp (loads the dashboard on the client), ChatDashboard (desktop shell), UpdateNoteModal
     chat/              ChatArea, ChatSidebar, message rows, reactions, input
     groups/            GroupRail, channels, sections, roles, members, invites
     friends/           FriendsDashboard (desktop and mobile layouts), FriendsParts, AddFriendView, FriendSidePanel; data and actions in hooks/useFriendsDirectory
@@ -156,19 +157,22 @@ src/
     profile/           profile page tabs, retention settings
     notifications/     useNotificationClient, PushPauseControl, utils/pushClient (vibe-message push)
   components/          UI shared by several features (Avatar, Icons, PresenceDot, ConfirmationModal, ThemeSwitcher, AnimatedEmoji, PWARegister, ThemeColorSync)
-    motion/            gsap.ts (GSAP setup, useMotion), MotionDirector (modal/sheet entrances)
+    motion/            gsap.ts (GSAP and ScrollTrigger setup, useMotion), MotionDirector (modal/sheet entrances)
   store/               Redux store, slices/, socketManager.ts
   utils/               API client, toast, theme, media, permissions, dates
-  constants/           config and verbiage
+  constants/           config, verbiage and themeSchemas.ts (the built-in colour themes)
   styles/global.css
 ```
 
 - Keep route files in `app/` thin. Put screen logic in `features/`. A component used by only one feature lives in that feature, and it moves to `components/` once a second feature needs it.
 - Imports: use `./x` inside the same folder and `@/...` (maps to `src/`) for everything else. Do not write `../../` chains.
+- **What `/` shows** (`utils/homeView.ts`). The server renders the landing page for everyone, except when the URL has `token` or `notificationConvoId`, which only the app can handle. `HOME_VIEW_SCRIPT` runs in `<head>` and hides the landing page before first paint when there is a saved `chat_user` or the app is installed; `HomeGate` then mounts the chat app instead. An ended session shows sign-in, not the landing page. Keep the inline script and `readHomeView` in step, and send signed-out people from other pages to `signedOutRoute()`.
+- **Landing page** (`features/landing`). It must not import the store, sockets, the dashboard or the emoji picker, so check the downloaded chunks when you add an import. Its markup is always the finished scene: `useScene` rewinds and plays it once, so it reads the same without JavaScript or with reduced motion. An element GSAP moves must not also have a CSS `transform` or `opacity` transition; use `scale` or `translate` for press feedback. `landing.css` keeps component styles in `@layer components` so Tailwind utilities win, and uses its own text colours (`--lp-ink`, `--lp-on-accent`, a stronger `--text-muted`) to reach 4.5:1 in every theme and mode. Copy must match what the app does; do not claim end-to-end encryption.
 - State lives in Redux Toolkit slices under `src/store/slices`. Socket events are wired in `store/socketManager.ts`. UI copy lives in `src/constants/verbiage.ts` and `@chat-app/shared-constants`.
 - The app resolves `@chat-app/shared-constants` from source through `tsconfig.json` paths and the `next.config.js` webpack alias. Keep both in sync if the lib moves.
 - **Toasts.** Show them with `showToast` (`utils/toast.ts`). Their look and motion live in `components/AppToast.tsx` (icon, close button, transition, `AppToastContainer`) and the "Toasts" section of `global.css`, tinted per type through `--rf-toast-tone`. In-app push notifications use `showNotificationToast` (`features/notifications/components/NotificationToast.tsx`): the same toast card, toned by kind (DM, group, mention, friend request).
 - **Push client.** Get the client from `getNotificationClient` and register devices with `registerPushDevice` (`features/notifications/utils/pushClient.ts`). Register the service worker only with `PUSH_SW_URL`: any other URL on the same scope replaces the worker and drops its gateway settings. `public/push-sw.js` is the vibe-message 1.2 worker plus the PWA cache and our click routing, so do not regenerate it with `npx vibe-message init --force`; after an SDK upgrade, merge the new template by hand. SDK widgets (soft-ask prompt, iOS install guide) get the app theme from the `vm-` section of `global.css`.
+- **Service worker cache** (end of `public/push-sw.js`). Pages are network first and the cached `/` is only the offline copy; URLs with a query are never stored, because they can carry tokens. Bump `CACHE_NAME` when these rules change.
 - **Message rows** (`MessageBubbleRow`, `MessageCompactRow`) are `React.memo`. Pass them event handlers through `useStableHandlers` and render-time helpers as `useCallback`s, or every composer keystroke re-renders the whole feed again.
 - **API cache.** Read-heavy GETs go through `cachedGet` (`utils/ApiRequest.ts`): 60s TTL, shared in-flight requests, failures never cached. A successful mutation drops cached reads of its API domain (`/auth` clears all), socket events invalidate what they change (`invalidateForSocketEvent` in `utils/apiCache.ts`), and reconnects and session end clear everything. Do not cache the RSA public key, messages, search or admin data. When you add a socket event that changes cached data, add it to the invalidation map.
 - **Motion.** Import GSAP only from `@/components/motion/gsap`. Use `useMotion` (useGSAP that does nothing under `prefers-reduced-motion`) with a scope ref. Use `clearProps` so transforms do not linger: a transformed ancestor breaks `position: fixed` children. Elements with Tailwind `transition-*` classes need `transition: none` while GSAP animates them. Modals, sheets and popovers marked `animate-slide-up` are animated by `MotionDirector`, so do not animate them again. `MotionDirector` also plays their exit: when one unmounts, an inert copy is animated out (set `data-motion-exited` on a surface that animated itself out). For a whole screen, use `useGhostExit` from `@/components/motion/ghost`. Keep entrances short (about 0.25s, transform and opacity only), never animate `filter`, and never animate anything that sits behind glass continuously, because every blurred surface above it would repaint each frame. Decorative glows are static radial gradients, not blurred blobs. The one exception is the sign-in screen (`auth-ambient` in global.css): its glows drift slowly by transform and opacity, and the auth card has no backdrop blur so nothing re-blurs. A whole screen that slides (push, pop, edge swipe, and their ghosts) sets `data-motion-moving` while it moves, which drops the `backdrop-filter` of everything inside it until it settles. Do not stagger message rows or list rows in on open.

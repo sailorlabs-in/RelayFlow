@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { PUSH_SW_URL } from '@/features/notifications/utils/pushClient';
+import { PUSH_SW_URL } from '@/features/notifications/utils/pushConfig';
 
 export function PWARegister() {
   useEffect(() => {
@@ -9,14 +9,23 @@ export function PWARegister() {
       return;
     }
 
-    navigator.serviceWorker
-      .register(PUSH_SW_URL, { scope: '/', updateViaCache: 'none' })
-      .then((reg) => {
-        console.log('PWA Service Worker registered with scope:', reg.scope);
-      })
-      .catch((err) => {
-        console.error('PWA Service Worker registration failed:', err);
-      });
+    const register = () => {
+      navigator.serviceWorker
+        .register(PUSH_SW_URL, { scope: '/', updateViaCache: 'none' })
+        .then((reg) => {
+          console.log('PWA Service Worker registered with scope:', reg.scope);
+        })
+        .catch((err) => {
+          console.error('PWA Service Worker registration failed:', err);
+        });
+    };
+
+    // The worker fills its cache when it installs: let the page load first.
+    if (document.readyState === 'complete') {
+      register();
+    } else {
+      window.addEventListener('load', register, { once: true });
+    }
 
     const handleMessage = (event: MessageEvent) => {
       if (
@@ -51,6 +60,7 @@ export function PWARegister() {
 
     navigator.serviceWorker.addEventListener('message', handleMessage);
     return () => {
+      window.removeEventListener('load', register);
       navigator.serviceWorker.removeEventListener('message', handleMessage);
     };
   }, []);

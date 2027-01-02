@@ -1,18 +1,8 @@
 import { initNotificationClient, type NotificationClient } from 'vibe-message';
 
-const PUSH_BASE_URL = 'https://vibemessage.sailorlabs.in/api';
-const PUSH_SW_PATH = '/push-sw.js';
-const PUSH_APP_ID = process.env.NEXT_PUBLIC_VIBE_APP_ID;
-const PUSH_PUBLIC_KEY = process.env.NEXT_PUBLIC_VIBE_PUBLIC_KEY;
+import { PUSH_APP_ID, PUSH_BASE_URL, PUSH_SW_PATH } from './pushConfig';
 
-/**
- * Service worker URL with the settings the worker needs to call vibe-message
- * (delivery, click and dismiss tracking, subscription refresh). It must match
- * the URL the SDK registers: another URL on the same scope replaces the worker.
- */
-export const PUSH_SW_URL = PUSH_APP_ID
-  ? `${PUSH_SW_PATH}?baseUrl=${encodeURIComponent(PUSH_BASE_URL)}&appId=${encodeURIComponent(PUSH_APP_ID)}`
-  : PUSH_SW_PATH;
+const PUSH_PUBLIC_KEY = process.env.NEXT_PUBLIC_VIBE_PUBLIC_KEY;
 
 let globalClient: NotificationClient | null = null;
 

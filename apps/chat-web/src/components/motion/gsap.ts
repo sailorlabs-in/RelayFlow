@@ -3,16 +3,17 @@
 /**
  * Single entry point for GSAP in chat-web.
  *
- * - Registers the React hook once.
+ * - Registers the React hook and ScrollTrigger once.
  * - `useMotion` runs its setup only when the user has not asked for reduced
  *   motion, inside a scoped context that is reverted on unmount.
  * - Import `gsap` from here, not from 'gsap', so registration always happens.
  */
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import type { RefObject } from 'react';
 
-gsap.registerPlugin(useGSAP);
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 gsap.defaults({ ease: 'power3.out', duration: 0.5 });
 
 export const MOTION_OK = '(prefers-reduced-motion: no-preference)';
@@ -54,4 +55,4 @@ export function useMotion(
   );
 }
 
-export { gsap, useGSAP };
+export { gsap, ScrollTrigger, useGSAP };
